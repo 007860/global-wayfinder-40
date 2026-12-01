@@ -81,14 +81,15 @@ export default {
 };
 
 // Every public path the app serves (src/routeTree.gen.ts + public files).
-// Keep in sync when a route is added — e.g. /corporate-travel belongs here
-// once that page merges, otherwise it would (correctly) keep answering 404.
+// Keep in sync when a route is added — a missing path gets its 200 rewritten
+// to a 404 (e.g. /corporate-travel answered 404 until it was added here).
 const KNOWN_PATHS = new Set([
   "/",
   "/about",
   "/b2b",
   "/blogs",
   "/contact",
+  "/corporate-travel",
   "/countries",
   "/jobs",
   "/jobs/albania",
