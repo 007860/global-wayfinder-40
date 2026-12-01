@@ -102,6 +102,10 @@ export const WHATSAPP_DISPLAY = "+92 343 4762264";
 export const WHATSAPP_PREFILL =
   "Hello AL BAHR HORIZON TRAVELS AND CONSULTANTS — I'd like to enquire about your booking and visa services.";
 export const WHATSAPP_URL = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(WHATSAPP_PREFILL)}`;
+// Base wa.me link WITHOUT a prefilled message. Use this when appending your
+// own ?text=... — WHATSAPP_URL already carries ?text=..., so appending
+// another ?text= to it produces a broken double-query link.
+export const WHATSAPP_BASE = `https://wa.me/${WHATSAPP_NUMBER}`;
 export const BRANCH_ADDRESS =
   "78 E Block, Architect Engineering Housing Society, Lahore, Pakistan 54600";
 export const BRAND_NAME = "AL BAHR HORIZON TRAVELS AND CONSULTANTS";

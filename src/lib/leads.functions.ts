@@ -201,7 +201,7 @@ async function sendLeadEmail(lead: Lead) {
   }
 }
 
-const ALLOWED_COUNTERS = ["total_traffic", "consultations_booked"] as const;
+const ALLOWED_COUNTERS = ["total_traffic"] as const;
 
 export const logVisit = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) =>
