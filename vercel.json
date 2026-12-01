@@ -2,5 +2,9 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "tanstack-start",
   "buildCommand": "bun run build",
-  "installCommand": "bun install --frozen-lockfile"
+  "installCommand": "bun install --frozen-lockfile",
+  "redirects": [
+    { "source": "/jobs-abroad", "destination": "/jobs", "permanent": true },
+    { "source": "/gamca", "destination": "/medical-appointments", "permanent": true }
+  ]
 }
