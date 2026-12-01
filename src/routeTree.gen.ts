@@ -15,6 +15,7 @@ import { Route as AboutRouteImport } from './routes/about'
 import { Route as B2bRouteImport } from './routes/b2b'
 import { Route as BlogsRouteImport } from './routes/blogs'
 import { Route as ContactRouteImport } from './routes/contact'
+import { Route as CorporateTravelRouteImport } from './routes/corporate-travel'
 import { Route as CountriesRouteImport } from './routes/countries'
 import { Route as JobsRouteImport } from './routes/jobs'
 import { Route as MedicalAppointmentsRouteImport } from './routes/medical-appointments'
@@ -65,6 +66,11 @@ const BlogsRoute = BlogsRouteImport.update({
 const ContactRoute = ContactRouteImport.update({
   id: '/contact',
   path: '/contact',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CorporateTravelRoute = CorporateTravelRouteImport.update({
+  id: '/corporate-travel',
+  path: '/corporate-travel',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CountriesRoute = CountriesRouteImport.update({
@@ -180,6 +186,7 @@ export interface FileRoutesByFullPath {
   '/b2b': typeof B2bRoute
   '/blogs': typeof BlogsRoute
   '/contact': typeof ContactRoute
+  '/corporate-travel': typeof CorporateTravelRoute
   '/countries': typeof CountriesRoute
   '/jobs': typeof JobsRoute
   '/medical-appointments': typeof MedicalAppointmentsRoute
@@ -209,6 +216,7 @@ export interface FileRoutesByTo {
   '/b2b': typeof B2bRoute
   '/blogs': typeof BlogsRoute
   '/contact': typeof ContactRoute
+  '/corporate-travel': typeof CorporateTravelRoute
   '/countries': typeof CountriesRoute
   '/jobs': typeof JobsRoute
   '/medical-appointments': typeof MedicalAppointmentsRoute
@@ -239,6 +247,7 @@ export interface FileRoutesById {
   '/b2b': typeof B2bRoute
   '/blogs': typeof BlogsRoute
   '/contact': typeof ContactRoute
+  '/corporate-travel': typeof CorporateTravelRoute
   '/countries': typeof CountriesRoute
   '/jobs': typeof JobsRoute
   '/medical-appointments': typeof MedicalAppointmentsRoute
@@ -270,6 +279,7 @@ export interface FileRouteTypes {
     | '/b2b'
     | '/blogs'
     | '/contact'
+    | '/corporate-travel'
     | '/countries'
     | '/jobs'
     | '/medical-appointments'
@@ -299,6 +309,7 @@ export interface FileRouteTypes {
     | '/b2b'
     | '/blogs'
     | '/contact'
+    | '/corporate-travel'
     | '/countries'
     | '/jobs'
     | '/medical-appointments'
@@ -328,6 +339,7 @@ export interface FileRouteTypes {
     | '/b2b'
     | '/blogs'
     | '/contact'
+    | '/corporate-travel'
     | '/countries'
     | '/jobs'
     | '/medical-appointments'
@@ -358,6 +370,7 @@ export interface RootRouteChildren {
   B2bRoute: typeof B2bRoute
   BlogsRoute: typeof BlogsRoute
   ContactRoute: typeof ContactRoute
+  CorporateTravelRoute: typeof CorporateTravelRoute
   CountriesRoute: typeof CountriesRoute
   JobsRoute: typeof JobsRoute
   MedicalAppointmentsRoute: typeof MedicalAppointmentsRoute
@@ -423,6 +436,13 @@ declare module '@tanstack/react-router' {
       path: '/contact'
       fullPath: '/contact'
       preLoaderRoute: typeof ContactRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/corporate-travel': {
+      id: '/corporate-travel'
+      path: '/corporate-travel'
+      fullPath: '/corporate-travel'
+      preLoaderRoute: typeof CorporateTravelRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/countries': {
@@ -582,6 +602,7 @@ const rootRouteChildren: RootRouteChildren = {
   B2bRoute: B2bRoute,
   BlogsRoute: BlogsRoute,
   ContactRoute: ContactRoute,
+  CorporateTravelRoute: CorporateTravelRoute,
   CountriesRoute: CountriesRoute,
   JobsRoute: JobsRoute,
   MedicalAppointmentsRoute: MedicalAppointmentsRoute,
