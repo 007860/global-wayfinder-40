@@ -2,6 +2,11 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Link } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/$")({
+  // NOTE: do NOT throw notFound() in a loader here — the notFound flow gives
+  // the right status but renders an empty SSR body (the lazy
+  // notFoundComponent errors during renderToReadableStream), which is worse
+  // for SEO than a soft 404. The real 404 status is set in src/server.ts
+  // (rewriteSoft404), which rewrites this page's 200 to a 404 by URL.
   component: CatchAllComponent,
   head: () => ({
     meta: [

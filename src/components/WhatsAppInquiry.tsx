@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ArrowUpRight, LockKeyhole } from 'lucide-react';
 import { Button } from './ui/button';
-import { WHATSAPP_URL } from '@/lib/countries';
+import { WHATSAPP_BASE } from '@/lib/countries';
 
 const MAKE_WEBHOOK_URL = 'https://hook.eu1.make.com/1lebzvxe9ix1xtabm3031mfbnh28faq2';
 
@@ -28,7 +28,7 @@ export function WhatsAppInquiry({ destination = '', b2b = false }: { destination
       console.error('[webhook] lead post failed', err);
     }
     const text = `Assalam-o-Alaikum AL BAHR HORIZON TRAVELS AND CONSULTANTS,\n${b2b ? 'B2B Sub-Agent Signup' : 'Free Visa Consultation'}\n` + Array.from(data.entries()).map(([k,v]) => `${k}: ${v}`).join('\n');
-    window.open(`${WHATSAPP_URL}?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
+    window.open(`${WHATSAPP_BASE}?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
     setReady(true);
   }}>
     <span className="eyebrow">LET’S PLAN YOUR NEXT CHAPTER</span><h2>{b2b ? 'Become a travel partner' : 'Where do you want to go?'}</h2><p>{b2b ? 'Connect with our wholesale travel desk.' : 'Tell us a little. We’ll take it from here.'}</p>

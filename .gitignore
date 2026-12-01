@@ -35,3 +35,6 @@ dist-ssr
 .env
 .env.local
 .env.*.local
+
+# Vercel local build cache (untracked build artifact)
+.vercel/

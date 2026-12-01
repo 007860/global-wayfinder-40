@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { BurgerMenu } from "@/components/BurgerMenu";
 import { SiteFooter } from "@/components/SiteFooter";
-import { WHATSAPP_URL, MEDICAL_EMAIL } from "@/lib/countries";
+import { WHATSAPP_BASE, MEDICAL_EMAIL } from "@/lib/countries";
 import { SITE_URL, LOGO_URL, breadcrumbLd, faqLd, jsonScript } from "@/lib/seo";
 
 const URL = `${SITE_URL}/medical-appointments`;
@@ -122,7 +122,7 @@ function MedicalPage() {
             For medical appointments you can also email{" "}
             <a href={`mailto:${MEDICAL_EMAIL}`} className="text-foreground underline">{MEDICAL_EMAIL}</a>.
           </p>
-          <a href={`${WHATSAPP_URL}?text=${msg}`} target="_blank" rel="noopener noreferrer"
+          <a href={`${WHATSAPP_BASE}?text=${msg}`} target="_blank" rel="noopener noreferrer"
             className="mt-4 inline-block rounded-md bg-primary px-5 py-3 font-semibold text-primary-foreground transition hover:brightness-110 hover:scale-[1.02] active:scale-[0.97]">
             Book on WhatsApp
           </a>
