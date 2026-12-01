@@ -20,6 +20,7 @@ export type Database = {
           id: string
           ip: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -39,6 +40,7 @@ export type Database = {
           updated_at: string
           value: number
         }
+        ComputedFields: never
         Insert: {
           id?: string
           name: string
@@ -61,9 +63,10 @@ export type Database = {
           id: string
           is_published: boolean
           query: string
-          sections: Json
+          sections: NonNullable<Json>
           title: string
         }
+        ComputedFields: never
         Insert: {
           country?: string | null
           cover_image?: string | null
@@ -71,7 +74,7 @@ export type Database = {
           id?: string
           is_published?: boolean
           query: string
-          sections?: Json
+          sections?: NonNullable<Json>
           title: string
         }
         Update: {
@@ -81,7 +84,7 @@ export type Database = {
           id?: string
           is_published?: boolean
           query?: string
-          sections?: Json
+          sections?: NonNullable<Json>
           title?: string
         }
         Relationships: []
@@ -99,6 +102,7 @@ export type Database = {
           source_page: number | null
           status: string
         }
+        ComputedFields: never
         Insert: {
           charges?: string
           country: string
@@ -136,6 +140,7 @@ export type Database = {
           source_type: string
           target_country: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           first_name: string
@@ -164,8 +169,8 @@ export type Database = {
           created_at: string
           duration_text: string | null
           id: string
-          inclusions: Json
-          itinerary: Json
+          inclusions: NonNullable<Json>
+          itinerary: NonNullable<Json>
           notes: string | null
           price_text: string | null
           source_file: string | null
@@ -174,13 +179,14 @@ export type Database = {
           title: string
           travel_dates: string | null
         }
+        ComputedFields: never
         Insert: {
           country: string
           created_at?: string
           duration_text?: string | null
           id?: string
-          inclusions?: Json
-          itinerary?: Json
+          inclusions?: NonNullable<Json>
+          itinerary?: NonNullable<Json>
           notes?: string | null
           price_text?: string | null
           source_file?: string | null
@@ -194,8 +200,8 @@ export type Database = {
           created_at?: string
           duration_text?: string | null
           id?: string
-          inclusions?: Json
-          itinerary?: Json
+          inclusions?: NonNullable<Json>
+          itinerary?: NonNullable<Json>
           notes?: string | null
           price_text?: string | null
           source_file?: string | null
@@ -222,6 +228,7 @@ export type Database = {
           status: string
           visa_type: string
         }
+        ComputedFields: never
         Insert: {
           charges?: string
           country: string
@@ -262,7 +269,7 @@ export type Database = {
           departure_city: string
           departure_date: string | null
           duplicate_note: string | null
-          flights: Json
+          flights: NonNullable<Json>
           id: string
           madinah_distance: string
           madinah_hotel: string
@@ -285,6 +292,7 @@ export type Database = {
           status: string
           total_nights: number | null
         }
+        ComputedFields: never
         Insert: {
           airline: string
           created_at?: string
@@ -292,7 +300,7 @@ export type Database = {
           departure_city?: string
           departure_date?: string | null
           duplicate_note?: string | null
-          flights?: Json
+          flights?: NonNullable<Json>
           id?: string
           madinah_distance?: string
           madinah_hotel: string
@@ -322,7 +330,7 @@ export type Database = {
           departure_city?: string
           departure_date?: string | null
           duplicate_note?: string | null
-          flights?: Json
+          flights?: NonNullable<Json>
           id?: string
           madinah_distance?: string
           madinah_hotel?: string
@@ -353,6 +361,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           role: Database["public"]["Enums"]["app_role"]
@@ -385,6 +394,7 @@ export type Database = {
           total_cost: string | null
           vacancies: number | null
         }
+        ComputedFields: never
         Insert: {
           advance_payment?: string | null
           benefits?: string | null
