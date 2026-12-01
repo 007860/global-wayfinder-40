@@ -50,7 +50,8 @@ export const getUmrahPackages = createServerFn({ method: "GET" }).handler(async 
   try {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const today = new Date().toISOString().slice(0, 10);
-    await supabaseAdmin.from("umrah_packages").delete().eq("status", "active").lt("departure_date", today);
+    // Mark (never delete) passed departures so a public request can't destroy data.
+    await supabaseAdmin.from("umrah_packages").update({ status: "expired" }).eq("status", "active").lt("departure_date", today);
   } catch {
     // Prune failed (e.g. service key not configured) — fall through to the
     // filtered read below so the page still works.
@@ -129,6 +130,25 @@ async function requireAdmin(context: { supabase: any; userId: string }) {
   if (error || !isAdmin) throw new Error("Forbidden — admin role required");
 }
 
+const COMMON = ["notes", "source_file", "source_page", "status"];
+const EDITABLE: Record<ListingTable, Set<string>> = {
+  umrah_packages: new Set([...COMMON, "airline", "currency", "departure_city", "departure_date", "duplicate_note", "flights", "madinah_distance", "madinah_hotel", "madinah_nights", "makkah_distance", "makkah_hotel", "makkah_nights", "pkg_no", "poster_no", "price_double", "price_quad", "price_sharing", "price_triple", "return_date", "route", "source_ref", "total_nights"]),
+  work_demands: new Set([...COMMON, "advance_payment", "benefits", "charges", "country", "eligibility", "experience", "job_title", "requirements", "salary_text", "total_cost", "vacancies"]),
+  tourist_visas: new Set([...COMMON, "charges", "country", "documents", "duration_options", "payment_options", "processing_time", "visa_type"]),
+  tour_packages: new Set([...COMMON, "country", "duration_text", "inclusions", "itinerary", "price_text", "title", "travel_dates"]),
+  business_invitations: new Set([...COMMON, "charges", "country", "requirements", "service_text"]),
+};
+const STATUSES = new Set(["draft", "active", "expired", "archived"]);
+function sanitize(table: ListingTable, input: Record<string, unknown>) {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(input)) {
+    if (!EDITABLE[table].has(k)) throw new Error(`Field not allowed: ${k}`);
+    out[k] = v;
+  }
+  if ("status" in out && !STATUSES.has(String(out["status"]))) throw new Error("Invalid status");
+  return out;
+}
+
 const TableInput = z.object({ table: z.string().min(1).max(40) });
 
 export const adminListRows = createServerFn({ method: "POST" })
@@ -158,9 +178,7 @@ export const adminUpdateRow = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await requireAdmin(context);
     const table = assertTable(data.table);
-    const patch = { ...data.patch } as Record<string, unknown>;
-    delete patch.id;
-    delete patch.created_at;
+    const patch = sanitize(table, data.patch);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error } = await (supabaseAdmin.from(table) as any).update(patch).eq("id", data.id);
     if (error) throw new Error(error.message);
@@ -179,7 +197,7 @@ export const adminInsertRow = createServerFn({ method: "POST" })
     await requireAdmin(context);
     const table = assertTable(data.table);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: inserted, error } = await (supabaseAdmin.from(table) as any).insert(data.row).select("*").single();
+    const { data: inserted, error } = await (supabaseAdmin.from(table) as any).insert(sanitize(table, data.row)).select("*").single();
     if (error) throw new Error(error.message);
     return inserted;
   });
