@@ -15,6 +15,13 @@
       "when": 1796140275792,
       "tag": "0001_migration",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796140470671,
+      "tag": "0002_restrict_public_analytics_counter_reads",
+      "breakpoints": true
     }
   ]
 }
