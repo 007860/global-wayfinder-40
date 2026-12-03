@@ -6,7 +6,7 @@ export const LOGO_URL = `${SITE_URL}/logo.png`;
 
 export const SOCIAL_URLS = {
   facebook: "https://www.facebook.com/61572071016046/",
-  instagram: "https://www.instagram.com/albahr.travels/",
+  instagram: "https://www.instagram.com/albahrtravel786/",
   tiktok: "https://www.tiktok.com/@albahrtravelconsultants",
   whatsapp: "https://wa.me/923434762264",
   linkedin: "https://www.linkedin.com/in/mubashar-ali-0101b7452/",
