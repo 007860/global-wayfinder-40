@@ -9,7 +9,7 @@ const SOCIALS = [
   },
   {
     name: "Instagram",
-    href: "https://www.instagram.com/albahr.travels/",
+    href: "https://www.instagram.com/albahrtravel786/",
     Icon: Instagram,
   },
   {
