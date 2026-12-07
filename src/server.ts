@@ -96,6 +96,7 @@ const KNOWN_PATHS = new Set([
   "/jobs/poland",
   "/jobs/turkey",
   "/medical-appointments",
+  "/privacy",
   "/sitemap.xml",
   "/study-in-china",
   "/study-in-germany",
@@ -125,6 +126,8 @@ const KNOWN_PATHS = new Set([
 function isKnownPath(pathname: string): boolean {
   const p = pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;
   if (KNOWN_PATHS.has(p)) return true;
+  // Dynamic article pages: /blogs/<id> (PR #17) — the id varies per article.
+  if (p.startsWith("/blogs/")) return true;
   // TanStack / Vercel internals (server functions, build assets, cron, …)
   if (p.startsWith("/_")) return true;
   if (p.startsWith("/assets/") || p.startsWith("/images/")) return true;
