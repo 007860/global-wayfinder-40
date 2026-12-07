@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, Outlet, useMatch } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { getBlogs } from "@/lib/listings.functions";
@@ -76,6 +76,11 @@ type BlogRow = {
 };
 
 function BlogsPage() {
+  // /blogs/$id is a CHILD route of /blogs, so this parent component still
+  // renders when an article is open. Without an <Outlet /> the child never
+  // shows: the URL and tab title change but the list stays on screen.
+  // Render the child (article detail) instead of the list in that case.
+  const detailMatch = useMatch({ from: "/blogs/$id", shouldThrow: false });
   const { blogs: initialBlogs } = Route.useLoaderData();
   const [blogs, setBlogs] = useState<BlogRow[]>(initialBlogs ?? []);
   const [loading, setLoading] = useState(!(initialBlogs && initialBlogs.length > 0));
@@ -93,6 +98,8 @@ function BlogsPage() {
       setLoading(false);
     })();
   }, [initialBlogs]);
+
+  if (detailMatch) return <Outlet />;
 
   return (
     <main className="min-h-screen">
