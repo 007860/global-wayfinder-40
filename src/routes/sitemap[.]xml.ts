@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import type {} from "@tanstack/react-start";
+import { getBlogs } from "@/lib/listings.functions";
 
 const BASE_URL = "https://www.albahrtravels.com";
 
@@ -28,6 +29,7 @@ export const Route = createFileRoute("/sitemap.xml")({
           { path: "/blogs", changefreq: "daily", priority: "0.8" },
           { path: "/about", changefreq: "monthly", priority: "0.7" },
           { path: "/contact", changefreq: "monthly", priority: "0.8" },
+          { path: "/privacy", changefreq: "yearly", priority: "0.3" },
           { path: "/countries", changefreq: "monthly", priority: "0.7" },
           { path: "/study-in-italy", changefreq: "monthly", priority: "0.9" },
           { path: "/study-in-china", changefreq: "monthly", priority: "0.9" },
@@ -35,6 +37,21 @@ export const Route = createFileRoute("/sitemap.xml")({
           { path: "/study-in-south-korea", changefreq: "monthly", priority: "0.9" },
           { path: "/study-in-turkey", changefreq: "monthly", priority: "0.9" },
         ];
+        // Individual blog articles, so new posts are discoverable by crawlers.
+        // A failure here must never break the sitemap — fall back to the
+        // static list above.
+        try {
+          const blogs = (await getBlogs()) as { id: string; created_at: string }[];
+          for (const b of blogs) {
+            entries.push({
+              path: `/blogs/${b.id}`,
+              changefreq: "weekly",
+              priority: "0.7",
+            });
+          }
+        } catch {
+          // Static sitemap only.
+        }
         const urls = entries.map(
           (e) =>
             `  <url><loc>${BASE_URL}${e.path}</loc><changefreq>${e.changefreq}</changefreq><priority>${e.priority}</priority></url>`,
