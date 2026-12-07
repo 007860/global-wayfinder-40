@@ -19,6 +19,7 @@ import { Route as CorporateTravelRouteImport } from './routes/corporate-travel'
 import { Route as CountriesRouteImport } from './routes/countries'
 import { Route as JobsRouteImport } from './routes/jobs'
 import { Route as MedicalAppointmentsRouteImport } from './routes/medical-appointments'
+import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as StudyInChinaRouteImport } from './routes/study-in-china'
 import { Route as StudyInGermanyRouteImport } from './routes/study-in-germany'
@@ -34,6 +35,7 @@ import { Route as UmrahFromPakpattanRouteImport } from './routes/umrah-from-pakp
 import { Route as UmrahFromSahiwalRouteImport } from './routes/umrah-from-sahiwal'
 import { Route as UmrahPackagesRouteImport } from './routes/umrah-packages'
 import { Route as VisitVisasRouteImport } from './routes/visit-visas'
+import { Route as BlogsIdRouteImport } from './routes/blogs.$id'
 import { Route as JobsAlbaniaRouteImport } from './routes/jobs_.albania'
 import { Route as JobsPolandRouteImport } from './routes/jobs_.poland'
 import { Route as JobsTurkeyRouteImport } from './routes/jobs_.turkey'
@@ -86,6 +88,11 @@ const JobsRoute = JobsRouteImport.update({
 const MedicalAppointmentsRoute = MedicalAppointmentsRouteImport.update({
   id: '/medical-appointments',
   path: '/medical-appointments',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
@@ -163,6 +170,11 @@ const VisitVisasRoute = VisitVisasRouteImport.update({
   path: '/visit-visas',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BlogsIdRoute = BlogsIdRouteImport.update({
+  id: '/$id',
+  path: '/$id',
+  getParentRoute: () => BlogsRoute,
+} as any)
 const JobsAlbaniaRoute = JobsAlbaniaRouteImport.update({
   id: '/jobs_/albania',
   path: '/jobs/albania',
@@ -184,12 +196,13 @@ export interface FileRoutesByFullPath {
   '/$': typeof SplatRoute
   '/about': typeof AboutRoute
   '/b2b': typeof B2bRoute
-  '/blogs': typeof BlogsRoute
+  '/blogs': typeof BlogsRouteWithChildren
   '/contact': typeof ContactRoute
   '/corporate-travel': typeof CorporateTravelRoute
   '/countries': typeof CountriesRoute
   '/jobs': typeof JobsRoute
   '/medical-appointments': typeof MedicalAppointmentsRoute
+  '/privacy': typeof PrivacyRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/study-in-china': typeof StudyInChinaRoute
   '/study-in-germany': typeof StudyInGermanyRoute
@@ -205,6 +218,7 @@ export interface FileRoutesByFullPath {
   '/umrah-from-sahiwal': typeof UmrahFromSahiwalRoute
   '/umrah-packages': typeof UmrahPackagesRoute
   '/visit-visas': typeof VisitVisasRoute
+  '/blogs/$id': typeof BlogsIdRoute
   '/jobs/albania': typeof JobsAlbaniaRoute
   '/jobs/poland': typeof JobsPolandRoute
   '/jobs/turkey': typeof JobsTurkeyRoute
@@ -214,12 +228,13 @@ export interface FileRoutesByTo {
   '/$': typeof SplatRoute
   '/about': typeof AboutRoute
   '/b2b': typeof B2bRoute
-  '/blogs': typeof BlogsRoute
+  '/blogs': typeof BlogsRouteWithChildren
   '/contact': typeof ContactRoute
   '/corporate-travel': typeof CorporateTravelRoute
   '/countries': typeof CountriesRoute
   '/jobs': typeof JobsRoute
   '/medical-appointments': typeof MedicalAppointmentsRoute
+  '/privacy': typeof PrivacyRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/study-in-china': typeof StudyInChinaRoute
   '/study-in-germany': typeof StudyInGermanyRoute
@@ -235,6 +250,7 @@ export interface FileRoutesByTo {
   '/umrah-from-sahiwal': typeof UmrahFromSahiwalRoute
   '/umrah-packages': typeof UmrahPackagesRoute
   '/visit-visas': typeof VisitVisasRoute
+  '/blogs/$id': typeof BlogsIdRoute
   '/jobs/albania': typeof JobsAlbaniaRoute
   '/jobs/poland': typeof JobsPolandRoute
   '/jobs/turkey': typeof JobsTurkeyRoute
@@ -245,12 +261,13 @@ export interface FileRoutesById {
   '/$': typeof SplatRoute
   '/about': typeof AboutRoute
   '/b2b': typeof B2bRoute
-  '/blogs': typeof BlogsRoute
+  '/blogs': typeof BlogsRouteWithChildren
   '/contact': typeof ContactRoute
   '/corporate-travel': typeof CorporateTravelRoute
   '/countries': typeof CountriesRoute
   '/jobs': typeof JobsRoute
   '/medical-appointments': typeof MedicalAppointmentsRoute
+  '/privacy': typeof PrivacyRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/study-in-china': typeof StudyInChinaRoute
   '/study-in-germany': typeof StudyInGermanyRoute
@@ -266,6 +283,7 @@ export interface FileRoutesById {
   '/umrah-from-sahiwal': typeof UmrahFromSahiwalRoute
   '/umrah-packages': typeof UmrahPackagesRoute
   '/visit-visas': typeof VisitVisasRoute
+  '/blogs/$id': typeof BlogsIdRoute
   '/jobs_/albania': typeof JobsAlbaniaRoute
   '/jobs_/poland': typeof JobsPolandRoute
   '/jobs_/turkey': typeof JobsTurkeyRoute
@@ -283,6 +301,7 @@ export interface FileRouteTypes {
     | '/countries'
     | '/jobs'
     | '/medical-appointments'
+    | '/privacy'
     | '/sitemap.xml'
     | '/study-in-china'
     | '/study-in-germany'
@@ -298,6 +317,7 @@ export interface FileRouteTypes {
     | '/umrah-from-sahiwal'
     | '/umrah-packages'
     | '/visit-visas'
+    | '/blogs/$id'
     | '/jobs/albania'
     | '/jobs/poland'
     | '/jobs/turkey'
@@ -313,6 +333,7 @@ export interface FileRouteTypes {
     | '/countries'
     | '/jobs'
     | '/medical-appointments'
+    | '/privacy'
     | '/sitemap.xml'
     | '/study-in-china'
     | '/study-in-germany'
@@ -328,6 +349,7 @@ export interface FileRouteTypes {
     | '/umrah-from-sahiwal'
     | '/umrah-packages'
     | '/visit-visas'
+    | '/blogs/$id'
     | '/jobs/albania'
     | '/jobs/poland'
     | '/jobs/turkey'
@@ -343,6 +365,7 @@ export interface FileRouteTypes {
     | '/countries'
     | '/jobs'
     | '/medical-appointments'
+    | '/privacy'
     | '/sitemap.xml'
     | '/study-in-china'
     | '/study-in-germany'
@@ -358,6 +381,7 @@ export interface FileRouteTypes {
     | '/umrah-from-sahiwal'
     | '/umrah-packages'
     | '/visit-visas'
+    | '/blogs/$id'
     | '/jobs_/albania'
     | '/jobs_/poland'
     | '/jobs_/turkey'
@@ -368,12 +392,13 @@ export interface RootRouteChildren {
   SplatRoute: typeof SplatRoute
   AboutRoute: typeof AboutRoute
   B2bRoute: typeof B2bRoute
-  BlogsRoute: typeof BlogsRoute
+  BlogsRoute: typeof BlogsRouteWithChildren
   ContactRoute: typeof ContactRoute
   CorporateTravelRoute: typeof CorporateTravelRoute
   CountriesRoute: typeof CountriesRoute
   JobsRoute: typeof JobsRoute
   MedicalAppointmentsRoute: typeof MedicalAppointmentsRoute
+  PrivacyRoute: typeof PrivacyRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   StudyInChinaRoute: typeof StudyInChinaRoute
   StudyInGermanyRoute: typeof StudyInGermanyRoute
@@ -464,6 +489,13 @@ declare module '@tanstack/react-router' {
       path: '/medical-appointments'
       fullPath: '/medical-appointments'
       preLoaderRoute: typeof MedicalAppointmentsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sitemap.xml': {
@@ -571,6 +603,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof VisitVisasRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/blogs/$id': {
+      id: '/blogs/$id'
+      path: '/$id'
+      fullPath: '/blogs/$id'
+      preLoaderRoute: typeof BlogsIdRouteImport
+      parentRoute: typeof BlogsRoute
+    }
     '/jobs_/albania': {
       id: '/jobs_/albania'
       path: '/jobs/albania'
@@ -595,17 +634,28 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface BlogsRouteChildren {
+  BlogsIdRoute: typeof BlogsIdRoute
+}
+
+const BlogsRouteChildren: BlogsRouteChildren = {
+  BlogsIdRoute: BlogsIdRoute,
+}
+
+const BlogsRouteWithChildren = BlogsRoute._addFileChildren(BlogsRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   SplatRoute: SplatRoute,
   AboutRoute: AboutRoute,
   B2bRoute: B2bRoute,
-  BlogsRoute: BlogsRoute,
+  BlogsRoute: BlogsRouteWithChildren,
   ContactRoute: ContactRoute,
   CorporateTravelRoute: CorporateTravelRoute,
   CountriesRoute: CountriesRoute,
   JobsRoute: JobsRoute,
   MedicalAppointmentsRoute: MedicalAppointmentsRoute,
+  PrivacyRoute: PrivacyRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   StudyInChinaRoute: StudyInChinaRoute,
   StudyInGermanyRoute: StudyInGermanyRoute,

@@ -78,7 +78,6 @@ type BlogRow = {
 function BlogsPage() {
   const { blogs: initialBlogs } = Route.useLoaderData();
   const [blogs, setBlogs] = useState<BlogRow[]>(initialBlogs ?? []);
-  const [active, setActive] = useState<BlogRow | null>(null);
   const [loading, setLoading] = useState(!(initialBlogs && initialBlogs.length > 0));
 
   // Fallback: if the server load returned nothing, fetch client-side as before.
@@ -128,9 +127,10 @@ function BlogsPage() {
         ) : (
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
             {blogs.map((b) => (
-              <button
+              <Link
                 key={b.id}
-                onClick={() => setActive(b)}
+                to="/blogs/$id"
+                params={{ id: b.id }}
                 className="text-left glass rounded-2xl overflow-hidden hover:border-gold/40 transition-all group"
               >
                 {b.cover_image && (
@@ -159,60 +159,14 @@ function BlogsPage() {
                     {b.title}
                   </h2>
                 </div>
-              </button>
+              </Link>
             ))}
           </div>
         )}
       </section>
-
-      {active && <BlogReader blog={active} onClose={() => setActive(null)} />}
 
       <SiteFooter />
     </main>
   );
 }
 
-function BlogReader({ blog, onClose }: { blog: BlogRow; onClose: () => void }) {
-  return (
-    <div className="fixed inset-0 z-[80] flex items-start justify-center overflow-y-auto p-4 sm:p-10">
-      <div className="absolute inset-0 bg-black/80 backdrop-blur-md" onClick={onClose} />
-      <article className="relative w-full max-w-3xl glass rounded-2xl bg-[var(--midnight-light)]/95 shadow-elev overflow-hidden">
-        {blog.cover_image && (
-          <img
-            src={blog.cover_image}
-            alt={blog.title}
-            className="w-full aspect-[16/9] object-cover"
-          />
-        )}
-        <div className="p-8 sm:p-12">
-          <button
-            onClick={onClose}
-            className="text-xs text-muted-foreground hover:text-gold mb-4"
-          >
-            ← Close
-          </button>
-          {blog.country && (
-            <p className="text-xs tracking-[0.3em] text-gold mb-3">{blog.country.toUpperCase()}</p>
-          )}
-          <h1 className="font-display text-4xl mb-6">{blog.title}</h1>
-          <div className="space-y-8">
-            {blog.sections.map((s, i) => (
-              <div key={i}>
-                <h2 className="font-display text-2xl text-gold-gradient mb-3">{s.heading}</h2>
-                {s.image && (
-                  <img
-                    src={s.image}
-                    alt={s.heading}
-                    className="rounded-xl mb-4 w-full aspect-[16/9] object-cover"
-                    loading="lazy"
-                  />
-                )}
-                <p className="text-foreground/90 leading-relaxed">{s.body}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </article>
-    </div>
-  );
-}

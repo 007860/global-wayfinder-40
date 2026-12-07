@@ -118,6 +118,28 @@ export const getBlogs = createServerFn({ method: "GET" }).handler(async () => {
   return data ?? [];
 });
 
+// Single blog brief for the /blogs/$id detail route — server-side so the
+// article (title, meta, body) is in the HTML crawlers see. Returns null
+// when the id does not exist; the route renders a "not found" state itself
+// instead of throwing notFound() (see the note in src/routes/$.tsx — the
+// notFound flow renders an empty SSR body).
+export const getBlogById = createServerFn({ method: "GET" })
+  .inputValidator((id: unknown) => {
+    if (typeof id !== "string" || id.length === 0 || id.length > 100) {
+      throw new Error("Invalid blog id");
+    }
+    return id;
+  })
+  .handler(async ({ data: id }) => {
+    const { data, error } = await publicClient()
+      .from("blogs")
+      .select("id,title,query,country,cover_image,sections,created_at")
+      .eq("id", id)
+      .maybeSingle();
+    if (error || !data) return null;
+    return data;
+  });
+
 // ---------------------------------------------------------------------------
 // Admin CRUD — every handler verifies the admin role server-side.
 // ---------------------------------------------------------------------------
