@@ -3,42 +3,37 @@ import { Link } from "@tanstack/react-router";
 import { TopUtilityStrip } from "@/components/TopUtilityStrip";
 import { BurgerMenu } from "@/components/BurgerMenu";
 import { SiteFooter } from "@/components/SiteFooter";
-import { JobOffers } from "@/components/JobOffers";
-import { JOB_OFFERS } from "@/lib/job-offers";
-import { jobPostingSchema } from "@/lib/jobs-seo";
 import { SITE_URL, LOGO_URL, faqLd } from "@/lib/seo";
-
-const jobPostingSchemas = JOB_OFFERS.map(jobPostingSchema);
 
 export const Route = createFileRoute("/jobs")({
   head: () => ({
     meta: [
       {
-        title: "Jobs Abroad for Pakistanis | Turkey, Poland, Albania Work Permits — AL BAHR HORIZON TRAVELS AND CONSULTANTS",
+        title: "Jobs Abroad for Pakistanis | Work Permits — Apply on WhatsApp — AL BAHR HORIZON TRAVELS AND CONSULTANTS",
       },
       {
         name: "description",
         content:
-          "Jobs abroad for Pakistanis: legal work permit jobs in Turkey, Poland & Albania — garments, packing, agriculture, construction, engineers & IT. Apply on WhatsApp from Lahore.",
+          "Work abroad for Pakistanis — legal work permit process for Turkey, Poland and Albania, arranged from our Lahore office. Current openings, salary and fees are confirmed on WhatsApp before any payment.",
       },
       {
         property: "og:title",
-        content: "Jobs Abroad for Pakistanis — Turkey, Poland & Albania Work Permits",
+        content: "Jobs Abroad for Pakistanis — Work Permits in Turkey, Poland & Albania",
       },
       {
         property: "og:description",
         content:
-          "Legal work permit jobs for Pakistani workers in Turkey, Poland and Albania — garments factory, packing, agriculture, construction and professional roles. Direct hiring from Pakistan, apply on WhatsApp.",
+          "Legal work permit process for Pakistani workers in Turkey, Poland and Albania — arranged from Lahore. Current openings, salary and fees are confirmed on WhatsApp before any payment.",
       },
       { property: "og:type", content: "website" },
       { property: "og:url", content: `${SITE_URL}/jobs` },
       { property: "og:image", content: LOGO_URL },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:title", content: "Jobs Abroad for Pakistanis — Turkey, Poland & Albania Work Permits" },
+      { name: "twitter:title", content: "Jobs Abroad for Pakistanis — Work Permits in Turkey, Poland & Albania" },
       {
         name: "twitter:description",
         content:
-          "Legal work permit jobs for Pakistani workers in Turkey, Poland and Albania — garments factory, packing, agriculture, construction and professional roles. Direct hiring from Pakistan, apply on WhatsApp.",
+          "Legal work permit process for Pakistani workers in Turkey, Poland and Albania — arranged from Lahore. Current openings, salary and fees are confirmed on WhatsApp before any payment.",
       },
       { name: "twitter:image", content: LOGO_URL },
     ],
@@ -61,18 +56,7 @@ export const Route = createFileRoute("/jobs")({
                 },
               ],
             },
-            {
-              "@type": "ItemList",
-              name: "Jobs Abroad for Pakistanis — Work Permit Offers",
-              itemListElement: JOB_OFFERS.map((o, i) => ({
-                "@type": "ListItem",
-                position: i + 1,
-                name: o.title,
-                url: `${SITE_URL}/jobs#${o.id}`,
-              })),
-            },
             faqLd(FAQS),
-            ...jobPostingSchemas,
           ],
         }),
       },
@@ -95,13 +79,31 @@ function JobsPage() {
           Turkey, Poland &amp; Albania
         </h1>
         <p className="text-sm text-white/65 mt-4 max-w-2xl mx-auto">
-          Legal work permit jobs for Pakistani workers in Turkey, Poland and Albania — garments
-          factory, packing, agriculture, construction, restaurant, cleaning, engineering and IT
-          roles. Direct hiring from Pakistan with free food, accommodation and medical on many
-          offers. Apply live on WhatsApp from any city in Pakistan.
+          We arrange legal work permits for Pakistani workers in Turkey, Poland and Albania —
+          documents, work permit and visa, guided step by step from our Lahore office. Current
+          openings, salary and fees are confirmed on WhatsApp before any payment.
         </p>
       </section>
-      <JobOffers />
+      <section className="bg-[#0F172A] text-white px-4 sm:px-8 pb-8">
+        <div className="max-w-3xl mx-auto rounded-2xl border border-[#D4AF37]/40 bg-[#D4AF37]/10 p-5 text-center">
+          <p className="font-semibold text-sm text-[#D4AF37]">
+            October 2026 openings are now closed
+          </p>
+          <p className="text-sm text-white/70 mt-2">
+            The job openings advertised in October 2026 are no longer available. New openings are
+            announced on WhatsApp — message us with your preferred country and role and we will
+            confirm the current openings, salary and fees before any payment.
+          </p>
+          <div className="mt-4">
+            <a
+              href="https://wa.me/923434762264?text=Assalam-o-Alaikum%2C%20I%20want%20to%20ask%20about%20current%20job%20openings%20abroad."
+              className="btn-book inline-flex rounded-full bg-[#25D366] text-[#0F172A] px-5 py-2.5 text-sm font-semibold"
+            >
+              Ask About Current Openings on WhatsApp
+            </a>
+          </div>
+        </div>
+      </section>
       <JobsContent />
       <SiteFooter />
     </main>
@@ -110,8 +112,8 @@ function JobsPage() {
 
 const APPLY_STEPS = [
   {
-    title: "1. Choose your offer",
-    text: "Pick a country and role above — Turkey, Poland or Albania. Every offer shows the exact salary, age limit and benefits from our official flyer.",
+    title: "1. Message us on WhatsApp",
+    text: "Tell us your preferred country and role — Turkey, Poland or Albania. We confirm the current openings, salary and fees before any payment.",
   },
   {
     title: "2. Book on WhatsApp or visit the office",
@@ -123,30 +125,30 @@ const APPLY_STEPS = [
   },
   {
     title: "4. Visa & fly",
-    text: "After the work permit and visa are issued, you travel to your job abroad with the food, accommodation and medical benefits listed on your offer.",
+    text: "After the work permit and visa are issued, you travel to your job abroad with the benefits listed on your offer.",
   },
 ];
 
 const FAQS = [
   {
     q: "Which countries offer work permit jobs for Pakistanis through AL BAHR HORIZON?",
-    a: "Our current official offers are work permit jobs in Turkey, Poland and Albania for Pakistani workers — garments factory, packing, agriculture, warehouse, construction, restaurant, cleaning, parlor, engineering, IT and banking roles.",
+    a: "We arrange legal work permits for Pakistani workers in Turkey, Poland and Albania — garments factory, packing, agriculture, warehouse, construction, restaurant, cleaning, engineering, IT and other roles, depending on current openings.",
   },
   {
     q: "What salary can a Pakistani worker earn abroad?",
-    a: "As per our official flyers: Turkey garments and packing jobs pay PKR 180,000 per month, Turkey general workers earn TRY 28,000 per month, and Albania jobs pay €1,200–€1,600 per month. Poland salaries are confirmed on request.",
+    a: "Salary depends on the country, role and employer, and is confirmed on WhatsApp before any payment. We never quote a figure that is not on the current official offer.",
   },
   {
     q: "Is there any fee before the work permit?",
-    a: "For Turkey general workers our flyer clearly states no fee is charged before the work permit is issued. Other offers follow a payment plan such as 60% advance and 40% after visa — the exact plan is confirmed on WhatsApp before any payment.",
+    a: "The exact payment plan and timeline are confirmed on WhatsApp before any payment is taken, so you always know the full plan before you commit.",
   },
   {
     q: "Can women apply for jobs abroad?",
-    a: "Yes — the Turkey biscuit and cookie packing offer is for ladies aged 18–40, with age relaxation possible. The Poland professional permit accepts both males and females.",
+    a: "Yes — some roles are open to women. Which roles are currently open for women is confirmed on WhatsApp.",
   },
   {
     q: "How do I apply for a job abroad from Pakistan?",
-    a: "Book directly on this page with the Book Now button — your booking reaches our office on WhatsApp and we contact you. You can also call 03434762264 or visit 78 E Block, Architect Engineering Housing Society, Lahore, Pakistan.",
+    a: "Message us on WhatsApp with your preferred country and role — your message reaches our office and we contact you. You can also call 03434762264 or visit 78 E Block, Architect Engineering Housing Society, Lahore, Pakistan.",
   },
 ];
 
@@ -171,19 +173,15 @@ function JobsContent() {
         <div>
           <h2 className="font-display text-2xl text-[#D4AF37]">Turkey Jobs for Pakistani Workers</h2>
           <p className="text-sm text-white/65 mt-3">
-            Turkey is one of the easiest countries for Pakistani workers to get legal jobs right
-            now. Our current Turkey offers include garments factory jobs (PKR 180,000/month),
-            biscuit and cookie packing jobs for ladies (PKR 180,000/month), garment factory
-            workers — sewing machine operators, packing, steel press and stock picker
-            (PKR 180,000/month) — and general workers (TRY 28,000/month) on a renewable 1-year
-            contract with 8-hour duty. Most Turkey offers include free food, free accommodation,
-            free transport and free medical, with direct hiring from Pakistan.
+            Turkey work permits for Pakistani workers — garments factory, packing and general
+            worker roles on a legal work permit, arranged from Pakistan. The current openings,
+            salary, benefits and contract are confirmed on WhatsApp before any payment.
           </p>
           <Link
             to="/jobs/turkey"
             className="mt-3 inline-flex text-sm font-semibold text-[#D4AF37] hover:underline"
           >
-            See every Turkey job offer in detail →
+            See the Turkey work permit process →
           </Link>
         </div>
 
@@ -191,30 +189,31 @@ function JobsContent() {
           <h2 className="font-display text-2xl text-[#D4AF37]">Poland Work Permit for Pakistanis</h2>
           <p className="text-sm text-white/65 mt-3">
             Our Poland work permit covers agriculture, restaurant work, warehouse packing and
-            construction — plus a professional track for engineers, IT persons, bankers with an
-            easy step-by-step payment plan. Accommodation, food facility and health insurance are
-            provided. Salaries are confirmed on request before any payment.
+            construction — plus a professional track for engineers, IT persons and bankers. The
+            current openings, salary, benefits and payment plan are confirmed on WhatsApp before
+            any payment.
           </p>
           <Link
             to="/jobs/poland"
             className="mt-3 inline-flex text-sm font-semibold text-[#D4AF37] hover:underline"
           >
-            See the full Poland work permit page →
+            See the Poland work permit process →
           </Link>
         </div>
 
         <div>
           <h2 className="font-display text-2xl text-[#D4AF37]">Albania Jobs for Pakistani Workers</h2>
           <p className="text-sm text-white/65 mt-3">
-            Albania offers €1,200–€1,600 per month for parlor and hair camp jobs, cleaners,
-            helpers, restaurant workers, bar and coffee attendants and general workers — with free
-            shared accommodation, food at work, medical insurance and transportation support.
+            Albania work permits for Pakistani workers — parlor and hair camp, cleaner, helper,
+            restaurant, bar and coffee attendant and general worker roles on a legal work permit.
+            The current openings, salary and benefits are confirmed on WhatsApp before any
+            payment.
           </p>
           <Link
             to="/jobs/albania"
             className="mt-3 inline-flex text-sm font-semibold text-[#D4AF37] hover:underline"
           >
-            See the full Albania jobs page →
+            See the Albania work permit process →
           </Link>
         </div>
 
