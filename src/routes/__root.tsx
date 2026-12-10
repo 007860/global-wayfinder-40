@@ -41,7 +41,7 @@ const KEYWORDS = [
 ].join(", ");
 
 // Sitewide JSON-LD graph: WebSite + Organization. Page-specific schemas
-// (BreadcrumbList, JobPosting, CollectionPage, FAQPage, ...) live on each leaf route.
+// (BreadcrumbList, CollectionPage, FAQPage, ...) live on each leaf route.
 const SITE_GRAPH = {
   "@context": "https://schema.org",
   "@graph": [

@@ -1,10 +1,1 @@
-{
-  "$schema": "https://openapi.vercel.sh/vercel.json",
-  "framework": "tanstack-start",
-  "buildCommand": "bun run build",
-  "installCommand": "bun install --frozen-lockfile",
-  "redirects": [
-    { "source": "/jobs-abroad", "destination": "/jobs", "permanent": true },
-    { "source": "/gamca", "destination": "/medical-appointments", "permanent": true }
-  ]
-}
+{"$schema":"https://openapi.vercel.sh/vercel.json","buildCommand":"bun run build","framework":"tanstack-start","headers":[{"headers":[{"key":"X-Content-Type-Options","value":"nosniff"},{"key":"X-Frame-Options","value":"SAMEORIGIN"},{"key":"Referrer-Policy","value":"strict-origin-when-cross-origin"},{"key":"Permissions-Policy","value":"camera=(), microphone=(), geolocation=()"},{"key":"Content-Security-Policy","value":"default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https:; style-src 'self' 'unsafe-inline' https:; img-src 'self' data: https:; font-src 'self' data: https:; connect-src 'self' https: wss:; frame-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self' https://wa.me https://api.whatsapp.com"}],"source":"/(.*)"}],"installCommand":"bun install --frozen-lockfile","redirects":[{"destination":"/jobs","permanent":true,"source":"/jobs-abroad"},{"destination":"/medical-appointments","permanent":true,"source":"/gamca"}]}
