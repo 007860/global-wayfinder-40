@@ -121,6 +121,11 @@ const SITE_GRAPH = {
           name: "Mubashir Ali",
           jobTitle: "Chief Executive Officer",
         },
+        {
+          "@type": "Person",
+          name: "Muhammad Khan",
+          jobTitle: "Director",
+        },
       ],
       contactPoint: [
         {

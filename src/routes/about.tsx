@@ -7,6 +7,7 @@ import { BurgerMenu } from "@/components/BurgerMenu";
 import { SiteFooter } from "@/components/SiteFooter";
 import { LEAD_EMAIL, WHATSAPP_URL, WHATSAPP_DISPLAY, BRAND_NAME } from "@/lib/countries";
 import ceoPortrait from "@/assets/portrait-ceo.jpg";
+import directorPortrait from "@/assets/portrait-director.jpg";
 
 
 export const Route = createFileRoute("/about")({
@@ -65,6 +66,14 @@ const EXECUTIVES: Exec[] = [
     photo: ceoPortrait,
     message:
       "At AL BAHR HORIZON, we don't just facilitate travel; we engineer seamless global mobility. Our mission is to bridge the gap between premium Pakistani talent and global horizons with absolute transparency, embassy-grade precision, and an unyielding commitment to white-glove consulting.",
+  },
+  {
+    eyebrow: "02 — Director",
+    name: "MUHAMMAD KHAN",
+    title: "Director, AL BAHR HORIZON TRAVELS AND CONSULTANTS",
+    photo: directorPortrait,
+    message:
+      "Director and founding subscriber of AL BAHR HORIZON TRAVELS AND CONSULTANTS (Private) Limited — one of the company's two first directors, guiding it alongside the Chief Executive from its Lahore office.",
   },
 ];
 
