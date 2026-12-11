@@ -77,7 +77,6 @@ create table if not exists public.b2b_agents (
   role           text not null default 'agent'
                    constraint b2b_agents_role_check
                    check (role in ('agent', 'admin')),
-  admin_notes    text,
   approved_at    timestamptz,
   approved_by    uuid,
   created_at     timestamptz not null default now(),
@@ -305,9 +304,12 @@ alter table public.b2b_agents   enable row level security;
 alter table public.b2b_rates    enable row level security;
 alter table public.b2b_requests enable row level security;
 
-revoke all on public.b2b_agents   from public, anon;
-revoke all on public.b2b_rates    from public, anon;
-revoke all on public.b2b_requests from public, anon;
+-- Revoke from authenticated too: Supabase default privileges can leave
+-- DELETE/TRUNCATE/TRIGGER/REFERENCES behind, and RLS does not govern
+-- TRUNCATE. Re-grant only the operations the portal actually uses.
+revoke all on public.b2b_agents   from public, anon, authenticated;
+revoke all on public.b2b_rates    from public, anon, authenticated;
+revoke all on public.b2b_requests from public, anon, authenticated;
 
 grant select, insert, update         on public.b2b_agents   to authenticated;
 grant select, insert, update, delete on public.b2b_rates    to authenticated;
@@ -338,7 +340,6 @@ create policy "b2b agents: insert own pending profile"
     user_id = auth.uid()
     and status = 'pending'
     and role = 'agent'
-    and admin_notes is null
     and approved_at is null
     and approved_by is null
     and lower(email) = lower(coalesce(auth.jwt() ->> 'email', ''))
@@ -365,7 +366,12 @@ create policy "b2b rates: select published or admin"
   to authenticated
   using (
     public.is_b2b_admin()
-    or (is_published = true and public.is_approved_b2b_agent())
+    or (
+      is_published = true
+      and public.is_approved_b2b_agent()
+      and (valid_from is null or valid_from <= current_date)
+      and (valid_until is null or valid_until >= current_date)
+    )
   );
 
 drop policy if exists "b2b rates: admin insert" on public.b2b_rates;
@@ -436,6 +442,50 @@ create policy "b2b requests: admin delete"
   for delete
   to authenticated
   using (public.is_b2b_admin());
+
+
+-- ----------------------------------------------------------------------------
+-- Hardening (security audit, 12 Dec 2026)
+--   * No internal-notes column on b2b_agents: agents can SELECT their
+--     own row, so internal notes must never live there.
+--   * Bound supplied text/JSON sizes against abuse.
+-- ----------------------------------------------------------------------------
+
+alter table public.b2b_agents drop column if exists admin_notes;
+
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'b2b_agents_text_limits') then
+    alter table public.b2b_agents add constraint b2b_agents_text_limits check (
+      length(agency_name) <= 200 and length(owner_name) <= 200
+      and length(cnic) <= 30 and length(coalesce(ntn, '')) <= 50
+      and length(coalesce(dts_licence_no, '')) <= 50
+      and length(city) <= 100 and length(whatsapp) <= 30
+      and length(email) <= 320
+    );
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'b2b_rates_text_limits') then
+    alter table public.b2b_rates add constraint b2b_rates_text_limits check (
+      length(coalesce(seed_key, '')) <= 200 and length(title) <= 300
+      and length(coalesce(subtitle, '')) <= 500
+      and length(currency) <= 10 and length(coalesce(unit_label, '')) <= 100
+      and length(coalesce(notes, '')) <= 2000
+    );
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'b2b_requests_text_limits') then
+    alter table public.b2b_requests add constraint b2b_requests_text_limits check (
+      length(coalesce(title, '')) <= 300
+      and length(coalesce(route_from, '')) <= 300
+      and length(coalesce(route_to, '')) <= 300
+      and length(coalesce(destination_country, '')) <= 300
+      and length(coalesce(notes, '')) <= 5000
+      and length(coalesce(quote_text, '')) <= 5000
+      and length(quote_currency) <= 10
+      and (travellers_count is null or travellers_count <= 1000)
+      and pg_column_size(details) <= 16384
+    );
+  end if;
+end $$;
 
 -- ----------------------------------------------------------------------------
 -- Seed: Visit Visa poster rates (44 priced rows, all published)

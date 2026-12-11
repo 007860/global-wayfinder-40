@@ -19,7 +19,6 @@ import {
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import {
-  B2B_ADMIN_EMAILS,
   B2B_AGENT_STATUS_LABELS,
   B2B_RATE_CATEGORIES,
   B2B_RATE_CATEGORY_LABELS,
@@ -120,8 +119,8 @@ function AdminLogin() {
           <ShieldCheck size={24} aria-hidden="true" /> B2B Admin Panel
         </h1>
         <p className="b2b-muted">
-          Sign in with the Al-Bahr admin account ({B2B_ADMIN_EMAILS[0]}). Only
-          approved admin accounts can open this panel.
+          Sign in with the Al-Bahr admin account. Only approved admin
+          accounts can open this panel.
         </p>
         <form className="b2b-form b2b-admin-login-form" onSubmit={handleSubmit}>
           <Field label="Admin email" htmlFor="b2b-admin-email">
@@ -133,7 +132,7 @@ function AdminLogin() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder={B2B_ADMIN_EMAILS[0]}
+              placeholder="Admin email"
             />
           </Field>
           <Field label="Password" htmlFor="b2b-admin-password">
@@ -154,10 +153,9 @@ function AdminLogin() {
           </button>
         </form>
         <p className="b2b-small b2b-muted">
-          First time? Register the admin account once on the{" "}
-          <a href="/b2b">B2B Partner Portal</a> with {B2B_ADMIN_EMAILS[0]},
-          then promote it to admin in the database (role = admin, status =
-          approved) and sign in here.
+          Admin access is granted in the database only (role = admin,
+          status = approved). Registering on the partner portal never
+          creates an admin account.
         </p>
       </section>
     </div>
