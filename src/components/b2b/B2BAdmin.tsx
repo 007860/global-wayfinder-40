@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import type { User } from "@supabase/supabase-js";
 import {
@@ -9,6 +9,7 @@ import {
   LogOut,
   MessageCircle,
   Plus,
+  ReceiptText,
   RefreshCw,
   Save,
   Search,
@@ -1188,7 +1189,11 @@ function RequestsTab({
 /* Admin root                                                          */
 /* ------------------------------------------------------------------ */
 
-type AdminTab = "agents" | "rates" | "requests";
+type AdminTab = "agents" | "rates" | "requests" | "vouchers";
+
+// Lazy so the self-contained studio app only downloads when an admin opens
+// the Voucher Studio tab.
+const VoucherStudio = lazy(() => import("./VoucherStudio"));
 
 export function B2BAdmin() {
   const [user, setUser] = useState<User | null>(null);
@@ -1431,6 +1436,15 @@ export function B2BAdmin() {
             <ClipboardList size={15} aria-hidden="true" /> Requests
             {stats[3].value > 0 ? <span className="b2b-tab-count">{stats[3].value}</span> : null}
           </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "vouchers"}
+            className={tab === "vouchers" ? "b2b-tab b2b-tab-active" : "b2b-tab"}
+            onClick={() => setTab("vouchers")}
+          >
+            <ReceiptText size={15} aria-hidden="true" /> Voucher Studio
+          </button>
         </div>
 
         {error ? <Alert kind="error">{error}</Alert> : null}
@@ -1461,6 +1475,11 @@ export function B2BAdmin() {
             setError={setError}
             setNotice={setNotice}
           />
+        ) : null}
+        {tab === "vouchers" ? (
+          <Suspense fallback={<Spinner label="Loading Voucher Studio…" />}>
+            <VoucherStudio />
+          </Suspense>
         ) : null}
       </section>
     </div>
