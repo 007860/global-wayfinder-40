@@ -1,0 +1,1470 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import type { FormEvent, ReactNode } from "react";
+import type { User } from "@supabase/supabase-js";
+import {
+  BadgeCheck,
+  Building2,
+  ClipboardList,
+  Inbox,
+  LogOut,
+  MessageCircle,
+  Plus,
+  RefreshCw,
+  Save,
+  Search,
+  ShieldCheck,
+  Tags,
+  Trash2,
+  Users,
+} from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import {
+  B2B_ADMIN_EMAILS,
+  B2B_AGENT_STATUS_LABELS,
+  B2B_RATE_CATEGORIES,
+  B2B_RATE_CATEGORY_LABELS,
+  B2B_REQUEST_STATUS_LABELS,
+  B2B_SERVICE_LABELS,
+  B2B_WHATSAPP_DISPLAY,
+  B2B_WHATSAPP_LINK,
+  b2bDb,
+  ensureAgentProfile,
+  formatDate,
+  formatPrice,
+  isB2BAdmin,
+  requestSummaryLines,
+} from "@/lib/b2b";
+import type {
+  B2BAgent,
+  B2BAgentStatus,
+  B2BRate,
+  B2BRateCategory,
+  B2BRequestStatus,
+  B2BRequestWithAgent,
+} from "@/lib/b2b";
+
+/* ------------------------------------------------------------------ */
+/* Small shared pieces                                                 */
+/* ------------------------------------------------------------------ */
+
+function Field({
+  label,
+  htmlFor,
+  children,
+}: {
+  label: string;
+  htmlFor: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="b2b-field">
+      <label className="b2b-label" htmlFor={htmlFor}>
+        {label}
+      </label>
+      {children}
+    </div>
+  );
+}
+
+function Alert({ kind, children }: { kind: "error" | "success" | "info"; children: ReactNode }) {
+  return (
+    <div className={`b2b-alert b2b-alert-${kind}`} role={kind === "error" ? "alert" : "status"}>
+      {children}
+    </div>
+  );
+}
+
+function Spinner({ label }: { label: string }) {
+  return (
+    <div className="b2b-loading" role="status" aria-live="polite">
+      <span className="b2b-spinner" aria-hidden="true" />
+      <span>{label}</span>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Admin login / access screens                                        */
+/* ------------------------------------------------------------------ */
+
+function AdminLogin() {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError(null);
+    const { error: signInError } = await supabase.auth.signInWithPassword({
+      email: email.trim(),
+      password,
+    });
+    setBusy(false);
+    if (signInError) setError(signInError.message);
+  }
+
+  return (
+    <div className="b2b-wrap">
+      <section className="b2b-status-screen b2b-admin-login">
+        <div className="b2b-logo-plate b2b-logo-plate-sm">
+          <img
+            src="/images/al-bahr-logo.svg"
+            alt="AL BAHR HORIZON TRAVELS AND CONSULTANTS"
+            width={260}
+            height={58}
+          />
+        </div>
+        <h1>
+          <ShieldCheck size={24} aria-hidden="true" /> B2B Admin Panel
+        </h1>
+        <p className="b2b-muted">
+          Sign in with the Al-Bahr admin account ({B2B_ADMIN_EMAILS[0]}). Only
+          approved admin accounts can open this panel.
+        </p>
+        <form className="b2b-form b2b-admin-login-form" onSubmit={handleSubmit}>
+          <Field label="Admin email" htmlFor="b2b-admin-email">
+            <input
+              id="b2b-admin-email"
+              className="b2b-input"
+              type="email"
+              autoComplete="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder={B2B_ADMIN_EMAILS[0]}
+            />
+          </Field>
+          <Field label="Password" htmlFor="b2b-admin-password">
+            <input
+              id="b2b-admin-password"
+              className="b2b-input"
+              type="password"
+              autoComplete="current-password"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Your password"
+            />
+          </Field>
+          {error ? <Alert kind="error">{error}</Alert> : null}
+          <button type="submit" className="b2b-btn b2b-btn-gold b2b-btn-block" disabled={busy}>
+            {busy ? "Signing in…" : "Sign in to Admin Panel"}
+          </button>
+        </form>
+        <p className="b2b-small b2b-muted">
+          First time? Register the admin account once on the{" "}
+          <a href="/b2b">B2B Partner Portal</a> with {B2B_ADMIN_EMAILS[0]},
+          then promote it to admin in the database (role = admin, status =
+          approved) and sign in here.
+        </p>
+      </section>
+    </div>
+  );
+}
+
+function AccessDenied({ agent, onSignOut }: { agent: B2BAgent; onSignOut: () => void }) {
+  return (
+    <div className="b2b-wrap">
+      <section className="b2b-status-screen">
+        <span className="b2b-pill b2b-pill-rejected">
+          <ShieldCheck size={14} aria-hidden="true" /> Admin access required
+        </span>
+        <h1>This account is not an admin</h1>
+        <p>
+          You are signed in as {agent.agency_name || agent.email || "a partner account"} (
+          {B2B_AGENT_STATUS_LABELS[agent.status]}). The admin panel is only for
+          approved Al-Bahr admin accounts.
+        </p>
+        <div className="b2b-status-actions">
+          <a className="b2b-btn b2b-btn-gold" href="/b2b">
+            Go to Partner Portal
+          </a>
+          <button type="button" className="b2b-btn b2b-btn-ghost" onClick={onSignOut}>
+            <LogOut size={15} aria-hidden="true" /> Sign out
+          </button>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Agents tab                                                          */
+/* ------------------------------------------------------------------ */
+
+function AgentsTab({
+  agents,
+  onChanged,
+  setError,
+  setNotice,
+}: {
+  agents: B2BAgent[];
+  onChanged: () => Promise<void>;
+  setError: (msg: string | null) => void;
+  setNotice: (msg: string | null) => void;
+}) {
+  const [statusFilter, setStatusFilter] = useState<B2BAgentStatus | "all">("all");
+  const [search, setSearch] = useState("");
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  const visible = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return agents.filter((agent) => {
+      if (statusFilter !== "all" && agent.status !== statusFilter) return false;
+      if (!q) return true;
+      return [agent.agency_name, agent.owner_name, agent.city, agent.whatsapp, agent.email]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase()
+        .includes(q);
+    });
+  }, [agents, statusFilter, search]);
+
+  async function setStatus(agent: B2BAgent, status: B2BAgentStatus) {
+    setBusyId(agent.id);
+    setError(null);
+    setNotice(null);
+    const patch: Record<string, unknown> = { status };
+    if (status === "approved") patch.approved_at = new Date().toISOString();
+    const { error } = await b2bDb.from("b2b_agents").update(patch).eq("id", agent.id);
+    setBusyId(null);
+    if (error) {
+      setError(error.message);
+      return;
+    }
+    setNotice(
+      `${agent.agency_name} is now ${B2B_AGENT_STATUS_LABELS[status].toLowerCase()}.`,
+    );
+    await onChanged();
+  }
+
+  return (
+    <div>
+      <div className="b2b-toolbar">
+        <div className="b2b-chip-row" role="group" aria-label="Agent status filter">
+          {(["all", "pending", "approved", "rejected", "suspended"] as const).map((status) => (
+            <button
+              key={status}
+              type="button"
+              className={statusFilter === status ? "b2b-chip b2b-chip-active" : "b2b-chip"}
+              onClick={() => setStatusFilter(status)}
+            >
+              {status === "all" ? "All Agents" : B2B_AGENT_STATUS_LABELS[status]}
+            </button>
+          ))}
+        </div>
+        <div className="b2b-search">
+          <Search size={16} aria-hidden="true" />
+          <input
+            type="search"
+            aria-label="Search agents"
+            placeholder="Search agency, owner, city, WhatsApp…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
+      </div>
+
+      {visible.length === 0 ? (
+        <div className="b2b-empty">
+          <Users size={30} aria-hidden="true" />
+          <h3>No agents found</h3>
+          <p>No partner accounts match this filter yet.</p>
+        </div>
+      ) : (
+        <div className="b2b-table-wrap">
+          <table className="b2b-table">
+            <thead>
+              <tr>
+                <th>Agency</th>
+                <th>Contact</th>
+                <th>Documents</th>
+                <th>Status</th>
+                <th>Registered</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {visible.map((agent) => (
+                <tr key={agent.id}>
+                  <td>
+                    <strong>{agent.agency_name || "—"}</strong>
+                    <span className="b2b-table-sub">
+                      {agent.owner_name}
+                      {agent.city ? ` · ${agent.city}` : ""}
+                      {agent.role === "admin" ? " · ADMIN" : ""}
+                    </span>
+                  </td>
+                  <td>
+                    {agent.whatsapp ? (
+                      <a
+                        href={`https://wa.me/${agent.whatsapp.replace(/[^0-9]/g, "")}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        {agent.whatsapp}
+                      </a>
+                    ) : (
+                      "—"
+                    )}
+                    <span className="b2b-table-sub">{agent.email ?? ""}</span>
+                  </td>
+                  <td>
+                    <span className="b2b-table-sub">CNIC: {agent.cnic ?? "—"}</span>
+                    <span className="b2b-table-sub">NTN: {agent.ntn ?? "—"}</span>
+                    <span className="b2b-table-sub">DTS: {agent.dts_licence_no ?? "—"}</span>
+                  </td>
+                  <td>
+                    <span className={`b2b-pill b2b-pill-${agent.status}`}>
+                      {B2B_AGENT_STATUS_LABELS[agent.status]}
+                    </span>
+                  </td>
+                  <td>{formatDate(agent.created_at)}</td>
+                  <td>
+                    <div className="b2b-row-actions">
+                      {agent.status !== "approved" ? (
+                        <button
+                          type="button"
+                          className="b2b-btn b2b-btn-gold b2b-btn-sm"
+                          disabled={busyId === agent.id}
+                          onClick={() => void setStatus(agent, "approved")}
+                        >
+                          {agent.status === "suspended" ? "Reactivate" : "Approve"}
+                        </button>
+                      ) : null}
+                      {agent.status === "pending" ? (
+                        <button
+                          type="button"
+                          className="b2b-btn b2b-btn-danger b2b-btn-sm"
+                          disabled={busyId === agent.id}
+                          onClick={() => void setStatus(agent, "rejected")}
+                        >
+                          Reject
+                        </button>
+                      ) : null}
+                      {agent.status === "approved" ? (
+                        <button
+                          type="button"
+                          className="b2b-btn b2b-btn-danger b2b-btn-sm"
+                          disabled={busyId === agent.id}
+                          onClick={() => void setStatus(agent, "suspended")}
+                        >
+                          Suspend
+                        </button>
+                      ) : null}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Daily rates manager                                                 */
+/* ------------------------------------------------------------------ */
+
+interface RateDraft {
+  id: string;
+  category: B2BRateCategory;
+  title: string;
+  subtitle: string;
+  price: string;
+  currency: string;
+  unit_label: string;
+  notes: string;
+  sort_order: string;
+  valid_from: string;
+  valid_until: string;
+  is_published: boolean;
+  dirty: boolean;
+}
+
+function rateToDraft(rate: B2BRate): RateDraft {
+  return {
+    id: rate.id,
+    category: rate.category,
+    title: rate.title,
+    subtitle: rate.subtitle ?? "",
+    price: rate.price === null ? "" : String(rate.price),
+    currency: rate.currency || "PKR",
+    unit_label: rate.unit_label ?? "",
+    notes: rate.notes ?? "",
+    sort_order: String(rate.sort_order ?? 0),
+    valid_from: rate.valid_from ?? "",
+    valid_until: rate.valid_until ?? "",
+    is_published: rate.is_published,
+    dirty: false,
+  };
+}
+
+function draftToPatch(draft: RateDraft): Record<string, unknown> {
+  const price = draft.price.trim() === "" ? null : Number(draft.price);
+  const sortOrder = Number.parseInt(draft.sort_order, 10);
+  return {
+    category: draft.category,
+    title: draft.title.trim(),
+    subtitle: draft.subtitle.trim() || null,
+    price: price === null || Number.isNaN(price) ? null : price,
+    currency: draft.currency.trim() || "PKR",
+    unit_label: draft.unit_label.trim() || null,
+    notes: draft.notes.trim() || null,
+    sort_order: Number.isNaN(sortOrder) ? 0 : sortOrder,
+    valid_from: draft.valid_from || null,
+    valid_until: draft.valid_until || null,
+  };
+}
+
+function RatesTab({
+  rates,
+  adminId,
+  onChanged,
+  setError,
+  setNotice,
+}: {
+  rates: B2BRate[];
+  adminId: string;
+  onChanged: () => Promise<void>;
+  setError: (msg: string | null) => void;
+  setNotice: (msg: string | null) => void;
+}) {
+  const [drafts, setDrafts] = useState<RateDraft[]>(() => rates.map(rateToDraft));
+  const [categoryFilter, setCategoryFilter] = useState<B2BRateCategory | "all">("all");
+  const [search, setSearch] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [newRate, setNewRate] = useState({
+    category: "visit_visa" as B2BRateCategory,
+    title: "",
+    subtitle: "",
+    price: "",
+    currency: "PKR",
+    unit_label: "",
+    notes: "",
+    valid_from: "",
+    valid_until: "",
+    sort_order: "0",
+    is_published: true,
+  });
+
+  // Re-sync editable drafts whenever fresh rates arrive from the database,
+  // unless the admin has unsaved edits in progress.
+  useEffect(() => {
+    setDrafts((prev) => {
+      if (prev.some((d) => d.dirty)) return prev;
+      return rates.map(rateToDraft);
+    });
+  }, [rates]);
+
+  const dirtyCount = drafts.filter((d) => d.dirty).length;
+
+  const visible = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return drafts.filter((draft) => {
+      if (categoryFilter !== "all" && draft.category !== categoryFilter) return false;
+      if (!q) return true;
+      return [draft.title, draft.subtitle, draft.notes]
+        .join(" ")
+        .toLowerCase()
+        .includes(q);
+    });
+  }, [drafts, categoryFilter, search]);
+
+  function updateDraft(id: string, patch: Partial<RateDraft>) {
+    setDrafts((prev) =>
+      prev.map((d) => (d.id === id ? { ...d, ...patch, dirty: true } : d)),
+    );
+  }
+
+  async function saveDraft(draft: RateDraft): Promise<boolean> {
+    const { error } = await b2bDb
+      .from("b2b_rates")
+      .update(draftToPatch(draft))
+      .eq("id", draft.id);
+    if (error) {
+      setError(error.message);
+      return false;
+    }
+    return true;
+  }
+
+  async function handleSaveRow(draft: RateDraft) {
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    const ok = await saveDraft(draft);
+    setBusy(false);
+    if (ok) {
+      setDrafts((prev) => prev.map((d) => (d.id === draft.id ? { ...d, dirty: false } : d)));
+      setNotice(`Saved “${draft.title}”.`);
+      await onChanged();
+    }
+  }
+
+  async function handleSaveAll() {
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    const dirty = drafts.filter((d) => d.dirty);
+    let saved = 0;
+    for (const draft of dirty) {
+      // Sequential saves keep error reporting simple and ordered.
+      const ok = await saveDraft(draft);
+      if (!ok) break;
+      saved += 1;
+    }
+    setBusy(false);
+    if (saved > 0) {
+      setNotice(`Saved ${saved} rate${saved === 1 ? "" : "s"}.`);
+      setDrafts((prev) => prev.map((d) => ({ ...d, dirty: false })));
+      await onChanged();
+    }
+  }
+
+  async function handleTogglePublish(draft: RateDraft) {
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    const { error } = await b2bDb
+      .from("b2b_rates")
+      .update({ is_published: !draft.is_published })
+      .eq("id", draft.id);
+    setBusy(false);
+    if (error) {
+      setError(error.message);
+      return;
+    }
+    setDrafts((prev) =>
+      prev.map((d) =>
+        d.id === draft.id ? { ...d, is_published: !d.is_published } : d,
+      ),
+    );
+    setNotice(
+      draft.is_published
+        ? `“${draft.title}” unpublished — agents no longer see it.`
+        : `“${draft.title}” published — approved agents can see it now.`,
+    );
+    await onChanged();
+  }
+
+  async function handleDelete(draft: RateDraft) {
+    if (!window.confirm(`Delete rate “${draft.title}”? This cannot be undone.`)) return;
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    const { error } = await b2bDb.from("b2b_rates").delete().eq("id", draft.id);
+    setBusy(false);
+    if (error) {
+      setError(error.message);
+      return;
+    }
+    setDrafts((prev) => prev.filter((d) => d.id !== draft.id));
+    setNotice(`Deleted “${draft.title}”.`);
+    await onChanged();
+  }
+
+  async function handleAddRate(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    const price = newRate.price.trim() === "" ? null : Number(newRate.price);
+    const sortOrder = Number.parseInt(newRate.sort_order, 10);
+    const { error } = await b2bDb.from("b2b_rates").insert({
+      category: newRate.category,
+      title: newRate.title.trim(),
+      subtitle: newRate.subtitle.trim() || null,
+      price: price === null || Number.isNaN(price) ? null : price,
+      currency: newRate.currency.trim() || "PKR",
+      unit_label: newRate.unit_label.trim() || null,
+      notes: newRate.notes.trim() || null,
+      valid_from: newRate.valid_from || null,
+      valid_until: newRate.valid_until || null,
+      sort_order: Number.isNaN(sortOrder) ? 0 : sortOrder,
+      is_published: newRate.is_published,
+      created_by: adminId,
+    });
+    setBusy(false);
+    if (error) {
+      setError(error.message);
+      return;
+    }
+    setNotice(
+      newRate.is_published
+        ? `Rate “${newRate.title.trim()}” added and published.`
+        : `Rate “${newRate.title.trim()}” added as draft.`,
+    );
+    setNewRate((prev) => ({ ...prev, title: "", subtitle: "", price: "", notes: "" }));
+    await onChanged();
+  }
+
+  return (
+    <div>
+      <Alert kind="info">
+        Visit Visa rates are published from the official Al-Bahr rate poster.
+        Edit any rate here to set B2B net pricing; changes show to approved
+        agents immediately after saving.
+      </Alert>
+
+      <form className="b2b-card b2b-form" onSubmit={handleAddRate}>
+        <h3 className="b2b-card-title">
+          <Plus size={17} aria-hidden="true" /> Add a daily rate
+        </h3>
+        <div className="b2b-form-grid b2b-form-grid-3">
+          <Field label="Category *" htmlFor="b2b-rate-new-category">
+            <select
+              id="b2b-rate-new-category"
+              className="b2b-select"
+              required
+              value={newRate.category}
+              onChange={(e) =>
+                setNewRate((p) => ({ ...p, category: e.target.value as B2BRateCategory }))
+              }
+            >
+              {B2B_RATE_CATEGORIES.map((cat) => (
+                <option key={cat.value} value={cat.value}>
+                  {cat.label}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Title *" htmlFor="b2b-rate-new-title">
+            <input
+              id="b2b-rate-new-title"
+              className="b2b-input"
+              required
+              value={newRate.title}
+              onChange={(e) => setNewRate((p) => ({ ...p, title: e.target.value }))}
+              placeholder="e.g. Malaysia Visit Visa"
+            />
+          </Field>
+          <Field label="Subtitle" htmlFor="b2b-rate-new-subtitle">
+            <input
+              id="b2b-rate-new-subtitle"
+              className="b2b-input"
+              value={newRate.subtitle}
+              onChange={(e) => setNewRate((p) => ({ ...p, subtitle: e.target.value }))}
+              placeholder="e.g. eVisa · 30 days"
+            />
+          </Field>
+          <Field label="Price (blank = on request)" htmlFor="b2b-rate-new-price">
+            <input
+              id="b2b-rate-new-price"
+              className="b2b-input"
+              type="number"
+              min={0}
+              step="any"
+              value={newRate.price}
+              onChange={(e) => setNewRate((p) => ({ ...p, price: e.target.value }))}
+              placeholder="0"
+            />
+          </Field>
+          <Field label="Currency" htmlFor="b2b-rate-new-currency">
+            <input
+              id="b2b-rate-new-currency"
+              className="b2b-input"
+              value={newRate.currency}
+              onChange={(e) => setNewRate((p) => ({ ...p, currency: e.target.value }))}
+            />
+          </Field>
+          <Field label="Unit label" htmlFor="b2b-rate-new-unit">
+            <input
+              id="b2b-rate-new-unit"
+              className="b2b-input"
+              value={newRate.unit_label}
+              onChange={(e) => setNewRate((p) => ({ ...p, unit_label: e.target.value }))}
+              placeholder="per person / per passport…"
+            />
+          </Field>
+          <Field label="Valid from" htmlFor="b2b-rate-new-from">
+            <input
+              id="b2b-rate-new-from"
+              className="b2b-input"
+              type="date"
+              value={newRate.valid_from}
+              onChange={(e) => setNewRate((p) => ({ ...p, valid_from: e.target.value }))}
+            />
+          </Field>
+          <Field label="Valid until" htmlFor="b2b-rate-new-until">
+            <input
+              id="b2b-rate-new-until"
+              className="b2b-input"
+              type="date"
+              value={newRate.valid_until}
+              onChange={(e) => setNewRate((p) => ({ ...p, valid_until: e.target.value }))}
+            />
+          </Field>
+          <Field label="Sort order" htmlFor="b2b-rate-new-sort">
+            <input
+              id="b2b-rate-new-sort"
+              className="b2b-input"
+              type="number"
+              value={newRate.sort_order}
+              onChange={(e) => setNewRate((p) => ({ ...p, sort_order: e.target.value }))}
+            />
+          </Field>
+        </div>
+        <Field label="Notes" htmlFor="b2b-rate-new-notes">
+          <textarea
+            id="b2b-rate-new-notes"
+            className="b2b-textarea"
+            rows={2}
+            value={newRate.notes}
+            onChange={(e) => setNewRate((p) => ({ ...p, notes: e.target.value }))}
+            placeholder="Conditions, inclusions, processing time…"
+          />
+        </Field>
+        <label className="b2b-checkbox">
+          <input
+            type="checkbox"
+            checked={newRate.is_published}
+            onChange={(e) => setNewRate((p) => ({ ...p, is_published: e.target.checked }))}
+          />
+          Publish immediately (approved agents will see this rate)
+        </label>
+        <button type="submit" className="b2b-btn b2b-btn-gold" disabled={busy}>
+          <Plus size={15} aria-hidden="true" /> {busy ? "Adding…" : "Add Rate"}
+        </button>
+      </form>
+
+      <div className="b2b-toolbar">
+        <div className="b2b-chip-row" role="group" aria-label="Rate category filter">
+          <button
+            type="button"
+            className={categoryFilter === "all" ? "b2b-chip b2b-chip-active" : "b2b-chip"}
+            onClick={() => setCategoryFilter("all")}
+          >
+            All Rates
+          </button>
+          {B2B_RATE_CATEGORIES.map((cat) => (
+            <button
+              key={cat.value}
+              type="button"
+              className={categoryFilter === cat.value ? "b2b-chip b2b-chip-active" : "b2b-chip"}
+              onClick={() => setCategoryFilter(cat.value)}
+            >
+              {cat.label}
+            </button>
+          ))}
+        </div>
+        <div className="b2b-search">
+          <Search size={16} aria-hidden="true" />
+          <input
+            type="search"
+            aria-label="Search rates"
+            placeholder="Search rates…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
+        <button
+          type="button"
+          className="b2b-btn b2b-btn-navy"
+          disabled={busy || dirtyCount === 0}
+          onClick={() => void handleSaveAll()}
+        >
+          <Save size={15} aria-hidden="true" /> Save all changes
+          {dirtyCount > 0 ? ` (${dirtyCount})` : ""}
+        </button>
+      </div>
+
+      {visible.length === 0 ? (
+        <div className="b2b-empty">
+          <Tags size={30} aria-hidden="true" />
+          <h3>No rates found</h3>
+          <p>Add the first daily rate using the form above.</p>
+        </div>
+      ) : (
+        <div className="b2b-rate-admin-list">
+          {visible.map((draft) => (
+            <article key={draft.id} className="b2b-card b2b-rate-admin-card">
+              <div className="b2b-rate-admin-top">
+                <span className="b2b-pill b2b-pill-category">
+                  {B2B_RATE_CATEGORY_LABELS[draft.category]}
+                </span>
+                <span
+                  className={`b2b-pill ${draft.is_published ? "b2b-pill-approved" : "b2b-pill-pending"}`}
+                >
+                  {draft.is_published ? "Published" : "Draft"}
+                </span>
+                {draft.dirty ? <span className="b2b-pill b2b-pill-quoted">Unsaved changes</span> : null}
+                <span className="b2b-small b2b-muted">
+                  {formatPrice(
+                    draft.price.trim() === "" ? null : Number(draft.price),
+                    draft.currency,
+                  )}
+                  {draft.unit_label ? ` / ${draft.unit_label}` : ""}
+                </span>
+              </div>
+
+              <div className="b2b-form-grid b2b-form-grid-3">
+                <Field label="Category" htmlFor={`b2b-rate-cat-${draft.id}`}>
+                  <select
+                    id={`b2b-rate-cat-${draft.id}`}
+                    className="b2b-select"
+                    value={draft.category}
+                    onChange={(e) =>
+                      updateDraft(draft.id, { category: e.target.value as B2BRateCategory })
+                    }
+                  >
+                    {B2B_RATE_CATEGORIES.map((cat) => (
+                      <option key={cat.value} value={cat.value}>
+                        {cat.label}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <Field label="Title" htmlFor={`b2b-rate-title-${draft.id}`}>
+                  <input
+                    id={`b2b-rate-title-${draft.id}`}
+                    className="b2b-input"
+                    value={draft.title}
+                    onChange={(e) => updateDraft(draft.id, { title: e.target.value })}
+                  />
+                </Field>
+                <Field label="Subtitle" htmlFor={`b2b-rate-sub-${draft.id}`}>
+                  <input
+                    id={`b2b-rate-sub-${draft.id}`}
+                    className="b2b-input"
+                    value={draft.subtitle}
+                    onChange={(e) => updateDraft(draft.id, { subtitle: e.target.value })}
+                  />
+                </Field>
+                <Field label="Price (blank = on request)" htmlFor={`b2b-rate-price-${draft.id}`}>
+                  <input
+                    id={`b2b-rate-price-${draft.id}`}
+                    className="b2b-input"
+                    type="number"
+                    min={0}
+                    step="any"
+                    value={draft.price}
+                    onChange={(e) => updateDraft(draft.id, { price: e.target.value })}
+                  />
+                </Field>
+                <Field label="Currency" htmlFor={`b2b-rate-cur-${draft.id}`}>
+                  <input
+                    id={`b2b-rate-cur-${draft.id}`}
+                    className="b2b-input"
+                    value={draft.currency}
+                    onChange={(e) => updateDraft(draft.id, { currency: e.target.value })}
+                  />
+                </Field>
+                <Field label="Unit label" htmlFor={`b2b-rate-unit-${draft.id}`}>
+                  <input
+                    id={`b2b-rate-unit-${draft.id}`}
+                    className="b2b-input"
+                    value={draft.unit_label}
+                    onChange={(e) => updateDraft(draft.id, { unit_label: e.target.value })}
+                  />
+                </Field>
+                <Field label="Valid from" htmlFor={`b2b-rate-from-${draft.id}`}>
+                  <input
+                    id={`b2b-rate-from-${draft.id}`}
+                    className="b2b-input"
+                    type="date"
+                    value={draft.valid_from}
+                    onChange={(e) => updateDraft(draft.id, { valid_from: e.target.value })}
+                  />
+                </Field>
+                <Field label="Valid until" htmlFor={`b2b-rate-until-${draft.id}`}>
+                  <input
+                    id={`b2b-rate-until-${draft.id}`}
+                    className="b2b-input"
+                    type="date"
+                    value={draft.valid_until}
+                    onChange={(e) => updateDraft(draft.id, { valid_until: e.target.value })}
+                  />
+                </Field>
+                <Field label="Sort order" htmlFor={`b2b-rate-sort-${draft.id}`}>
+                  <input
+                    id={`b2b-rate-sort-${draft.id}`}
+                    className="b2b-input"
+                    type="number"
+                    value={draft.sort_order}
+                    onChange={(e) => updateDraft(draft.id, { sort_order: e.target.value })}
+                  />
+                </Field>
+              </div>
+              <Field label="Notes" htmlFor={`b2b-rate-notes-${draft.id}`}>
+                <textarea
+                  id={`b2b-rate-notes-${draft.id}`}
+                  className="b2b-textarea"
+                  rows={2}
+                  value={draft.notes}
+                  onChange={(e) => updateDraft(draft.id, { notes: e.target.value })}
+                />
+              </Field>
+
+              <div className="b2b-row-actions">
+                <button
+                  type="button"
+                  className="b2b-btn b2b-btn-gold b2b-btn-sm"
+                  disabled={busy || !draft.dirty}
+                  onClick={() => void handleSaveRow(draft)}
+                >
+                  <Save size={14} aria-hidden="true" /> Save
+                </button>
+                <button
+                  type="button"
+                  className="b2b-btn b2b-btn-ghost b2b-btn-sm"
+                  disabled={busy}
+                  onClick={() => void handleTogglePublish(draft)}
+                >
+                  {draft.is_published ? "Unpublish" : "Publish"}
+                </button>
+                <button
+                  type="button"
+                  className="b2b-btn b2b-btn-danger b2b-btn-sm"
+                  disabled={busy}
+                  onClick={() => void handleDelete(draft)}
+                >
+                  <Trash2 size={14} aria-hidden="true" /> Delete
+                </button>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Requests inbox                                                      */
+/* ------------------------------------------------------------------ */
+
+interface QuoteDraft {
+  status: B2BRequestStatus;
+  quote_amount: string;
+  quote_currency: string;
+  quote_text: string;
+}
+
+function RequestsTab({
+  requests,
+  onChanged,
+  setError,
+  setNotice,
+}: {
+  requests: B2BRequestWithAgent[];
+  onChanged: () => Promise<void>;
+  setError: (msg: string | null) => void;
+  setNotice: (msg: string | null) => void;
+}) {
+  const [statusFilter, setStatusFilter] = useState<B2BRequestStatus | "all">("all");
+  const [search, setSearch] = useState("");
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [drafts, setDrafts] = useState<Record<string, QuoteDraft>>({});
+
+  function draftFor(request: B2BRequestWithAgent): QuoteDraft {
+    return (
+      drafts[request.id] ?? {
+        status: request.status,
+        quote_amount: request.quote_amount === null ? "" : String(request.quote_amount),
+        quote_currency: request.quote_currency ?? "PKR",
+        quote_text: request.quote_text ?? "",
+      }
+    );
+  }
+
+  function updateDraft(request: B2BRequestWithAgent, patch: Partial<QuoteDraft>) {
+    setDrafts((prev) => ({
+      ...prev,
+      [request.id]: { ...draftFor(request), ...patch },
+    }));
+  }
+
+  const visible = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return requests.filter((request) => {
+      if (statusFilter !== "all" && request.status !== statusFilter) return false;
+      if (!q) return true;
+      return [
+        request.title,
+        request.agent?.agency_name,
+        request.agent?.city,
+        B2B_SERVICE_LABELS[request.service_type],
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase()
+        .includes(q);
+    });
+  }, [requests, statusFilter, search]);
+
+  async function handleSave(request: B2BRequestWithAgent) {
+    const draft = draftFor(request);
+    setBusyId(request.id);
+    setError(null);
+    setNotice(null);
+    const amount =
+      draft.quote_amount.trim() === "" ? null : Number(draft.quote_amount);
+    const patch: Record<string, unknown> = {
+      status: draft.status,
+      quote_amount: amount === null || Number.isNaN(amount) ? null : amount,
+      quote_currency: draft.quote_currency.trim() || "PKR",
+      quote_text: draft.quote_text.trim() || null,
+    };
+    if (draft.status === "quoted" && request.status !== "quoted") {
+      patch.quoted_at = new Date().toISOString();
+    }
+    const { error } = await b2bDb
+      .from("b2b_requests")
+      .update(patch)
+      .eq("id", request.id);
+    setBusyId(null);
+    if (error) {
+      setError(error.message);
+      return;
+    }
+    setNotice(
+      `Request “${request.title}” updated to ${B2B_REQUEST_STATUS_LABELS[draft.status]}. The agent sees this in their portal.`,
+    );
+    await onChanged();
+  }
+
+  return (
+    <div>
+      <div className="b2b-toolbar">
+        <div className="b2b-chip-row" role="group" aria-label="Request status filter">
+          {(["all", "pending", "quoted", "confirmed", "completed", "cancelled"] as const).map(
+            (status) => (
+              <button
+                key={status}
+                type="button"
+                className={statusFilter === status ? "b2b-chip b2b-chip-active" : "b2b-chip"}
+                onClick={() => setStatusFilter(status)}
+              >
+                {status === "all" ? "All Requests" : B2B_REQUEST_STATUS_LABELS[status]}
+              </button>
+            ),
+          )}
+        </div>
+        <div className="b2b-search">
+          <Search size={16} aria-hidden="true" />
+          <input
+            type="search"
+            aria-label="Search requests"
+            placeholder="Search agency, service, title…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
+      </div>
+
+      {visible.length === 0 ? (
+        <div className="b2b-empty">
+          <Inbox size={30} aria-hidden="true" />
+          <h3>No requests found</h3>
+          <p>Agent requirements will appear here as soon as partners send them.</p>
+        </div>
+      ) : (
+        <div className="b2b-request-list">
+          {visible.map((request) => {
+            const draft = draftFor(request);
+            return (
+              <article key={request.id} className="b2b-request-card">
+                <div className="b2b-request-top">
+                  <div>
+                    <span className="b2b-pill b2b-pill-category">
+                      {B2B_SERVICE_LABELS[request.service_type]}
+                    </span>
+                    <h3>{request.title}</h3>
+                    <p className="b2b-small b2b-muted">
+                      <Building2 size={13} aria-hidden="true" />{" "}
+                      {request.agent?.agency_name ?? "Unknown agency"}
+                      {request.agent?.city ? ` · ${request.agent.city}` : ""}
+                      {request.agent?.whatsapp ? (
+                        <>
+                          {" · "}
+                          <a
+                            href={`https://wa.me/${request.agent.whatsapp.replace(/[^0-9]/g, "")}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            {request.agent.whatsapp}
+                          </a>
+                        </>
+                      ) : null}
+                      {" · Sent "}
+                      {formatDate(request.created_at)}
+                    </p>
+                  </div>
+                  <span className={`b2b-pill b2b-pill-${request.status}`}>
+                    {B2B_REQUEST_STATUS_LABELS[request.status]}
+                  </span>
+                </div>
+
+                {requestSummaryLines(request).length > 0 ? (
+                  <ul className="b2b-summary-list">
+                    {requestSummaryLines(request).map((line) => (
+                      <li key={line}>{line}</li>
+                    ))}
+                  </ul>
+                ) : null}
+                {request.notes ? (
+                  <p className="b2b-request-notes">Agent notes: {request.notes}</p>
+                ) : null}
+                {request.quote_amount !== null ? (
+                  <p className="b2b-small b2b-muted">
+                    Current quote:{" "}
+                    {formatPrice(request.quote_amount, request.quote_currency ?? "PKR")}
+                    {request.quoted_at ? ` · quoted ${formatDate(request.quoted_at)}` : ""}
+                  </p>
+                ) : null}
+
+                <div className="b2b-form-grid b2b-form-grid-3">
+                  <Field label="Status" htmlFor={`b2b-req-status-${request.id}`}>
+                    <select
+                      id={`b2b-req-status-${request.id}`}
+                      className="b2b-select"
+                      value={draft.status}
+                      onChange={(e) =>
+                        updateDraft(request, { status: e.target.value as B2BRequestStatus })
+                      }
+                    >
+                      {(Object.keys(B2B_REQUEST_STATUS_LABELS) as B2BRequestStatus[]).map(
+                        (status) => (
+                          <option key={status} value={status}>
+                            {B2B_REQUEST_STATUS_LABELS[status]}
+                          </option>
+                        ),
+                      )}
+                    </select>
+                  </Field>
+                  <Field label="Quote amount" htmlFor={`b2b-req-amount-${request.id}`}>
+                    <input
+                      id={`b2b-req-amount-${request.id}`}
+                      className="b2b-input"
+                      type="number"
+                      min={0}
+                      step="any"
+                      value={draft.quote_amount}
+                      onChange={(e) => updateDraft(request, { quote_amount: e.target.value })}
+                      placeholder="e.g. 125000"
+                    />
+                  </Field>
+                  <Field label="Quote currency" htmlFor={`b2b-req-currency-${request.id}`}>
+                    <input
+                      id={`b2b-req-currency-${request.id}`}
+                      className="b2b-input"
+                      value={draft.quote_currency}
+                      onChange={(e) => updateDraft(request, { quote_currency: e.target.value })}
+                    />
+                  </Field>
+                </div>
+                <Field label="Quote message to agent" htmlFor={`b2b-req-quote-${request.id}`}>
+                  <textarea
+                    id={`b2b-req-quote-${request.id}`}
+                    className="b2b-textarea"
+                    rows={3}
+                    value={draft.quote_text}
+                    onChange={(e) => updateDraft(request, { quote_text: e.target.value })}
+                    placeholder="Fare / package details, validity, payment instructions…"
+                  />
+                </Field>
+                <button
+                  type="button"
+                  className="b2b-btn b2b-btn-gold b2b-btn-sm"
+                  disabled={busyId === request.id}
+                  onClick={() => void handleSave(request)}
+                >
+                  <Save size={14} aria-hidden="true" />{" "}
+                  {busyId === request.id ? "Saving…" : "Save quote / status"}
+                </button>
+              </article>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Admin root                                                          */
+/* ------------------------------------------------------------------ */
+
+type AdminTab = "agents" | "rates" | "requests";
+
+export function B2BAdmin() {
+  const [user, setUser] = useState<User | null>(null);
+  const [agent, setAgent] = useState<B2BAgent | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [agentLoading, setAgentLoading] = useState(false);
+  const [agentError, setAgentError] = useState<string | null>(null);
+
+  const [tab, setTab] = useState<AdminTab>("agents");
+  const [agents, setAgents] = useState<B2BAgent[]>([]);
+  const [rates, setRates] = useState<B2BRate[]>([]);
+  const [requests, setRequests] = useState<B2BRequestWithAgent[]>([]);
+  const [dataLoading, setDataLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const loadAgent = useCallback(async (currentUser: User) => {
+    setAgentLoading(true);
+    setAgentError(null);
+    try {
+      const profile = await ensureAgentProfile(currentUser);
+      setAgent(profile);
+    } catch (err) {
+      setAgent(null);
+      setAgentError(
+        err instanceof Error ? err.message : "Your account profile could not be loaded.",
+      );
+    } finally {
+      setAgentLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let mounted = true;
+    void supabase.auth.getSession().then(({ data }) => {
+      if (!mounted) return;
+      const sessionUser = data.session?.user ?? null;
+      setUser(sessionUser);
+      setAuthLoading(false);
+      if (sessionUser) void loadAgent(sessionUser);
+    });
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      const sessionUser = session?.user ?? null;
+      setUser(sessionUser);
+      setAuthLoading(false);
+      if (sessionUser) {
+        setTimeout(() => {
+          if (mounted) void loadAgent(sessionUser);
+        }, 0);
+      } else {
+        setAgent(null);
+      }
+    });
+    return () => {
+      mounted = false;
+      subscription.unsubscribe();
+    };
+  }, [loadAgent]);
+
+  const loadData = useCallback(async () => {
+    setDataLoading(true);
+    const [agentsResult, ratesResult, requestsResult] = await Promise.all([
+      b2bDb.from("b2b_agents").select("*").order("created_at", { ascending: false }),
+      b2bDb
+        .from("b2b_rates")
+        .select("*")
+        .order("category", { ascending: true })
+        .order("sort_order", { ascending: true })
+        .order("title", { ascending: true }),
+      b2bDb
+        .from("b2b_requests")
+        .select("*, agent:b2b_agents(agency_name, owner_name, city, whatsapp, email)")
+        .order("created_at", { ascending: false }),
+    ]);
+    setDataLoading(false);
+    const firstError = agentsResult.error ?? ratesResult.error ?? requestsResult.error;
+    if (firstError) {
+      setError(firstError.message);
+      return;
+    }
+    setAgents((agentsResult.data ?? []) as B2BAgent[]);
+    setRates((ratesResult.data ?? []) as B2BRate[]);
+    setRequests((requestsResult.data ?? []) as B2BRequestWithAgent[]);
+  }, []);
+
+  const admin = isB2BAdmin(agent);
+
+  useEffect(() => {
+    if (admin) void loadData();
+  }, [admin, loadData]);
+
+  async function handleSignOut() {
+    await supabase.auth.signOut();
+    setUser(null);
+    setAgent(null);
+  }
+
+  if (authLoading || (user && agentLoading && !agent)) {
+    return (
+      <div className="b2b-wrap">
+        <section className="b2b-section">
+          <Spinner label="Loading B2B Admin Panel…" />
+        </section>
+      </div>
+    );
+  }
+
+  if (!user) return <AdminLogin />;
+
+  if (!agent) {
+    return (
+      <div className="b2b-wrap">
+        <section className="b2b-status-screen">
+          <h1>We could not load your account profile</h1>
+          {agentError ? <Alert kind="error">{agentError}</Alert> : null}
+          <div className="b2b-status-actions">
+            <button
+              type="button"
+              className="b2b-btn b2b-btn-gold"
+              onClick={() => void loadAgent(user)}
+            >
+              <RefreshCw size={15} aria-hidden="true" /> Try again
+            </button>
+            <button type="button" className="b2b-btn b2b-btn-ghost" onClick={handleSignOut}>
+              <LogOut size={15} aria-hidden="true" /> Sign out
+            </button>
+          </div>
+        </section>
+      </div>
+    );
+  }
+
+  if (!admin) return <AccessDenied agent={agent} onSignOut={handleSignOut} />;
+
+  const stats = [
+    {
+      label: "Pending agents",
+      value: agents.filter((a) => a.status === "pending").length,
+      icon: <Users size={20} aria-hidden="true" />,
+    },
+    {
+      label: "Approved agents",
+      value: agents.filter((a) => a.status === "approved").length,
+      icon: <BadgeCheck size={20} aria-hidden="true" />,
+    },
+    {
+      label: "Published rates",
+      value: rates.filter((r) => r.is_published).length,
+      icon: <Tags size={20} aria-hidden="true" />,
+    },
+    {
+      label: "Pending requests",
+      value: requests.filter((r) => r.status === "pending").length,
+      icon: <Inbox size={20} aria-hidden="true" />,
+    },
+  ];
+
+  return (
+    <div className="b2b-wrap">
+      <section className="b2b-dash-head">
+        <div className="b2b-dash-head-inner">
+          <div>
+            <p className="b2b-eyebrow">AL BAHR HORIZON · B2B ADMIN</p>
+            <h1 className="b2b-dash-title">
+              <ShieldCheck size={26} aria-hidden="true" /> Partner Portal Admin
+            </h1>
+            <p className="b2b-dash-sub">
+              {agent.agency_name || agent.email} · WhatsApp desk {B2B_WHATSAPP_DISPLAY}
+            </p>
+          </div>
+          <div className="b2b-dash-actions">
+            <a className="b2b-btn b2b-btn-ghost-light" href="/b2b">
+              Partner Portal
+            </a>
+            <a
+              className="b2b-btn b2b-btn-ghost-light"
+              href={B2B_WHATSAPP_LINK}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <MessageCircle size={15} aria-hidden="true" /> WhatsApp
+            </a>
+            <button
+              type="button"
+              className="b2b-btn b2b-btn-ghost-light"
+              onClick={() => void loadData()}
+              disabled={dataLoading}
+            >
+              <RefreshCw size={15} aria-hidden="true" /> Refresh
+            </button>
+            <button type="button" className="b2b-btn b2b-btn-ghost-light" onClick={handleSignOut}>
+              <LogOut size={15} aria-hidden="true" /> Sign out
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section className="b2b-section b2b-section-tight">
+        <div className="b2b-stat-grid">
+          {stats.map((stat) => (
+            <div key={stat.label} className="b2b-stat-card">
+              {stat.icon}
+              <div>
+                <strong>{stat.value}</strong>
+                <span>{stat.label}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="b2b-tabs b2b-tabs-dash" role="tablist" aria-label="Admin sections">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "agents"}
+            className={tab === "agents" ? "b2b-tab b2b-tab-active" : "b2b-tab"}
+            onClick={() => setTab("agents")}
+          >
+            <Users size={15} aria-hidden="true" /> Agents
+            {stats[0].value > 0 ? <span className="b2b-tab-count">{stats[0].value}</span> : null}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "rates"}
+            className={tab === "rates" ? "b2b-tab b2b-tab-active" : "b2b-tab"}
+            onClick={() => setTab("rates")}
+          >
+            <Tags size={15} aria-hidden="true" /> Daily Rates
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "requests"}
+            className={tab === "requests" ? "b2b-tab b2b-tab-active" : "b2b-tab"}
+            onClick={() => setTab("requests")}
+          >
+            <ClipboardList size={15} aria-hidden="true" /> Requests
+            {stats[3].value > 0 ? <span className="b2b-tab-count">{stats[3].value}</span> : null}
+          </button>
+        </div>
+
+        {error ? <Alert kind="error">{error}</Alert> : null}
+        {notice ? <Alert kind="success">{notice}</Alert> : null}
+        {dataLoading ? <Spinner label="Loading admin data…" /> : null}
+
+        {!dataLoading && tab === "agents" ? (
+          <AgentsTab
+            agents={agents}
+            onChanged={loadData}
+            setError={setError}
+            setNotice={setNotice}
+          />
+        ) : null}
+        {!dataLoading && tab === "rates" ? (
+          <RatesTab
+            rates={rates}
+            adminId={agent.id}
+            onChanged={loadData}
+            setError={setError}
+            setNotice={setNotice}
+          />
+        ) : null}
+        {!dataLoading && tab === "requests" ? (
+          <RequestsTab
+            requests={requests}
+            onChanged={loadData}
+            setError={setError}
+            setNotice={setNotice}
+          />
+        ) : null}
+      </section>
+    </div>
+  );
+}

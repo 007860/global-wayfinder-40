@@ -35,6 +35,7 @@ import { Route as UmrahFromPakpattanRouteImport } from './routes/umrah-from-pakp
 import { Route as UmrahFromSahiwalRouteImport } from './routes/umrah-from-sahiwal'
 import { Route as UmrahPackagesRouteImport } from './routes/umrah-packages'
 import { Route as VisitVisasRouteImport } from './routes/visit-visas'
+import { Route as B2bAdminRouteImport } from './routes/b2b_.admin'
 import { Route as BlogsIdRouteImport } from './routes/blogs.$id'
 import { Route as JobsAlbaniaRouteImport } from './routes/jobs_.albania'
 import { Route as JobsPolandRouteImport } from './routes/jobs_.poland'
@@ -170,6 +171,11 @@ const VisitVisasRoute = VisitVisasRouteImport.update({
   path: '/visit-visas',
   getParentRoute: () => rootRouteImport,
 } as any)
+const B2bAdminRoute = B2bAdminRouteImport.update({
+  id: '/b2b_/admin',
+  path: '/b2b/admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const BlogsIdRoute = BlogsIdRouteImport.update({
   id: '/$id',
   path: '/$id',
@@ -218,6 +224,7 @@ export interface FileRoutesByFullPath {
   '/umrah-from-sahiwal': typeof UmrahFromSahiwalRoute
   '/umrah-packages': typeof UmrahPackagesRoute
   '/visit-visas': typeof VisitVisasRoute
+  '/b2b/admin': typeof B2bAdminRoute
   '/blogs/$id': typeof BlogsIdRoute
   '/jobs/albania': typeof JobsAlbaniaRoute
   '/jobs/poland': typeof JobsPolandRoute
@@ -250,6 +257,7 @@ export interface FileRoutesByTo {
   '/umrah-from-sahiwal': typeof UmrahFromSahiwalRoute
   '/umrah-packages': typeof UmrahPackagesRoute
   '/visit-visas': typeof VisitVisasRoute
+  '/b2b/admin': typeof B2bAdminRoute
   '/blogs/$id': typeof BlogsIdRoute
   '/jobs/albania': typeof JobsAlbaniaRoute
   '/jobs/poland': typeof JobsPolandRoute
@@ -283,6 +291,7 @@ export interface FileRoutesById {
   '/umrah-from-sahiwal': typeof UmrahFromSahiwalRoute
   '/umrah-packages': typeof UmrahPackagesRoute
   '/visit-visas': typeof VisitVisasRoute
+  '/b2b_/admin': typeof B2bAdminRoute
   '/blogs/$id': typeof BlogsIdRoute
   '/jobs_/albania': typeof JobsAlbaniaRoute
   '/jobs_/poland': typeof JobsPolandRoute
@@ -317,6 +326,7 @@ export interface FileRouteTypes {
     | '/umrah-from-sahiwal'
     | '/umrah-packages'
     | '/visit-visas'
+    | '/b2b/admin'
     | '/blogs/$id'
     | '/jobs/albania'
     | '/jobs/poland'
@@ -349,6 +359,7 @@ export interface FileRouteTypes {
     | '/umrah-from-sahiwal'
     | '/umrah-packages'
     | '/visit-visas'
+    | '/b2b/admin'
     | '/blogs/$id'
     | '/jobs/albania'
     | '/jobs/poland'
@@ -381,6 +392,7 @@ export interface FileRouteTypes {
     | '/umrah-from-sahiwal'
     | '/umrah-packages'
     | '/visit-visas'
+    | '/b2b_/admin'
     | '/blogs/$id'
     | '/jobs_/albania'
     | '/jobs_/poland'
@@ -414,6 +426,7 @@ export interface RootRouteChildren {
   UmrahFromSahiwalRoute: typeof UmrahFromSahiwalRoute
   UmrahPackagesRoute: typeof UmrahPackagesRoute
   VisitVisasRoute: typeof VisitVisasRoute
+  B2bAdminRoute: typeof B2bAdminRoute
   JobsAlbaniaRoute: typeof JobsAlbaniaRoute
   JobsPolandRoute: typeof JobsPolandRoute
   JobsTurkeyRoute: typeof JobsTurkeyRoute
@@ -603,6 +616,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof VisitVisasRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/b2b_/admin': {
+      id: '/b2b_/admin'
+      path: '/b2b/admin'
+      fullPath: '/b2b/admin'
+      preLoaderRoute: typeof B2bAdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/blogs/$id': {
       id: '/blogs/$id'
       path: '/$id'
@@ -671,6 +691,7 @@ const rootRouteChildren: RootRouteChildren = {
   UmrahFromSahiwalRoute: UmrahFromSahiwalRoute,
   UmrahPackagesRoute: UmrahPackagesRoute,
   VisitVisasRoute: VisitVisasRoute,
+  B2bAdminRoute: B2bAdminRoute,
   JobsAlbaniaRoute: JobsAlbaniaRoute,
   JobsPolandRoute: JobsPolandRoute,
   JobsTurkeyRoute: JobsTurkeyRoute,

@@ -1,0 +1,1405 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import type { FormEvent, ReactNode } from "react";
+import type { User } from "@supabase/supabase-js";
+import {
+  BadgeCheck,
+  Building2,
+  CalendarDays,
+  ClipboardList,
+  Clock,
+  FileCheck2,
+  LogOut,
+  MapPin,
+  MessageCircle,
+  MoonStar,
+  Plane,
+  RefreshCw,
+  Search,
+  Send,
+  ShieldCheck,
+  Tags,
+} from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import {
+  B2B_AGENT_STATUS_LABELS,
+  B2B_OFFICE_ADDRESS,
+  B2B_RATE_CATEGORIES,
+  B2B_RATE_CATEGORY_LABELS,
+  B2B_REQUEST_STATUS_LABELS,
+  B2B_SERVICE_LABELS,
+  B2B_SERVICE_TYPES,
+  B2B_WHATSAPP_DISPLAY,
+  B2B_WHATSAPP_LINK,
+  b2bDb,
+  ensureAgentProfile,
+  formatDate,
+  formatPrice,
+  isB2BAdmin,
+  requestSummaryLines,
+} from "@/lib/b2b";
+import type {
+  B2BAgent,
+  B2BRate,
+  B2BRateCategory,
+  B2BRequest,
+  B2BServiceType,
+} from "@/lib/b2b";
+
+/* ------------------------------------------------------------------ */
+/* Small shared pieces                                                 */
+/* ------------------------------------------------------------------ */
+
+function Field({
+  label,
+  htmlFor,
+  children,
+  hint,
+}: {
+  label: string;
+  htmlFor: string;
+  children: ReactNode;
+  hint?: string;
+}) {
+  return (
+    <div className="b2b-field">
+      <label className="b2b-label" htmlFor={htmlFor}>
+        {label}
+      </label>
+      {children}
+      {hint ? <p className="b2b-hint">{hint}</p> : null}
+    </div>
+  );
+}
+
+function Alert({ kind, children }: { kind: "error" | "success" | "info"; children: ReactNode }) {
+  return (
+    <div className={`b2b-alert b2b-alert-${kind}`} role={kind === "error" ? "alert" : "status"}>
+      {children}
+    </div>
+  );
+}
+
+function Spinner({ label }: { label: string }) {
+  return (
+    <div className="b2b-loading" role="status" aria-live="polite">
+      <span className="b2b-spinner" aria-hidden="true" />
+      <span>{label}</span>
+    </div>
+  );
+}
+
+function WhatsAppButton({ text }: { text: string }) {
+  return (
+    <a
+      className="b2b-btn b2b-btn-whatsapp"
+      href={B2B_WHATSAPP_LINK}
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      <MessageCircle size={16} aria-hidden="true" /> {text}
+    </a>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Auth forms (logged-out landing)                                     */
+/* ------------------------------------------------------------------ */
+
+function LoginForm({ onSwitchToRegister }: { onSwitchToRegister: () => void }) {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    const { error: signInError } = await supabase.auth.signInWithPassword({
+      email: email.trim(),
+      password,
+    });
+    setBusy(false);
+    if (signInError) setError(signInError.message);
+    // On success the auth-state listener in B2BPortal swaps the view.
+  }
+
+  async function handleForgotPassword() {
+    if (!email.trim()) {
+      setError("Enter your email address above first, then tap “Forgot password”.");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    const { error: resetError } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+      redirectTo: `${window.location.origin}/b2b`,
+    });
+    setBusy(false);
+    if (resetError) {
+      setError(resetError.message);
+    } else {
+      setNotice(
+        "Password reset email sent. Open the link in your inbox to set a new password, then sign in here.",
+      );
+    }
+  }
+
+  return (
+    <form className="b2b-form" onSubmit={handleSubmit}>
+      <Field label="Email address" htmlFor="b2b-login-email">
+        <input
+          id="b2b-login-email"
+          className="b2b-input"
+          type="email"
+          autoComplete="email"
+          required
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="you@youragency.com"
+        />
+      </Field>
+      <Field label="Password" htmlFor="b2b-login-password">
+        <input
+          id="b2b-login-password"
+          className="b2b-input"
+          type="password"
+          autoComplete="current-password"
+          required
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          placeholder="Your password"
+        />
+      </Field>
+      {error ? <Alert kind="error">{error}</Alert> : null}
+      {notice ? <Alert kind="success">{notice}</Alert> : null}
+      <button type="submit" className="b2b-btn b2b-btn-gold b2b-btn-block" disabled={busy}>
+        {busy ? "Signing in…" : "Sign in to Partner Portal"}
+      </button>
+      <div className="b2b-form-links">
+        <button type="button" className="b2b-text-link" onClick={handleForgotPassword} disabled={busy}>
+          Forgot password?
+        </button>
+        <button type="button" className="b2b-text-link" onClick={onSwitchToRegister}>
+          New partner? Register your agency
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function RegisterForm({ onSwitchToLogin }: { onSwitchToLogin: () => void }) {
+  const [form, setForm] = useState({
+    agency_name: "",
+    owner_name: "",
+    cnic: "",
+    ntn: "",
+    dts_licence_no: "",
+    city: "",
+    whatsapp: "",
+    email: "",
+    password: "",
+  });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  function set(key: keyof typeof form) {
+    return (e: { target: { value: string } }) =>
+      setForm((prev) => ({ ...prev, [key]: e.target.value }));
+  }
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+
+    const metadata = {
+      agency_name: form.agency_name.trim(),
+      owner_name: form.owner_name.trim(),
+      cnic: form.cnic.trim(),
+      ntn: form.ntn.trim(),
+      dts_licence_no: form.dts_licence_no.trim(),
+      city: form.city.trim(),
+      whatsapp: form.whatsapp.trim(),
+    };
+
+    const { data, error: signUpError } = await supabase.auth.signUp({
+      email: form.email.trim(),
+      password: form.password,
+      options: {
+        data: metadata,
+        emailRedirectTo: `${window.location.origin}/b2b`,
+      },
+    });
+
+    if (signUpError) {
+      setBusy(false);
+      setError(signUpError.message);
+      return;
+    }
+
+    if (data.session && data.user) {
+      // Email confirmation is off: signed in immediately. Make sure the
+      // pending agent profile exists, then the portal shows the
+      // "pending approval" screen.
+      try {
+        await ensureAgentProfile(data.user, metadata);
+      } catch (err) {
+        setBusy(false);
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Your account was created, but the partner profile could not be saved. Please sign in again or contact us on WhatsApp.",
+        );
+        return;
+      }
+      setBusy(false);
+      return;
+    }
+
+    // No session: email confirmation is required before first sign-in.
+    setBusy(false);
+    setNotice(
+      "Registration received. We have sent a confirmation email to your inbox — open the link to confirm your email, then sign in here. Your agency account will stay “Pending Approval” until our team verifies your details.",
+    );
+  }
+
+  return (
+    <form className="b2b-form" onSubmit={handleSubmit}>
+      <div className="b2b-form-grid">
+        <Field label="Agency name *" htmlFor="b2b-reg-agency">
+          <input
+            id="b2b-reg-agency"
+            className="b2b-input"
+            required
+            value={form.agency_name}
+            onChange={set("agency_name")}
+            placeholder="e.g. Royal Wings Travel & Tours"
+          />
+        </Field>
+        <Field label="Owner name *" htmlFor="b2b-reg-owner">
+          <input
+            id="b2b-reg-owner"
+            className="b2b-input"
+            required
+            autoComplete="name"
+            value={form.owner_name}
+            onChange={set("owner_name")}
+            placeholder="Full name of owner / proprietor"
+          />
+        </Field>
+        <Field label="CNIC *" htmlFor="b2b-reg-cnic" hint="Owner CNIC, with or without dashes.">
+          <input
+            id="b2b-reg-cnic"
+            className="b2b-input"
+            required
+            inputMode="numeric"
+            value={form.cnic}
+            onChange={set("cnic")}
+            placeholder="35202-1234567-1"
+          />
+        </Field>
+        <Field label="City *" htmlFor="b2b-reg-city">
+          <input
+            id="b2b-reg-city"
+            className="b2b-input"
+            required
+            value={form.city}
+            onChange={set("city")}
+            placeholder="e.g. Dera Ghazi Khan"
+          />
+        </Field>
+        <Field label="WhatsApp number *" htmlFor="b2b-reg-whatsapp">
+          <input
+            id="b2b-reg-whatsapp"
+            className="b2b-input"
+            required
+            type="tel"
+            autoComplete="tel"
+            value={form.whatsapp}
+            onChange={set("whatsapp")}
+            placeholder="+92 3XX XXXXXXX"
+          />
+        </Field>
+        <Field label="NTN (optional)" htmlFor="b2b-reg-ntn">
+          <input
+            id="b2b-reg-ntn"
+            className="b2b-input"
+            value={form.ntn}
+            onChange={set("ntn")}
+            placeholder="If registered"
+          />
+        </Field>
+        <Field label="DTS licence no. (optional)" htmlFor="b2b-reg-dts">
+          <input
+            id="b2b-reg-dts"
+            className="b2b-input"
+            value={form.dts_licence_no}
+            onChange={set("dts_licence_no")}
+            placeholder="Department of Tourist Services licence, if any"
+          />
+        </Field>
+        <Field label="Email address *" htmlFor="b2b-reg-email">
+          <input
+            id="b2b-reg-email"
+            className="b2b-input"
+            type="email"
+            autoComplete="email"
+            required
+            value={form.email}
+            onChange={set("email")}
+            placeholder="you@youragency.com"
+          />
+        </Field>
+        <Field label="Password *" htmlFor="b2b-reg-password" hint="At least 6 characters.">
+          <input
+            id="b2b-reg-password"
+            className="b2b-input"
+            type="password"
+            autoComplete="new-password"
+            required
+            minLength={6}
+            value={form.password}
+            onChange={set("password")}
+            placeholder="Choose a password"
+          />
+        </Field>
+      </div>
+      {error ? <Alert kind="error">{error}</Alert> : null}
+      {notice ? <Alert kind="success">{notice}</Alert> : null}
+      <button type="submit" className="b2b-btn b2b-btn-gold b2b-btn-block" disabled={busy}>
+        {busy ? "Submitting registration…" : "Register as B2B Partner"}
+      </button>
+      <p className="b2b-hint b2b-center">
+        Registration is free. Accounts are verified by our Lahore office before
+        daily rates are unlocked.
+      </p>
+      <div className="b2b-form-links">
+        <button type="button" className="b2b-text-link" onClick={onSwitchToLogin}>
+          Already registered? Sign in
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function Landing() {
+  const [tab, setTab] = useState<"login" | "register">("login");
+
+  return (
+    <div className="b2b-wrap">
+      <section className="b2b-hero">
+        <div className="b2b-hero-inner">
+          <div className="b2b-hero-copy">
+            <div className="b2b-logo-plate">
+              <img
+                src="/images/al-bahr-logo.svg"
+                alt="AL BAHR HORIZON TRAVELS AND CONSULTANTS"
+                width={320}
+                height={72}
+              />
+            </div>
+            <p className="b2b-eyebrow">AL BAHR HORIZON TRAVELS &amp; CONSULTANTS (PVT.) LTD.</p>
+            <h1 className="b2b-hero-title">B2B Partner Portal</h1>
+            <p className="b2b-hero-sub">
+              The official partner desk for travel agencies across Pakistan.
+              Approved partners see our daily B2B rates and send ticketing,
+              visit-visa, Umrah and GAMCA requirements directly to our Lahore
+              team — no need to ask for rates again and again.
+            </p>
+            <ul className="b2b-trust-row">
+              <li>
+                <ShieldCheck size={18} aria-hidden="true" />
+                <span>SECP-registered Private Limited Company</span>
+              </li>
+              <li>
+                <MapPin size={18} aria-hidden="true" />
+                <span>{B2B_OFFICE_ADDRESS}</span>
+              </li>
+              <li>
+                <MessageCircle size={18} aria-hidden="true" />
+                <span>
+                  WhatsApp desk:{" "}
+                  <a href={B2B_WHATSAPP_LINK} target="_blank" rel="noopener noreferrer">
+                    {B2B_WHATSAPP_DISPLAY}
+                  </a>
+                </span>
+              </li>
+            </ul>
+          </div>
+
+          <div className="b2b-auth-card">
+            <div className="b2b-tabs" role="tablist" aria-label="Partner account">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab === "login"}
+                className={tab === "login" ? "b2b-tab b2b-tab-active" : "b2b-tab"}
+                onClick={() => setTab("login")}
+              >
+                Partner Sign In
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab === "register"}
+                className={tab === "register" ? "b2b-tab b2b-tab-active" : "b2b-tab"}
+                onClick={() => setTab("register")}
+              >
+                Register Agency
+              </button>
+            </div>
+            {tab === "login" ? (
+              <LoginForm onSwitchToRegister={() => setTab("register")} />
+            ) : (
+              <RegisterForm onSwitchToLogin={() => setTab("login")} />
+            )}
+          </div>
+        </div>
+      </section>
+
+      <section className="b2b-section" aria-labelledby="b2b-benefits-heading">
+        <h2 id="b2b-benefits-heading" className="b2b-section-title">
+          What approved partners get
+        </h2>
+        <div className="b2b-benefits">
+          <article className="b2b-benefit-card">
+            <Tags size={26} aria-hidden="true" />
+            <h3>Daily Rates Board</h3>
+            <p>
+              Visit-visa, air-ticket special fares, Umrah package and GAMCA
+              rates updated by our office — visible the moment you sign in.
+            </p>
+          </article>
+          <article className="b2b-benefit-card">
+            <ClipboardList size={26} aria-hidden="true" />
+            <h3>Requirement Desk</h3>
+            <p>
+              Send your client&apos;s requirement in one form. Our team quotes
+              back inside the portal, so every case stays tracked.
+            </p>
+          </article>
+          <article className="b2b-benefit-card">
+            <Plane size={26} aria-hidden="true" />
+            <h3>Ticketing &amp; Visit Visas</h3>
+            <p>
+              International ticketing and visit visas for your clients,
+              fulfilled by our Lahore desk under your agency&apos;s name.
+            </p>
+          </article>
+          <article className="b2b-benefit-card">
+            <MoonStar size={26} aria-hidden="true" />
+            <h3>Umrah &amp; GAMCA</h3>
+            <p>
+              Umrah packages and GAMCA / Wafid medical appointments handled
+              end to end for your travellers.
+            </p>
+          </article>
+        </div>
+
+        <h2 className="b2b-section-title">How it works</h2>
+        <ol className="b2b-steps">
+          <li className="b2b-step">
+            <span className="b2b-step-num">1</span>
+            <div>
+              <h3>Register your agency</h3>
+              <p>
+                Fill the registration form with your agency name, owner CNIC,
+                city and WhatsApp number. NTN and DTS licence are optional.
+              </p>
+            </div>
+          </li>
+          <li className="b2b-step">
+            <span className="b2b-step-num">2</span>
+            <div>
+              <h3>Office verification &amp; approval</h3>
+              <p>
+                Our Lahore team verifies your details and approves your
+                account. Until then, rates stay locked.
+              </p>
+            </div>
+          </li>
+          <li className="b2b-step">
+            <span className="b2b-step-num">3</span>
+            <div>
+              <h3>Daily rates + requirement desk</h3>
+              <p>
+                Sign in any time to check today&apos;s rates and send
+                requirements. Quotes appear against each request.
+              </p>
+            </div>
+          </li>
+        </ol>
+
+        <div className="b2b-cta-band">
+          <div>
+            <h3>Questions before registering?</h3>
+            <p>
+              Talk to our B2B desk on WhatsApp {B2B_WHATSAPP_DISPLAY} — or visit
+              our office at {B2B_OFFICE_ADDRESS}.
+            </p>
+          </div>
+          <WhatsAppButton text="Chat on WhatsApp" />
+        </div>
+      </section>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Status screen (pending / rejected / suspended)                      */
+/* ------------------------------------------------------------------ */
+
+function StatusScreen({ agent, onSignOut }: { agent: B2BAgent; onSignOut: () => void }) {
+  const copy: Record<string, { title: string; body: string }> = {
+    pending: {
+      title: "Your partner account is pending approval",
+      body: "Thank you for registering. Our Lahore office is verifying your agency details. Daily rates and the requirement desk unlock as soon as your account is approved — we will also message you on WhatsApp. If you need anything urgently, contact our B2B desk below.",
+    },
+    rejected: {
+      title: "Your registration was not approved",
+      body: "We could not approve this partner account with the details provided. Please contact our B2B desk on WhatsApp so we can check your agency details and help you re-register correctly.",
+    },
+    suspended: {
+      title: "Your partner account is suspended",
+      body: "Access to daily rates and the requirement desk is paused for this account. Please contact our B2B desk on WhatsApp to resolve this and restore access.",
+    },
+  };
+  const { title, body } = copy[agent.status] ?? copy.pending;
+
+  return (
+    <div className="b2b-wrap">
+      <section className="b2b-status-screen">
+        <div className="b2b-logo-plate b2b-logo-plate-sm">
+          <img
+            src="/images/al-bahr-logo.svg"
+            alt="AL BAHR HORIZON TRAVELS AND CONSULTANTS"
+            width={260}
+            height={58}
+          />
+        </div>
+        <span className={`b2b-pill b2b-pill-${agent.status}`}>
+          <Clock size={14} aria-hidden="true" /> {B2B_AGENT_STATUS_LABELS[agent.status]}
+        </span>
+        <h1>{title}</h1>
+        <p className="b2b-muted">
+          {agent.agency_name}
+          {agent.city ? ` · ${agent.city}` : ""}
+        </p>
+        <p>{body}</p>
+        <div className="b2b-status-actions">
+          <WhatsAppButton text={`WhatsApp B2B Desk ${B2B_WHATSAPP_DISPLAY}`} />
+          <button type="button" className="b2b-btn b2b-btn-ghost" onClick={onSignOut}>
+            <LogOut size={16} aria-hidden="true" /> Sign out
+          </button>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Approved-agent dashboard                                            */
+/* ------------------------------------------------------------------ */
+
+type DashboardTab = "rates" | "new" | "requests";
+
+function Dashboard({
+  agent,
+  onSignOut,
+}: {
+  agent: B2BAgent;
+  onSignOut: () => void;
+}) {
+  const [tab, setTab] = useState<DashboardTab>("rates");
+  const [rates, setRates] = useState<B2BRate[]>([]);
+  const [requests, setRequests] = useState<B2BRequest[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const loadAll = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    const [ratesResult, requestsResult] = await Promise.all([
+      b2bDb
+        .from("b2b_rates")
+        .select("*")
+        .eq("is_published", true)
+        .order("category", { ascending: true })
+        .order("sort_order", { ascending: true })
+        .order("title", { ascending: true }),
+      b2bDb
+        .from("b2b_requests")
+        .select("*")
+        .eq("agent_id", agent.id)
+        .order("created_at", { ascending: false }),
+    ]);
+    setLoading(false);
+    if (ratesResult.error) {
+      setError(ratesResult.error.message);
+      return;
+    }
+    if (requestsResult.error) {
+      setError(requestsResult.error.message);
+      return;
+    }
+    setRates((ratesResult.data ?? []) as B2BRate[]);
+    setRequests((requestsResult.data ?? []) as B2BRequest[]);
+  }, [agent.id]);
+
+  useEffect(() => {
+    void loadAll();
+  }, [loadAll]);
+
+  return (
+    <div className="b2b-wrap">
+      <section className="b2b-dash-head">
+        <div className="b2b-dash-head-inner">
+          <div>
+            <p className="b2b-eyebrow">B2B PARTNER PORTAL</p>
+            <h1 className="b2b-dash-title">
+              <Building2 size={26} aria-hidden="true" /> {agent.agency_name}
+            </h1>
+            <p className="b2b-dash-sub">
+              {agent.owner_name}
+              {agent.city ? ` · ${agent.city}` : ""} ·{" "}
+              <span className="b2b-pill b2b-pill-approved">
+                <BadgeCheck size={13} aria-hidden="true" /> Approved Partner
+              </span>
+            </p>
+          </div>
+          <div className="b2b-dash-actions">
+            {isB2BAdmin(agent) ? (
+              <a className="b2b-btn b2b-btn-gold" href="/b2b/admin">
+                <ShieldCheck size={16} aria-hidden="true" /> Admin Panel
+              </a>
+            ) : null}
+            <button
+              type="button"
+              className="b2b-btn b2b-btn-ghost-light"
+              onClick={() => void loadAll()}
+              disabled={loading}
+            >
+              <RefreshCw size={15} aria-hidden="true" /> Refresh
+            </button>
+            <button type="button" className="b2b-btn b2b-btn-ghost-light" onClick={onSignOut}>
+              <LogOut size={15} aria-hidden="true" /> Sign out
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section className="b2b-section b2b-section-tight">
+        <div className="b2b-tabs b2b-tabs-dash" role="tablist" aria-label="Partner dashboard">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "rates"}
+            className={tab === "rates" ? "b2b-tab b2b-tab-active" : "b2b-tab"}
+            onClick={() => setTab("rates")}
+          >
+            <Tags size={15} aria-hidden="true" /> Daily Rates
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "new"}
+            className={tab === "new" ? "b2b-tab b2b-tab-active" : "b2b-tab"}
+            onClick={() => setTab("new")}
+          >
+            <Send size={15} aria-hidden="true" /> New Requirement
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "requests"}
+            className={tab === "requests" ? "b2b-tab b2b-tab-active" : "b2b-tab"}
+            onClick={() => setTab("requests")}
+          >
+            <ClipboardList size={15} aria-hidden="true" /> My Requests
+            {requests.length > 0 ? <span className="b2b-tab-count">{requests.length}</span> : null}
+          </button>
+        </div>
+
+        {error ? <Alert kind="error">{error}</Alert> : null}
+        {notice ? <Alert kind="success">{notice}</Alert> : null}
+        {loading ? <Spinner label="Loading your partner dashboard…" /> : null}
+
+        {!loading && tab === "rates" ? <RatesBoard rates={rates} /> : null}
+        {!loading && tab === "new" ? (
+          <NewRequirementForm
+            agent={agent}
+            onSubmitted={async () => {
+              setNotice(
+                "Requirement sent to our Lahore desk. We will quote here in the portal — check “My Requests”. For urgent cases, also message us on WhatsApp.",
+              );
+              await loadAll();
+              setTab("requests");
+            }}
+          />
+        ) : null}
+        {!loading && tab === "requests" ? (
+          <MyRequests requests={requests} onNew={() => setTab("new")} />
+        ) : null}
+      </section>
+    </div>
+  );
+}
+
+function RatesBoard({ rates }: { rates: B2BRate[] }) {
+  const [category, setCategory] = useState<B2BRateCategory | "all">("all");
+  const [search, setSearch] = useState("");
+
+  const latestUpdate = useMemo(() => {
+    if (rates.length === 0) return null;
+    return rates.reduce(
+      (latest, rate) => (rate.updated_at > latest ? rate.updated_at : latest),
+      rates[0].updated_at,
+    );
+  }, [rates]);
+
+  const visible = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return rates.filter((rate) => {
+      if (category !== "all" && rate.category !== category) return false;
+      if (!q) return true;
+      const haystack = [rate.title, rate.subtitle, rate.notes, B2B_RATE_CATEGORY_LABELS[rate.category]]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      return haystack.includes(q);
+    });
+  }, [rates, category, search]);
+
+  return (
+    <div>
+      <div className="b2b-toolbar">
+        <div className="b2b-chip-row" role="group" aria-label="Rate category filter">
+          <button
+            type="button"
+            className={category === "all" ? "b2b-chip b2b-chip-active" : "b2b-chip"}
+            onClick={() => setCategory("all")}
+          >
+            All Rates
+          </button>
+          {B2B_RATE_CATEGORIES.map((cat) => (
+            <button
+              key={cat.value}
+              type="button"
+              className={category === cat.value ? "b2b-chip b2b-chip-active" : "b2b-chip"}
+              onClick={() => setCategory(cat.value)}
+            >
+              {cat.label}
+            </button>
+          ))}
+        </div>
+        <div className="b2b-search">
+          <Search size={16} aria-hidden="true" />
+          <input
+            type="search"
+            aria-label="Search rates"
+            placeholder="Search country, route, package…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
+      </div>
+
+      <p className="b2b-updated-line">
+        <CalendarDays size={15} aria-hidden="true" />
+        {latestUpdate
+          ? `Rates updated: ${formatDate(latestUpdate)}`
+          : "Rates are updated by our Lahore office."}{" "}
+        · Prices can change without notice — confirm on WhatsApp {B2B_WHATSAPP_DISPLAY} before
+        quoting your client.
+      </p>
+
+      {visible.length === 0 ? (
+        <div className="b2b-empty">
+          <Tags size={30} aria-hidden="true" />
+          <h3>No rates to show</h3>
+          <p>
+            {rates.length === 0
+              ? "Today's rates have not been published yet. Please check back shortly or ask our desk on WhatsApp."
+              : "No published rate matches this filter. Try another category or search."}
+          </p>
+          <WhatsAppButton text="Ask on WhatsApp" />
+        </div>
+      ) : (
+        <div className="b2b-rate-grid">
+          {visible.map((rate) => (
+            <article key={rate.id} className="b2b-rate-card">
+              <div className="b2b-rate-card-top">
+                <span className="b2b-pill b2b-pill-category">
+                  {B2B_RATE_CATEGORY_LABELS[rate.category]}
+                </span>
+                {rate.valid_until ? (
+                  <span className="b2b-small b2b-muted">Valid till {formatDate(rate.valid_until)}</span>
+                ) : null}
+              </div>
+              <h3>{rate.title}</h3>
+              {rate.subtitle ? <p className="b2b-rate-subtitle">{rate.subtitle}</p> : null}
+              <p className="b2b-rate-price">
+                {formatPrice(rate.price, rate.currency)}
+                {rate.unit_label ? <span className="b2b-rate-unit"> / {rate.unit_label}</span> : null}
+              </p>
+              {rate.notes ? <p className="b2b-rate-notes">{rate.notes}</p> : null}
+              {rate.valid_from ? (
+                <p className="b2b-small b2b-muted">From {formatDate(rate.valid_from)}</p>
+              ) : null}
+            </article>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function NewRequirementForm({
+  agent,
+  onSubmitted,
+}: {
+  agent: B2BAgent;
+  onSubmitted: () => Promise<void>;
+}) {
+  const [serviceType, setServiceType] = useState<B2BServiceType>("air_ticket");
+  const [form, setForm] = useState({
+    title: "",
+    route_from: "",
+    route_to: "",
+    destination_country: "",
+    travel_date: "",
+    return_date: "",
+    travellers_count: "1",
+    cabin_class: "Economy",
+    visa_type: "",
+    package_preference: "",
+    preferred_city: "",
+    notes: "",
+  });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  function set(key: keyof typeof form) {
+    return (e: { target: { value: string } }) =>
+      setForm((prev) => ({ ...prev, [key]: e.target.value }));
+  }
+
+  function buildTitle(): string {
+    switch (serviceType) {
+      case "air_ticket":
+        return `Air ticket: ${form.route_from.trim()} → ${form.route_to.trim()}`;
+      case "visit_visa":
+        return `Visit visa: ${form.destination_country.trim()}`;
+      case "umrah":
+        return `Umrah package from ${form.route_from.trim() || "Pakistan"}`;
+      case "gamca":
+        return `GAMCA medical: ${form.destination_country.trim()}`;
+      default:
+        return form.title.trim();
+    }
+  }
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError(null);
+
+    const details: Record<string, string> = {};
+    if (serviceType === "air_ticket" && form.cabin_class) details.cabin_class = form.cabin_class;
+    if (serviceType === "visit_visa" && form.visa_type.trim())
+      details.visa_type = form.visa_type.trim();
+    if (serviceType === "umrah" && form.package_preference.trim())
+      details.package_preference = form.package_preference.trim();
+    if (serviceType === "gamca" && form.preferred_city.trim())
+      details.preferred_city = form.preferred_city.trim();
+
+    const travellers = Number.parseInt(form.travellers_count, 10);
+
+    const { error: insertError } = await b2bDb.from("b2b_requests").insert({
+      agent_id: agent.id,
+      service_type: serviceType,
+      title: buildTitle(),
+      route_from:
+        serviceType === "air_ticket" || serviceType === "umrah"
+          ? form.route_from.trim() || null
+          : null,
+      route_to: serviceType === "air_ticket" ? form.route_to.trim() || null : null,
+      destination_country:
+        serviceType === "visit_visa" || serviceType === "gamca"
+          ? form.destination_country.trim() || null
+          : null,
+      travel_date: serviceType === "other" ? null : form.travel_date || null,
+      return_date:
+        serviceType === "air_ticket" || serviceType === "umrah"
+          ? form.return_date || null
+          : null,
+      travellers_count:
+        serviceType === "other" || Number.isNaN(travellers) ? null : travellers,
+      details,
+      notes: form.notes.trim() || null,
+      status: "pending",
+    });
+
+    setBusy(false);
+    if (insertError) {
+      setError(insertError.message);
+      return;
+    }
+    await onSubmitted();
+  }
+
+  const travellersField = (
+    <Field label="Number of travellers *" htmlFor="b2b-req-travellers">
+      <input
+        id="b2b-req-travellers"
+        className="b2b-input"
+        type="number"
+        min={1}
+        max={500}
+        required
+        value={form.travellers_count}
+        onChange={set("travellers_count")}
+      />
+    </Field>
+  );
+
+  const notesField = (
+    <Field
+      label="Notes for our desk"
+      htmlFor="b2b-req-notes"
+      hint="Anything else we should know — passenger ages, hotel preference, urgency, budget, etc."
+    >
+      <textarea
+        id="b2b-req-notes"
+        className="b2b-textarea"
+        rows={4}
+        value={form.notes}
+        onChange={set("notes")}
+        placeholder="Write details here…"
+      />
+    </Field>
+  );
+
+  return (
+    <form className="b2b-card b2b-form" onSubmit={handleSubmit}>
+      <h3 className="b2b-card-title">Send a requirement to Al-Bahr desk</h3>
+      <p className="b2b-muted b2b-small">
+        Fill what your client needs. Our team will quote against this request
+        inside the portal.
+      </p>
+
+      <Field label="Service type *" htmlFor="b2b-req-service">
+        <select
+          id="b2b-req-service"
+          className="b2b-select"
+          required
+          value={serviceType}
+          onChange={(e) => setServiceType(e.target.value as B2BServiceType)}
+        >
+          {B2B_SERVICE_TYPES.map((service) => (
+            <option key={service.value} value={service.value}>
+              {service.label}
+            </option>
+          ))}
+        </select>
+      </Field>
+
+      {serviceType === "air_ticket" ? (
+        <div className="b2b-form-grid">
+          <Field label="From (city / airport) *" htmlFor="b2b-req-from">
+            <input
+              id="b2b-req-from"
+              className="b2b-input"
+              required
+              value={form.route_from}
+              onChange={set("route_from")}
+              placeholder="e.g. Lahore (LHE)"
+            />
+          </Field>
+          <Field label="To (city / airport) *" htmlFor="b2b-req-to">
+            <input
+              id="b2b-req-to"
+              className="b2b-input"
+              required
+              value={form.route_to}
+              onChange={set("route_to")}
+              placeholder="e.g. Dubai (DXB)"
+            />
+          </Field>
+          <Field label="Departure date *" htmlFor="b2b-req-travel">
+            <input
+              id="b2b-req-travel"
+              className="b2b-input"
+              type="date"
+              required
+              value={form.travel_date}
+              onChange={set("travel_date")}
+            />
+          </Field>
+          <Field label="Return date (optional)" htmlFor="b2b-req-return">
+            <input
+              id="b2b-req-return"
+              className="b2b-input"
+              type="date"
+              value={form.return_date}
+              onChange={set("return_date")}
+            />
+          </Field>
+          {travellersField}
+          <Field label="Cabin class" htmlFor="b2b-req-cabin">
+            <select
+              id="b2b-req-cabin"
+              className="b2b-select"
+              value={form.cabin_class}
+              onChange={set("cabin_class")}
+            >
+              <option>Economy</option>
+              <option>Premium Economy</option>
+              <option>Business</option>
+              <option>First</option>
+            </select>
+          </Field>
+        </div>
+      ) : null}
+
+      {serviceType === "visit_visa" ? (
+        <div className="b2b-form-grid">
+          <Field label="Destination country *" htmlFor="b2b-req-country">
+            <input
+              id="b2b-req-country"
+              className="b2b-input"
+              required
+              value={form.destination_country}
+              onChange={set("destination_country")}
+              placeholder="e.g. Malaysia"
+            />
+          </Field>
+          <Field label="Visa type" htmlFor="b2b-req-visatype">
+            <input
+              id="b2b-req-visatype"
+              className="b2b-input"
+              value={form.visa_type}
+              onChange={set("visa_type")}
+              placeholder="e.g. Tourist, eVisa, sticker, multiple entry…"
+            />
+          </Field>
+          <Field label="Planned travel date" htmlFor="b2b-req-travel">
+            <input
+              id="b2b-req-travel"
+              className="b2b-input"
+              type="date"
+              value={form.travel_date}
+              onChange={set("travel_date")}
+            />
+          </Field>
+          {travellersField}
+        </div>
+      ) : null}
+
+      {serviceType === "umrah" ? (
+        <div className="b2b-form-grid">
+          <Field label="Departure city *" htmlFor="b2b-req-from">
+            <input
+              id="b2b-req-from"
+              className="b2b-input"
+              required
+              value={form.route_from}
+              onChange={set("route_from")}
+              placeholder="e.g. Lahore"
+            />
+          </Field>
+          <Field label="Package preference" htmlFor="b2b-req-package">
+            <input
+              id="b2b-req-package"
+              className="b2b-input"
+              value={form.package_preference}
+              onChange={set("package_preference")}
+              placeholder="e.g. Economy sharing, 4-star near Haram, 21 days…"
+            />
+          </Field>
+          <Field label="Departure date" htmlFor="b2b-req-travel">
+            <input
+              id="b2b-req-travel"
+              className="b2b-input"
+              type="date"
+              value={form.travel_date}
+              onChange={set("travel_date")}
+            />
+          </Field>
+          <Field label="Return date (optional)" htmlFor="b2b-req-return">
+            <input
+              id="b2b-req-return"
+              className="b2b-input"
+              type="date"
+              value={form.return_date}
+              onChange={set("return_date")}
+            />
+          </Field>
+          {travellersField}
+        </div>
+      ) : null}
+
+      {serviceType === "gamca" ? (
+        <div className="b2b-form-grid">
+          <Field label="Destination country *" htmlFor="b2b-req-country">
+            <input
+              id="b2b-req-country"
+              className="b2b-input"
+              required
+              value={form.destination_country}
+              onChange={set("destination_country")}
+              placeholder="e.g. Saudi Arabia"
+            />
+          </Field>
+          <Field label="Preferred city for medical" htmlFor="b2b-req-city">
+            <input
+              id="b2b-req-city"
+              className="b2b-input"
+              value={form.preferred_city}
+              onChange={set("preferred_city")}
+              placeholder="e.g. Lahore"
+            />
+          </Field>
+          <Field label="Preferred date" htmlFor="b2b-req-travel">
+            <input
+              id="b2b-req-travel"
+              className="b2b-input"
+              type="date"
+              value={form.travel_date}
+              onChange={set("travel_date")}
+            />
+          </Field>
+          {travellersField}
+        </div>
+      ) : null}
+
+      {serviceType === "other" ? (
+        <Field label="Requirement title *" htmlFor="b2b-req-title">
+          <input
+            id="b2b-req-title"
+            className="b2b-input"
+            required
+            value={form.title}
+            onChange={set("title")}
+            placeholder="e.g. Group hotel booking in Dubai, 20 rooms"
+          />
+        </Field>
+      ) : null}
+
+      {notesField}
+      {error ? <Alert kind="error">{error}</Alert> : null}
+      <button type="submit" className="b2b-btn b2b-btn-gold" disabled={busy}>
+        <Send size={15} aria-hidden="true" /> {busy ? "Sending…" : "Send Requirement"}
+      </button>
+    </form>
+  );
+}
+
+function MyRequests({
+  requests,
+  onNew,
+}: {
+  requests: B2BRequest[];
+  onNew: () => void;
+}) {
+  if (requests.length === 0) {
+    return (
+      <div className="b2b-empty">
+        <ClipboardList size={30} aria-hidden="true" />
+        <h3>No requests yet</h3>
+        <p>Send your first requirement and our desk will quote it here.</p>
+        <button type="button" className="b2b-btn b2b-btn-gold" onClick={onNew}>
+          <Send size={15} aria-hidden="true" /> New Requirement
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="b2b-request-list">
+      {requests.map((request) => (
+        <article key={request.id} className="b2b-request-card">
+          <div className="b2b-request-top">
+            <div>
+              <span className="b2b-pill b2b-pill-category">
+                {B2B_SERVICE_LABELS[request.service_type]}
+              </span>
+              <h3>{request.title}</h3>
+              <p className="b2b-small b2b-muted">
+                Sent {formatDate(request.created_at)} · Updated {formatDate(request.updated_at)}
+              </p>
+            </div>
+            <span className={`b2b-pill b2b-pill-${request.status}`}>
+              {B2B_REQUEST_STATUS_LABELS[request.status]}
+            </span>
+          </div>
+
+          {requestSummaryLines(request).length > 0 ? (
+            <ul className="b2b-summary-list">
+              {requestSummaryLines(request).map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          ) : null}
+          {request.notes ? <p className="b2b-request-notes">Your notes: {request.notes}</p> : null}
+
+          {request.quote_amount !== null || request.quote_text ? (
+            <div className="b2b-quote-box">
+              <p className="b2b-quote-label">
+                <FileCheck2 size={15} aria-hidden="true" /> Quote from Al-Bahr desk
+                {request.quoted_at ? ` · ${formatDate(request.quoted_at)}` : ""}
+              </p>
+              {request.quote_amount !== null ? (
+                <p className="b2b-quote-amount">
+                  {formatPrice(request.quote_amount, request.quote_currency ?? "PKR")}
+                </p>
+              ) : null}
+              {request.quote_text ? <p>{request.quote_text}</p> : null}
+              <p className="b2b-small b2b-muted">
+                To confirm this booking, message us on WhatsApp {B2B_WHATSAPP_DISPLAY}.
+              </p>
+            </div>
+          ) : request.status === "pending" ? (
+            <p className="b2b-small b2b-muted">
+              <Clock size={13} aria-hidden="true" /> Waiting for our desk to quote. Urgent?
+              WhatsApp {B2B_WHATSAPP_DISPLAY}.
+            </p>
+          ) : null}
+        </article>
+      ))}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Portal root                                                         */
+/* ------------------------------------------------------------------ */
+
+export function B2BPortal() {
+  const [user, setUser] = useState<User | null>(null);
+  const [agent, setAgent] = useState<B2BAgent | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [agentLoading, setAgentLoading] = useState(false);
+  const [agentError, setAgentError] = useState<string | null>(null);
+
+  const loadAgent = useCallback(async (currentUser: User) => {
+    setAgentLoading(true);
+    setAgentError(null);
+    try {
+      const profile = await ensureAgentProfile(currentUser);
+      setAgent(profile);
+    } catch (err) {
+      setAgent(null);
+      setAgentError(
+        err instanceof Error
+          ? err.message
+          : "Your partner profile could not be loaded. Please try again.",
+      );
+    } finally {
+      setAgentLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let mounted = true;
+
+    void supabase.auth.getSession().then(({ data }) => {
+      if (!mounted) return;
+      const sessionUser = data.session?.user ?? null;
+      setUser(sessionUser);
+      setAuthLoading(false);
+      if (sessionUser) void loadAgent(sessionUser);
+    });
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      const sessionUser = session?.user ?? null;
+      setUser(sessionUser);
+      setAuthLoading(false);
+      if (sessionUser) {
+        // Defer: calling Supabase inside the auth callback can deadlock
+        // the client's internal lock.
+        setTimeout(() => {
+          if (mounted) void loadAgent(sessionUser);
+        }, 0);
+      } else {
+        setAgent(null);
+        setAgentError(null);
+      }
+    });
+
+    return () => {
+      mounted = false;
+      subscription.unsubscribe();
+    };
+  }, [loadAgent]);
+
+  async function handleSignOut() {
+    await supabase.auth.signOut();
+    setUser(null);
+    setAgent(null);
+  }
+
+  if (authLoading) {
+    return (
+      <div className="b2b-wrap">
+        <section className="b2b-section">
+          <Spinner label="Loading B2B Partner Portal…" />
+        </section>
+      </div>
+    );
+  }
+
+  if (!user) return <Landing />;
+
+  if (agentLoading && !agent) {
+    return (
+      <div className="b2b-wrap">
+        <section className="b2b-section">
+          <Spinner label="Loading your partner account…" />
+        </section>
+      </div>
+    );
+  }
+
+  if (!agent) {
+    return (
+      <div className="b2b-wrap">
+        <section className="b2b-status-screen">
+          <h1>We could not load your partner profile</h1>
+          {agentError ? <Alert kind="error">{agentError}</Alert> : null}
+          <p>
+            Please try again. If this keeps happening, contact our B2B desk on
+            WhatsApp {B2B_WHATSAPP_DISPLAY}.
+          </p>
+          <div className="b2b-status-actions">
+            <button
+              type="button"
+              className="b2b-btn b2b-btn-gold"
+              onClick={() => void loadAgent(user)}
+            >
+              <RefreshCw size={15} aria-hidden="true" /> Try again
+            </button>
+            <WhatsAppButton text="WhatsApp B2B Desk" />
+            <button type="button" className="b2b-btn b2b-btn-ghost" onClick={handleSignOut}>
+              <LogOut size={15} aria-hidden="true" /> Sign out
+            </button>
+          </div>
+        </section>
+      </div>
+    );
+  }
+
+  if (agent.status !== "approved") {
+    return <StatusScreen agent={agent} onSignOut={handleSignOut} />;
+  }
+
+  return <Dashboard agent={agent} onSignOut={handleSignOut} />;
+}
