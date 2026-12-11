@@ -20,11 +20,8 @@ export const B2B_WHATSAPP_LINK = "https://wa.me/923434762264";
 export const B2B_OFFICE_ADDRESS =
   "78 E Block, Architect Engineering Housing Society, Lahore 54600";
 
-/**
- * UI hint only (e.g. showing an "Admin" hint on the login card).
- * Real admin authorization is the b2b_agents.role column + RLS.
- */
-export const B2B_ADMIN_EMAILS = ["albahrtravelconsultants@gmail.com"] as const;
+// Admin authorization is ONLY the b2b_agents.role column + RLS.
+// No admin email is hard-coded or shown in the UI.
 
 /* ------------------------------------------------------------------ */
 /* Row types (mirror supabase/b2b-portal.sql)                          */
@@ -46,7 +43,6 @@ export interface B2BAgent {
   email: string | null;
   status: B2BAgentStatus;
   role: B2BAgentRole;
-  admin_notes: string | null;
   approved_at: string | null;
   approved_by: string | null;
   created_at: string;

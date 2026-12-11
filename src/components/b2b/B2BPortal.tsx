@@ -355,14 +355,14 @@ function RegisterForm({ onSwitchToLogin }: { onSwitchToLogin: () => void }) {
             placeholder="you@youragency.com"
           />
         </Field>
-        <Field label="Password *" htmlFor="b2b-reg-password" hint="At least 6 characters.">
+        <Field label="Password *" htmlFor="b2b-reg-password" hint="At least 12 characters.">
           <input
             id="b2b-reg-password"
             className="b2b-input"
             type="password"
             autoComplete="new-password"
             required
-            minLength={6}
+            minLength={12}
             value={form.password}
             onChange={set("password")}
             placeholder="Choose a password"
