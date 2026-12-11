@@ -1,0 +1,24 @@
+{
+    "background_color": "#0F172A",
+    "description": "Al Bahr Horizon Travels & Consultants \u2014 B2B Partner Portal",
+    "display": "standalone",
+    "icons": [
+        {
+            "purpose": "any",
+            "sizes": "180x180",
+            "src": "/apple-touch-icon.png",
+            "type": "image/png"
+        },
+        {
+            "purpose": "any",
+            "sizes": "910x526",
+            "src": "/logo.png",
+            "type": "image/png"
+        }
+    ],
+    "name": "Al Bahr Horizon Travels",
+    "scope": "/",
+    "short_name": "Al Bahr",
+    "start_url": "/b2b",
+    "theme_color": "#0F172A"
+}

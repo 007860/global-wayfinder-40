@@ -18,7 +18,10 @@ import {
   Trash2,
   Users,
 } from "lucide-react";
+import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { EnableNotifications } from "@/components/b2b/EnableNotifications";
+import { notifyB2B, playNotificationBeep } from "@/lib/push";
 import {
   B2B_AGENT_STATUS_LABELS,
   B2B_RATE_CATEGORIES,
@@ -39,6 +42,7 @@ import type {
   B2BAgentStatus,
   B2BRate,
   B2BRateCategory,
+  B2BRequest,
   B2BRequestStatus,
   B2BRequestWithAgent,
 } from "@/lib/b2b";
@@ -1009,8 +1013,14 @@ function RequestsTab({
       quote_currency: draft.quote_currency.trim() || "PKR",
       quote_text: draft.quote_text.trim() || null,
     };
-    if (draft.status === "quoted" && request.status !== "quoted") {
+    const quoteChanged =
+      patch.quote_text !== request.quote_text ||
+      patch.quote_amount !== request.quote_amount;
+    const hasQuote = Boolean(patch.quote_text) || patch.quote_amount !== null;
+    if (draft.status === "quoted" && (request.status !== "quoted" || quoteChanged)) {
       patch.quoted_at = new Date().toISOString();
+      // A fresh/updated quote is unseen again — badge + reminders restart.
+      patch.agent_seen_at = null;
     }
     const { error } = await b2bDb
       .from("b2b_requests")
@@ -1020,6 +1030,10 @@ function RequestsTab({
     if (error) {
       setError(error.message);
       return;
+    }
+    // Push-notify the agent right away (fire-and-forget).
+    if (draft.status === "quoted" && hasQuote && (request.status !== "quoted" || quoteChanged)) {
+      notifyB2B("quote", request.id);
     }
     setNotice(
       `Request “${request.title}” updated to ${B2B_REQUEST_STATUS_LABELS[draft.status]}. The agent sees this in their portal.`,
@@ -1287,6 +1301,63 @@ export function B2BAdmin() {
     if (admin) void loadData();
   }, [admin, loadData]);
 
+  // Requests the admin has not seen yet (tab badge; web-push reminders
+  // stop once these are marked seen below).
+  const unseenRequests = requests.filter((request) => !request.admin_seen_at);
+
+  // In-app realtime alert the moment an agent submits a requirement.
+  useEffect(() => {
+    if (!admin) return;
+    const channel = supabase
+      .channel("b2b-admin-requests")
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "b2b_requests" },
+        (payload) => {
+          const next = payload.new as B2BRequest;
+          void (async () => {
+            const { data } = await b2bDb
+              .from("b2b_agents")
+              .select("agency_name")
+              .eq("id", next.agent_id)
+              .maybeSingle();
+            const agency =
+              (data as { agency_name?: string } | null)?.agency_name ||
+              "Ek B2B agent";
+            toast.info(`New request from ${agency}`, {
+              description: next.title,
+            });
+            playNotificationBeep();
+          })();
+          void loadData();
+        },
+      )
+      .subscribe();
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [admin, loadData]);
+
+  // Opening the Requests tab marks everything seen (stops reminders).
+  useEffect(() => {
+    if (tab !== "requests" || unseenRequests.length === 0) return;
+    const seenAt = new Date().toISOString();
+    const ids = unseenRequests.map((request) => request.id);
+    setRequests((prev) =>
+      prev.map((request) =>
+        ids.includes(request.id)
+          ? { ...request, admin_seen_at: seenAt }
+          : request,
+      ),
+    );
+    void b2bDb
+      .from("b2b_requests")
+      .update({ admin_seen_at: seenAt })
+      .in("id", ids)
+      .is("admin_seen_at", null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, requests]);
+
   async function handleSignOut() {
     await supabase.auth.signOut();
     setUser(null);
@@ -1367,6 +1438,7 @@ export function B2BAdmin() {
             </p>
           </div>
           <div className="b2b-dash-actions">
+            <EnableNotifications agentId={agent.id} />
             <a className="b2b-btn b2b-btn-ghost-light" href="/b2b">
               Partner Portal
             </a>
@@ -1434,7 +1506,13 @@ export function B2BAdmin() {
             onClick={() => setTab("requests")}
           >
             <ClipboardList size={15} aria-hidden="true" /> Requests
-            {stats[3].value > 0 ? <span className="b2b-tab-count">{stats[3].value}</span> : null}
+            {unseenRequests.length > 0 ? (
+              <span className="b2b-tab-count b2b-tab-count-alert">
+                {unseenRequests.length} new
+              </span>
+            ) : stats[3].value > 0 ? (
+              <span className="b2b-tab-count">{stats[3].value}</span>
+            ) : null}
           </button>
           <button
             type="button"

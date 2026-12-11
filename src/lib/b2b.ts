@@ -96,6 +96,13 @@ export interface B2BRequest {
   quote_amount: number | null;
   quote_currency: string | null;
   quoted_at: string | null;
+  // Notification seen-tracking (web-push reminders stop once seen).
+  admin_seen_at: string | null;
+  agent_seen_at: string | null;
+  admin_last_notified_at: string | null;
+  agent_last_notified_at: string | null;
+  admin_reminder_count: number;
+  agent_reminder_count: number;
   created_at: string;
   updated_at: string;
 }

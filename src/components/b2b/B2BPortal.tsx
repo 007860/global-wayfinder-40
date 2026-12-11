@@ -19,7 +19,10 @@ import {
   ShieldCheck,
   Tags,
 } from "lucide-react";
+import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { EnableNotifications } from "@/components/b2b/EnableNotifications";
+import { notifyB2B, playNotificationBeep } from "@/lib/push";
 import {
   B2B_AGENT_STATUS_LABELS,
   B2B_OFFICE_ADDRESS,
@@ -656,6 +659,69 @@ function Dashboard({
     void loadAll();
   }, [loadAll]);
 
+  // Quotes the agent has not seen yet (drives the tab badge; web-push
+  // reminders stop once these are marked seen below).
+  const unseenQuotes = requests.filter(
+    (request) =>
+      (request.quote_text || request.quote_amount !== null) &&
+      (!request.agent_seen_at ||
+        (request.quoted_at &&
+          new Date(request.agent_seen_at).getTime() <
+            new Date(request.quoted_at).getTime())),
+  );
+
+  // In-app realtime alert when Al Bahr quotes one of this agent's requests.
+  useEffect(() => {
+    const channel = supabase
+      .channel(`b2b-agent-requests-${agent.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "b2b_requests",
+          filter: `agent_id=eq.${agent.id}`,
+        },
+        (payload) => {
+          const next = payload.new as B2BRequest;
+          const prev = payload.old as Partial<B2BRequest>;
+          const quoteChanged =
+            (next.quote_text || next.quote_amount !== null) &&
+            (prev.quote_text !== next.quote_text ||
+              prev.quote_amount !== next.quote_amount ||
+              (prev.status !== "quoted" && next.status === "quoted"));
+          if (quoteChanged) {
+            toast.success("Reply aa gaya — your quote is ready", {
+              description: next.title,
+            });
+            playNotificationBeep();
+          }
+          void loadAll();
+        },
+      )
+      .subscribe();
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [agent.id, loadAll]);
+
+  // Opening My Requests marks quoted requests as seen (stops reminders).
+  useEffect(() => {
+    if (tab !== "requests" || unseenQuotes.length === 0) return;
+    const seenAt = new Date().toISOString();
+    setRequests((prev) =>
+      prev.map((request) =>
+        unseenQuotes.some((unseen) => unseen.id === request.id)
+          ? { ...request, agent_seen_at: seenAt }
+          : request,
+      ),
+    );
+    for (const request of unseenQuotes) {
+      void b2bDb.rpc("b2b_mark_agent_seen", { p_request_id: request.id });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, requests]);
+
   return (
     <div className="b2b-wrap">
       <section className="b2b-dash-head">
@@ -674,6 +740,7 @@ function Dashboard({
             </p>
           </div>
           <div className="b2b-dash-actions">
+            <EnableNotifications agentId={agent.id} />
             {isB2BAdmin(agent) ? (
               <a className="b2b-btn b2b-btn-gold" href="/b2b/admin">
                 <ShieldCheck size={16} aria-hidden="true" /> Admin Panel
@@ -722,7 +789,13 @@ function Dashboard({
             onClick={() => setTab("requests")}
           >
             <ClipboardList size={15} aria-hidden="true" /> My Requests
-            {requests.length > 0 ? <span className="b2b-tab-count">{requests.length}</span> : null}
+            {unseenQuotes.length > 0 ? (
+              <span className="b2b-tab-count b2b-tab-count-alert">
+                {unseenQuotes.length} new
+              </span>
+            ) : requests.length > 0 ? (
+              <span className="b2b-tab-count">{requests.length}</span>
+            ) : null}
           </button>
         </div>
 
@@ -921,36 +994,43 @@ function NewRequirementForm({
 
     const travellers = Number.parseInt(form.travellers_count, 10);
 
-    const { error: insertError } = await b2bDb.from("b2b_requests").insert({
-      agent_id: agent.id,
-      service_type: serviceType,
-      title: buildTitle(),
-      route_from:
-        serviceType === "air_ticket" || serviceType === "umrah"
-          ? form.route_from.trim() || null
-          : null,
-      route_to: serviceType === "air_ticket" ? form.route_to.trim() || null : null,
-      destination_country:
-        serviceType === "visit_visa" || serviceType === "gamca"
-          ? form.destination_country.trim() || null
-          : null,
-      travel_date: serviceType === "other" ? null : form.travel_date || null,
-      return_date:
-        serviceType === "air_ticket" || serviceType === "umrah"
-          ? form.return_date || null
-          : null,
-      travellers_count:
-        serviceType === "other" || Number.isNaN(travellers) ? null : travellers,
-      details,
-      notes: form.notes.trim() || null,
-      status: "pending",
-    });
+    const { data: inserted, error: insertError } = await b2bDb
+      .from("b2b_requests")
+      .insert({
+        agent_id: agent.id,
+        service_type: serviceType,
+        title: buildTitle(),
+        route_from:
+          serviceType === "air_ticket" || serviceType === "umrah"
+            ? form.route_from.trim() || null
+            : null,
+        route_to:
+          serviceType === "air_ticket" ? form.route_to.trim() || null : null,
+        destination_country:
+          serviceType === "visit_visa" || serviceType === "gamca"
+            ? form.destination_country.trim() || null
+            : null,
+        travel_date: serviceType === "other" ? null : form.travel_date || null,
+        return_date:
+          serviceType === "air_ticket" || serviceType === "umrah"
+            ? form.return_date || null
+            : null,
+        travellers_count:
+          serviceType === "other" || Number.isNaN(travellers) ? null : travellers,
+        details,
+        notes: form.notes.trim() || null,
+        status: "pending",
+      })
+      .select("id")
+      .single();
 
     setBusy(false);
     if (insertError) {
       setError(insertError.message);
       return;
     }
+    // Push-notify the admin desk right away (fire-and-forget).
+    if (inserted?.id) notifyB2B("new_request", inserted.id as string);
     await onSubmitted();
   }
 
