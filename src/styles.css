@@ -422,3 +422,18 @@ html {scroll-behavior:smooth} html,body {background:var(--background)}
  .b2b-status-screen{padding:44px 20px}
  .b2b-status-screen h1{font-size:26px}
 }
+
+/* ------------------------------------------------------------------ */
+/* B2B web-push notifications (EnableNotifications + tab badges)       */
+/* ------------------------------------------------------------------ */
+.b2b-notify-wrap{position:relative;display:inline-flex;flex-direction:column;gap:8px}
+.b2b-notify-on{display:inline-flex;align-items:center;gap:7px;border:1px solid rgba(212,175,55,.55);border-radius:999px;padding:8px 13px;font-size:12px;font-weight:800;color:var(--primary)}
+.b2b-notify-off-btn{border:none;background:transparent;padding:0;font:inherit;font-size:11px;font-weight:700;color:var(--on-navy-muted,#cbd5e1);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.b2b-notify-off-btn:disabled{opacity:.55;cursor:not-allowed}
+.b2b-notify-denied{display:inline-flex;align-items:center;gap:7px;max-width:340px;font-size:12px;font-weight:600;line-height:1.5;color:var(--on-navy-muted,#cbd5e1)}
+.b2b-notify-error{margin:0;font-size:12px;font-weight:600;color:#fca5a5}
+.b2b-ios-guide{position:absolute;top:calc(100% + 10px);right:0;z-index:60;width:min(340px,86vw);background:var(--card,#fff);color:var(--foreground,#0F172A);border:1px solid var(--border,#e2e8f0);border-radius:10px;padding:16px 18px;box-shadow:0 24px 48px -18px rgba(11,37,69,.55);font-size:13px;line-height:1.6}
+.b2b-ios-guide p{margin:0 0 8px}
+.b2b-ios-guide ol{margin:0 0 8px;padding-left:20px;display:flex;flex-direction:column;gap:6px}
+.b2b-ios-guide svg{vertical-align:-2px}
+.b2b-tab-count-alert{background:#dc2626;color:#fff}

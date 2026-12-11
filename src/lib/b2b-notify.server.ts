@@ -1,0 +1,391 @@
+// B2B web-push sender — SERVER ONLY (imported by src/routes/api.b2b-notify.ts).
+//
+// Modes:
+//  - { type: "new_request", requestId } — agent submitted a requirement:
+//    push every admin device ("kis agent ki request aayi hai").
+//  - { type: "quote", requestId } — admin saved a quote: push that agent
+//    ("reply aa gaya").
+//  - { type: "reminders" } — external cron (every 5–10 min): re-push
+//    anything still unseen, at most once per 30 minutes per request,
+//    capped at 48 reminders, only within 7 days. Stops the moment the
+//    admin/agent opens the relevant tab (seen timestamps).
+//
+// Auth: header `x-cron-secret` (cron; may run any mode) OR a signed-in
+// user's Supabase JWT (immediate modes only, scoped: agents may trigger
+// their own new_request, only admins may trigger quote).
+//
+// Required Vercel env vars: SUPABASE_URL (or VITE_SUPABASE_URL),
+// SUPABASE_SERVICE_ROLE_KEY, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY,
+// VAPID_SUBJECT, B2B_CRON_SECRET.
+
+import { createClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { sendNotification, setVapidDetails } from "web-push";
+import { timingSafeEqual } from "node:crypto";
+
+const REMINDER_INTERVAL_MS = 30 * 60 * 1000;
+const REMINDER_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+const REMINDER_CAP = 48;
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Db = SupabaseClient<any, "public", any>;
+
+interface PushPayload {
+  title: string;
+  body: string;
+  url: string;
+  tag: string;
+}
+
+interface SubscriptionRow {
+  id: string;
+  user_id: string;
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+}
+
+interface AgentRow {
+  id: string;
+  user_id: string;
+  agency_name: string | null;
+  role: string;
+  status: string;
+}
+
+interface RequestRow {
+  id: string;
+  agent_id: string;
+  title: string | null;
+  service_type: string | null;
+  status: string;
+  quote_text: string | null;
+  quote_amount: number | null;
+  quoted_at: string | null;
+  created_at: string;
+  admin_seen_at: string | null;
+  agent_seen_at: string | null;
+  admin_last_notified_at: string | null;
+  agent_last_notified_at: string | null;
+  admin_reminder_count: number;
+  agent_reminder_count: number;
+  agent: AgentRow | null;
+}
+
+const REQUEST_SELECT =
+  "id, agent_id, title, service_type, status, quote_text, quote_amount, " +
+  "quoted_at, created_at, admin_seen_at, agent_seen_at, " +
+  "admin_last_notified_at, agent_last_notified_at, admin_reminder_count, " +
+  "agent_reminder_count, agent:b2b_agents(id, user_id, agency_name, role, status)";
+
+function json(body: Record<string, unknown>, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+function getEnv(): { missing: string[]; values: Record<string, string> } {
+  const values: Record<string, string> = {
+    SUPABASE_URL:
+      process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "",
+    SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY || "",
+    VAPID_PUBLIC_KEY: process.env.VAPID_PUBLIC_KEY || "",
+    VAPID_PRIVATE_KEY: process.env.VAPID_PRIVATE_KEY || "",
+    VAPID_SUBJECT:
+      process.env.VAPID_SUBJECT ||
+      "mailto:albahrtravelconsultants@gmail.com",
+    B2B_CRON_SECRET: process.env.B2B_CRON_SECRET || "",
+  };
+  const missing = Object.entries(values)
+    .filter(([, value]) => !value)
+    .map(([name]) => name);
+  return { missing, values };
+}
+
+function secretMatches(provided: string | null, expected: string): boolean {
+  if (!provided || !expected) return false;
+  const a = Buffer.from(provided);
+  const b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+async function sendToSubscriptions(
+  db: Db,
+  subscriptions: SubscriptionRow[],
+  payload: PushPayload,
+): Promise<{ sent: number; pruned: number; failed: number }> {
+  let sent = 0;
+  let pruned = 0;
+  let failed = 0;
+  await Promise.all(
+    subscriptions.map(async (sub) => {
+      try {
+        await sendNotification(
+          {
+            endpoint: sub.endpoint,
+            keys: { p256dh: sub.p256dh, auth: sub.auth },
+          },
+          JSON.stringify(payload),
+          { TTL: 3600, urgency: "high" },
+        );
+        sent += 1;
+      } catch (err) {
+        const statusCode = (err as { statusCode?: number })?.statusCode;
+        if (statusCode === 404 || statusCode === 410) {
+          // Device unsubscribed / subscription expired — remove it.
+          await db.from("push_subscriptions").delete().eq("id", sub.id);
+          pruned += 1;
+        } else {
+          failed += 1;
+        }
+      }
+    }),
+  );
+  return { sent, pruned, failed };
+}
+
+async function adminSubscriptions(db: Db): Promise<SubscriptionRow[]> {
+  const { data: admins } = await db
+    .from("b2b_agents")
+    .select("user_id")
+    .eq("role", "admin")
+    .eq("status", "approved");
+  const userIds = ((admins ?? []) as { user_id: string }[]).map(
+    (row) => row.user_id,
+  );
+  if (userIds.length === 0) return [];
+  const { data } = await db
+    .from("push_subscriptions")
+    .select("id, user_id, endpoint, p256dh, auth")
+    .in("user_id", userIds);
+  return (data ?? []) as SubscriptionRow[];
+}
+
+async function userSubscriptions(
+  db: Db,
+  userId: string,
+): Promise<SubscriptionRow[]> {
+  const { data } = await db
+    .from("push_subscriptions")
+    .select("id, user_id, endpoint, p256dh, auth")
+    .eq("user_id", userId);
+  return (data ?? []) as SubscriptionRow[];
+}
+
+async function loadRequest(
+  db: Db,
+  requestId: string,
+): Promise<RequestRow | null> {
+  const { data } = await db
+    .from("b2b_requests")
+    .select(REQUEST_SELECT)
+    .eq("id", requestId)
+    .maybeSingle();
+  return (data as RequestRow | null) ?? null;
+}
+
+function agencyLabel(request: RequestRow): string {
+  return request.agent?.agency_name?.trim() || "Ek B2B agent";
+}
+
+function requestLabel(request: RequestRow): string {
+  return request.title?.trim() || request.service_type || "New requirement";
+}
+
+async function notifyAdminsNewRequest(
+  db: Db,
+  request: RequestRow,
+  reminder: boolean,
+): Promise<Record<string, unknown>> {
+  if (request.admin_seen_at) return { skipped: "already_seen" };
+  const subscriptions = await adminSubscriptions(db);
+  if (subscriptions.length === 0) return { sent: 0, no_subscriptions: true };
+  const result = await sendToSubscriptions(db, subscriptions, {
+    title: reminder ? "Reminder: B2B request pending" : "New B2B Request",
+    body: reminder
+      ? `Reminder: ${agencyLabel(request)} ki request abhi tak nahi dekhi gayi — ${requestLabel(request)}`
+      : `${agencyLabel(request)} — ${requestLabel(request)}`,
+    url: "/b2b/admin",
+    tag: `b2b-request-${request.id}`,
+  });
+  await db
+    .from("b2b_requests")
+    .update({
+      admin_last_notified_at: new Date().toISOString(),
+      admin_reminder_count: reminder ? request.admin_reminder_count + 1 : 0,
+    })
+    .eq("id", request.id);
+  return { ...result };
+}
+
+async function notifyAgentQuote(
+  db: Db,
+  request: RequestRow,
+  reminder: boolean,
+): Promise<Record<string, unknown>> {
+  const seenAfterQuote =
+    request.agent_seen_at &&
+    request.quoted_at &&
+    new Date(request.agent_seen_at).getTime() >=
+      new Date(request.quoted_at).getTime();
+  if (seenAfterQuote) return { skipped: "already_seen" };
+  if (!request.agent?.user_id) return { sent: 0, no_agent: true };
+  const subscriptions = await userSubscriptions(db, request.agent.user_id);
+  if (subscriptions.length === 0) return { sent: 0, no_subscriptions: true };
+  const result = await sendToSubscriptions(db, subscriptions, {
+    title: reminder ? "Reminder: quote ready hai" : "Reply aa gaya",
+    body: reminder
+      ? "Reminder: aap ka quote portal mein para hai — dekh lein"
+      : "Al Bahr ne aap ki request ka quote bhej diya hai — portal mein dekhein",
+    url: "/b2b",
+    tag: `b2b-quote-${request.id}`,
+  });
+  await db
+    .from("b2b_requests")
+    .update({
+      agent_last_notified_at: new Date().toISOString(),
+      agent_reminder_count: reminder ? request.agent_reminder_count + 1 : 0,
+    })
+    .eq("id", request.id);
+  return { ...result };
+}
+
+async function runReminders(db: Db): Promise<Record<string, unknown>> {
+  const now = Date.now();
+  const windowStart = new Date(now - REMINDER_WINDOW_MS).toISOString();
+  let adminReminders = 0;
+  let agentReminders = 0;
+
+  const { data: unseenByAdmin } = await db
+    .from("b2b_requests")
+    .select(REQUEST_SELECT)
+    .is("admin_seen_at", null)
+    .gte("created_at", windowStart)
+    .lt("admin_reminder_count", REMINDER_CAP)
+    .order("created_at", { ascending: true })
+    .limit(100);
+  for (const request of (unseenByAdmin ?? []) as unknown as RequestRow[]) {
+    const last = request.admin_last_notified_at
+      ? new Date(request.admin_last_notified_at).getTime()
+      : 0;
+    if (now - last < REMINDER_INTERVAL_MS) continue;
+    const result = await notifyAdminsNewRequest(db, request, true);
+    if (typeof result.sent === "number" && result.sent > 0) {
+      adminReminders += 1;
+    }
+  }
+
+  const { data: quotedUnseen } = await db
+    .from("b2b_requests")
+    .select(REQUEST_SELECT)
+    .not("quoted_at", "is", null)
+    .gte("quoted_at", windowStart)
+    .lt("agent_reminder_count", REMINDER_CAP)
+    .order("quoted_at", { ascending: true })
+    .limit(100);
+  for (const request of (quotedUnseen ?? []) as unknown as RequestRow[]) {
+    if (!request.quote_text && request.quote_amount === null) continue;
+    const seenAfterQuote =
+      request.agent_seen_at &&
+      request.quoted_at &&
+      new Date(request.agent_seen_at).getTime() >=
+        new Date(request.quoted_at).getTime();
+    if (seenAfterQuote) continue;
+    const last = request.agent_last_notified_at
+      ? new Date(request.agent_last_notified_at).getTime()
+      : 0;
+    if (now - last < REMINDER_INTERVAL_MS) continue;
+    const result = await notifyAgentQuote(db, request, true);
+    if (typeof result.sent === "number" && result.sent > 0) {
+      agentReminders += 1;
+    }
+  }
+
+  return { admin_reminders: adminReminders, agent_reminders: agentReminders };
+}
+
+export async function handleB2BNotify(request: Request): Promise<Response> {
+  const { missing, values } = getEnv();
+  if (missing.length > 0) {
+    return json(
+      { ok: false, error: "missing_env", missing },
+      500,
+    );
+  }
+
+  let body: { type?: string; requestId?: string };
+  try {
+    body = (await request.json()) as { type?: string; requestId?: string };
+  } catch {
+    return json({ ok: false, error: "invalid_json" }, 400);
+  }
+  const type = body.type;
+  if (type !== "new_request" && type !== "quote" && type !== "reminders") {
+    return json({ ok: false, error: "unknown_type" }, 400);
+  }
+
+  const db = createClient(values.SUPABASE_URL, values.SUPABASE_SERVICE_ROLE_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  }) as Db;
+
+  const isCron = secretMatches(
+    request.headers.get("x-cron-secret"),
+    values.B2B_CRON_SECRET,
+  );
+
+  let caller: AgentRow | null = null;
+  if (!isCron) {
+    const authHeader = request.headers.get("authorization") || "";
+    const token = authHeader.replace(/^Bearer\s+/i, "").trim();
+    if (!token) return json({ ok: false, error: "unauthorized" }, 401);
+    const {
+      data: { user },
+      error,
+    } = await db.auth.getUser(token);
+    if (error || !user) return json({ ok: false, error: "unauthorized" }, 401);
+    const { data: agentRow } = await db
+      .from("b2b_agents")
+      .select("id, user_id, agency_name, role, status")
+      .eq("user_id", user.id)
+      .maybeSingle();
+    caller = (agentRow as AgentRow | null) ?? null;
+    if (!caller) return json({ ok: false, error: "not_a_b2b_user" }, 403);
+  }
+
+  setVapidDetails(
+    values.VAPID_SUBJECT,
+    values.VAPID_PUBLIC_KEY,
+    values.VAPID_PRIVATE_KEY,
+  );
+
+  if (type === "reminders") {
+    if (!isCron) return json({ ok: false, error: "cron_only" }, 403);
+    const summary = await runReminders(db);
+    return json({ ok: true, type, ...summary });
+  }
+
+  if (!body.requestId) {
+    return json({ ok: false, error: "missing_request_id" }, 400);
+  }
+  const b2bRequest = await loadRequest(db, body.requestId);
+  if (!b2bRequest) return json({ ok: false, error: "request_not_found" }, 404);
+
+  const callerIsAdmin =
+    caller?.role === "admin" && caller?.status === "approved";
+
+  if (type === "new_request") {
+    if (!isCron && !callerIsAdmin && caller?.id !== b2bRequest.agent_id) {
+      return json({ ok: false, error: "forbidden" }, 403);
+    }
+    const result = await notifyAdminsNewRequest(db, b2bRequest, false);
+    return json({ ok: true, type, ...result });
+  }
+
+  // type === "quote"
+  if (!isCron && !callerIsAdmin) {
+    return json({ ok: false, error: "forbidden" }, 403);
+  }
+  const result = await notifyAgentQuote(db, b2bRequest, false);
+  return json({ ok: true, type, ...result });
+}
