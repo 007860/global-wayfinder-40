@@ -437,3 +437,37 @@ html {scroll-behavior:smooth} html,body {background:var(--background)}
 .b2b-ios-guide ol{margin:0 0 8px;padding-left:20px;display:flex;flex-direction:column;gap:6px}
 .b2b-ios-guide svg{vertical-align:-2px}
 .b2b-tab-count-alert{background:#dc2626;color:#fff}
+
+/* ------------------------------------------------------------------ */
+/* B2B mobile display fix (12 Dec 2026)                                */
+/* Body has overflow-x:hidden, so anything wider than the phone       */
+/* screen was cut off with no way to scroll to it. Keep every B2B     */
+/* element inside the viewport; wide tables scroll left-right        */
+/* inside their own wrapper.                                          */
+/* ------------------------------------------------------------------ */
+.b2b-wrap{overflow-x:clip;max-width:100%}
+.b2b-card,.b2b-request-card,.b2b-rate-card,.b2b-stat-card,.b2b-benefit-card,.b2b-step,.b2b-auth-card,.b2b-empty,.b2b-quote-box,.b2b-summary-list,.b2b-alert,.b2b-table td,.b2b-dash-sub,.b2b-hero-sub,.b2b-rate-notes,.b2b-request-notes{overflow-wrap:anywhere}
+.b2b-rate-grid>*,.b2b-stat-grid>*,.b2b-benefits>*,.b2b-steps>*,.b2b-summary-list>*,.b2b-form-grid>*,.b2b-hero-inner>*{min-width:0}
+.b2b-request-top,.b2b-rate-card-top{flex-wrap:wrap}
+.b2b-request-top>*,.b2b-rate-card-top>*{min-width:0}
+.b2b-table-wrap{max-width:100%;-webkit-overflow-scrolling:touch}
+.b2b-logo-plate{max-width:100%}
+.b2b-logo-plate img{max-width:100%}
+@media(max-width:760px){
+ .b2b-tabs{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+ .b2b-tabs::-webkit-scrollbar{display:none}
+ .b2b-tab{flex:0 0 auto}
+ .b2b-card,.b2b-request-card{padding:18px 16px}
+ .b2b-rate-card{padding:18px}
+ .b2b-stat-grid{gap:12px}
+ .b2b-stat-card{padding:15px 14px;gap:11px}
+ .b2b-stat-card strong{font-size:22px}
+ .b2b-search{min-width:0}
+ .b2b-table{min-width:640px}
+ .b2b-table th,.b2b-table td{padding:11px 12px}
+ .b2b-hero-title{font-size:30px}
+ .b2b-section-title{font-size:25px}
+ .b2b-cta-band{padding:22px 20px}
+ .b2b-ios-guide{position:fixed;left:16px;right:16px;top:auto;bottom:16px;width:auto}
+ .b2b-dash-actions .b2b-btn{flex:1 1 auto}
+}
