@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { BrandLogo } from "@/components/BrandLogo";
 import { EnableNotifications } from "@/components/b2b/EnableNotifications";
 import { PulseAdminTab } from "@/components/b2b/Pulse";
 import { notifyB2B, playNotificationBeep } from "@/lib/push";
@@ -123,12 +124,7 @@ function AdminLogin() {
     <div className="b2b-wrap">
       <section className="b2b-status-screen b2b-admin-login">
         <div className="b2b-logo-plate b2b-logo-plate-sm">
-          <img
-            src="/images/al-bahr-logo.svg"
-            alt="AL BAHR HORIZON TRAVELS AND CONSULTANTS"
-            width={260}
-            height={58}
-          />
+          <BrandLogo />
         </div>
         <h1>
           <ShieldCheck size={24} aria-hidden="true" /> B2B Admin Panel

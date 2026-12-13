@@ -565,3 +565,35 @@ a[class*="btn"][aria-disabled="true"] {
     scale: none;
   }
 }
+
+/* Round 3 — crisp vector brand logo (replaces blurry embedded-PNG logo) */
+.brand-logo{display:inline-flex;align-items:center;gap:11px;line-height:1;flex-shrink:0}
+.brand-logo-mark{height:52px;width:52px;flex-shrink:0}
+.brand-logo-text{display:flex;flex-direction:column;gap:4px}
+.brand-logo-title{font-family:"Fraunces",ui-serif,Georgia,serif;font-weight:700;font-size:23px;letter-spacing:.4px;white-space:nowrap}
+.brand-logo-sub{font-family:"Manrope",system-ui,sans-serif;font-weight:700;font-size:8.5px;letter-spacing:2.1px;white-space:nowrap}
+.b2b-logo-plate .brand-logo-mark{height:50px;width:50px}
+.b2b-logo-plate-sm .brand-logo-mark{height:42px;width:42px}
+.b2b-logo-plate-sm .brand-logo-title{font-size:19px}
+@media(max-width:1050px){.brand-logo-mark{height:46px;width:46px}.brand-logo-title{font-size:20px}}
+@media(max-width:760px){.brand-logo-mark{height:40px;width:40px}.brand-logo-title{font-size:17px}.brand-logo-sub{font-size:7px;letter-spacing:1.5px}}
+
+/* Round 3 — clear hover feedback on header/footer/service links.
+   Gold pill highlight + underline sweep so clickability is obvious. */
+.nav-links>a,.nav-links>button{position:relative;padding:8px 11px;border-radius:999px;transition:color .18s ease,background-color .18s ease,box-shadow .18s ease}
+.nav-links>a::after,.nav-links>button::after{content:"";position:absolute;left:11px;right:11px;bottom:4px;height:2px;border-radius:2px;background:var(--primary);transform:scaleX(0);transform-origin:left;transition:transform .22s ease}
+.nav-links>a:hover,.nav-links>button:hover{color:var(--gold-deep);background:var(--accent);box-shadow:inset 0 0 0 1px rgba(212,175,55,.55)}
+.nav-links>a:hover::after,.nav-links>button:hover::after{transform:scaleX(1)}
+.nav-links>a:focus-visible,.nav-links>button:focus-visible{outline:3px solid var(--primary);outline-offset:2px}
+.nav-links>a:active,.nav-links>button:active{background:#e3d194}
+.utility-strip a{border-radius:999px;padding:3px 8px;transition:color .18s ease,background-color .18s ease}
+.utility-strip a:hover{color:var(--gold-deep);background:var(--accent)}
+.portal-footer a{border-radius:4px;transition:color .18s ease,background-color .18s ease,padding-left .18s ease}
+.portal-footer a:hover{color:#f0d98c;background:rgba(212,175,55,.14)}
+.footer-links a{padding:2px 6px;margin-left:-6px}
+.footer-links a:hover{padding-left:12px;box-shadow:inset 3px 0 0 var(--primary)}
+.portal-footer a:focus-visible{outline:3px solid var(--primary);outline-offset:2px}
+@media(max-width:760px){.nav-links>a,.nav-links>button{padding:12px}.nav-links>a::after,.nav-links>button::after{left:12px;right:auto;width:34px;bottom:7px}}
+@media (prefers-reduced-motion: reduce){.nav-links>a,.nav-links>button,.nav-links>a::after,.nav-links>button::after,.portal-footer a,.utility-strip a{transition:none}}
+.service-card button,.service-card a,.additional-services button,.additional-services a,.destination-info a{border-radius:999px;transition:color .18s ease,background-color .18s ease,box-shadow .18s ease}
+.service-card button:hover,.service-card a:hover,.additional-services button:hover,.additional-services a:hover,.destination-info a:hover{color:var(--gold-deep);background:var(--accent);box-shadow:inset 0 0 0 1px rgba(212,175,55,.55);padding-left:8px;padding-right:8px}

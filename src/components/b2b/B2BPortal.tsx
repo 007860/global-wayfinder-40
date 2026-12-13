@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { BrandLogo } from "@/components/BrandLogo";
 import { EnableNotifications } from "@/components/b2b/EnableNotifications";
 import { PulseFeed, fetchActivePulsePosts } from "@/components/b2b/Pulse";
 import type { B2BPulsePost } from "@/components/b2b/Pulse";
@@ -413,12 +414,7 @@ function Landing() {
         <div className="b2b-hero-inner">
           <div className="b2b-hero-copy">
             <div className="b2b-logo-plate">
-              <img
-                src="/images/al-bahr-logo.svg"
-                alt="AL BAHR HORIZON TRAVELS AND CONSULTANTS"
-                width={320}
-                height={72}
-              />
+              <BrandLogo />
             </div>
             <p className="b2b-eyebrow">AL BAHR HORIZON TRAVELS &amp; CONSULTANTS (PVT.) LTD.</p>
             <h1 className="b2b-hero-title">B2B Partner Portal</h1>
@@ -592,12 +588,7 @@ function StatusScreen({ agent, onSignOut }: { agent: B2BAgent; onSignOut: () => 
     <div className="b2b-wrap">
       <section className="b2b-status-screen">
         <div className="b2b-logo-plate b2b-logo-plate-sm">
-          <img
-            src="/images/al-bahr-logo.svg"
-            alt="AL BAHR HORIZON TRAVELS AND CONSULTANTS"
-            width={260}
-            height={58}
-          />
+          <BrandLogo />
         </div>
         <span className={`b2b-pill b2b-pill-${agent.status}`}>
           <Clock size={14} aria-hidden="true" /> {B2B_AGENT_STATUS_LABELS[agent.status]}
