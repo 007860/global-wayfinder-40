@@ -21,13 +21,13 @@ type Props = {
 
 export function ServicePills({ onSelect }: Props) {
   return (
-    <div className="flex flex-wrap gap-3 justify-center">
+    <div className="flex flex-wrap gap-4 justify-center py-2">
       {SERVICES.map(({ key, icon: Icon, label }) => (
         <button
           type="button"
           key={key}
           onClick={() => onSelect(key, label)}
-          className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-md border border-border bg-card px-5 py-2.5 text-sm font-semibold text-foreground shadow-sm transition-colors hover:border-primary hover:bg-secondary"
+          className="service-pill flex min-h-11 cursor-pointer items-center gap-2.5 px-6 py-2.5 text-sm font-semibold"
         >
           <Icon className="size-4 text-gold" strokeWidth={2.2} />
           <span>{label}</span>
