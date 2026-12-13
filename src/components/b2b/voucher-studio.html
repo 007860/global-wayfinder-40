@@ -9,52 +9,32 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <style>
-    @import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400&family=Manrope:wght@400..800&display=swap');
-
-    /* Al-Bahr dark theme (midnight + gold), aligned with the main site.
-       The editor chrome (.no-print: header, form panel, history modal,
-       toast) is dark; the A4 sheet stays white paper for print/PDF,
-       with only its navy/gold accents aligned to the site palette.
-       Overrides below restyle the existing Tailwind classes from this
-       style block only — markup, content and JS are untouched. */
-    :root {
-      --midnight: #0A192F;
-      --midnight-light: #112240;
-      --foreground: oklch(0.96 0.01 90);
-      --muted-foreground: oklch(0.72 0.02 250);
-      --gold: #F59E0B;
-      --gold-deep: #D97706;
-      --gradient-gold: linear-gradient(135deg, #F59E0B 0%, #D97706 100%);
-      --glass: rgba(255, 255, 255, 0.05);
-      --glass-border: rgba(255, 255, 255, 0.12);
-      color-scheme: dark;
-    }
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700&display=swap');
 
     body {
-      font-family: 'Manrope', -apple-system, BlinkMacSystemFont, sans-serif;
-      background-color: var(--midnight);
-      color: var(--foreground);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #F1F5F9;
+      color: #0F172A;
     }
 
     .font-serif-brand {
-      font-family: 'Fraunces', Georgia, serif;
+      font-family: 'Playfair Display', Georgia, serif;
     }
 
     ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-track { background: transparent; }
-    ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.18); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 999px; }
 
     .a4-sheet {
       background: #FFFFFF;
-      color: var(--midnight);
       width: 100%;
       max-width: 820px;
       min-height: 1050px;
       margin: 0 auto;
       position: relative;
       overflow: hidden;
-      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.5);
-      border: 1px solid var(--glass-border);
+      box-shadow: 0 18px 45px rgba(10, 22, 40, 0.14);
+      border: 1px solid #E2E8F0;
     }
 
     .watermark-layer {
@@ -81,115 +61,7 @@
     }
 
     .gold-gradient-bar {
-      background: linear-gradient(90deg, #0A192F 0%, #112240 45%, #F59E0B 100%);
-    }
-
-    /* ---- Editor chrome (dark) ---- */
-    .no-print.bg-\[\#0A1628\],
-    .no-print .bg-\[\#0A1628\] { background-color: var(--midnight) !important; }
-    .no-print .bg-white { background-color: var(--midnight-light) !important; }
-    .no-print .bg-slate-50,
-    .no-print .bg-slate-100 { background-color: var(--glass) !important; }
-    .no-print .bg-slate-900\/60 { background-color: rgba(10, 25, 47, 0.72) !important; }
-    .no-print .bg-amber-50,
-    .no-print .bg-amber-50\/50,
-    .no-print .bg-amber-50\/60 { background-color: rgba(245, 158, 11, 0.1) !important; }
-    .no-print .bg-rose-50 { background-color: rgba(244, 63, 94, 0.14) !important; }
-    /* Share PDF is not a WhatsApp action: ghost button, not green. */
-    .no-print .bg-emerald-600 { background-color: rgba(255, 255, 255, 0.1) !important; }
-    .no-print .hover\:bg-emerald-500:hover { background-color: rgba(255, 255, 255, 0.2) !important; }
-    /* Primary / active buttons: gold gradient, midnight text. */
-    .no-print .bg-\[\#C59D45\],
-    .no-print button.bg-\[\#0A1628\] {
-      background: var(--gradient-gold) !important;
-      color: var(--midnight) !important;
-      border-color: transparent !important;
-    }
-    .no-print .hover\:bg-\[\#b58d37\]:hover {
-      background: linear-gradient(135deg, #D97706 0%, #D97706 100%) !important;
-    }
-
-    .no-print .text-slate-200,
-    .no-print .text-\[\#0A1628\] { color: var(--foreground) !important; }
-    .no-print .text-slate-300,
-    .no-print .text-slate-400,
-    .no-print .text-slate-500,
-    .no-print .text-slate-600 { color: var(--muted-foreground) !important; }
-    .no-print .text-\[\#E8D5A3\],
-    .no-print .text-amber-700,
-    .no-print #refPill { color: var(--gold) !important; }
-    .no-print .text-rose-600,
-    .no-print .hover\:text-rose-700:hover { color: rgb(253, 164, 175) !important; }
-    .no-print .hover\:text-\[\#0A1628\]:hover { color: var(--foreground) !important; }
-
-    .no-print .border-slate-100,
-    .no-print .border-slate-200,
-    .no-print .border-slate-300 { border-color: var(--glass-border) !important; }
-    .no-print .border-amber-200,
-    .no-print .border-amber-200\/70,
-    .no-print .border-amber-300 { border-color: rgba(245, 158, 11, 0.4) !important; }
-    .no-print .border-\[\#C59D45\]\/30,
-    .no-print .border-\[\#C59D45\]\/50 { border-color: rgba(245, 158, 11, 0.4) !important; }
-    .no-print .hover\:border-\[\#0A1628\]:hover,
-    .no-print .hover\:border-\[\#C59D45\]:hover { border-color: rgba(245, 158, 11, 0.55) !important; }
-
-    .no-print input,
-    .no-print select,
-    .no-print textarea {
-      background-color: var(--glass) !important;
-      color: var(--foreground) !important;
-      border-color: var(--glass-border) !important;
-      color-scheme: dark;
-    }
-    .no-print select.bg-amber-50\/50 {
-      background-color: rgba(245, 158, 11, 0.1) !important;
-      border-color: rgba(245, 158, 11, 0.4) !important;
-    }
-    .no-print input::placeholder,
-    .no-print textarea::placeholder { color: var(--muted-foreground); opacity: 0.75; }
-    .no-print input:focus,
-    .no-print select:focus,
-    .no-print textarea:focus {
-      border-color: var(--gold) !important;
-      outline: none;
-      box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.18);
-    }
-    .no-print input[type="checkbox"] { accent-color: var(--gold) !important; }
-    .no-print option,
-    .no-print optgroup { background-color: var(--midnight-light); color: var(--foreground); }
-
-    /* ---- A4 document (white paper; navy/gold accents aligned) ---- */
-    .a4-sheet .bg-\[\#0A1628\] { background-color: var(--midnight) !important; }
-    .a4-sheet .bg-\[\#0A1628\]\/5 { background-color: rgba(10, 25, 47, 0.05) !important; }
-    .a4-sheet .bg-\[\#E8D5A3\]\/60 { background-color: rgba(245, 158, 11, 0.18) !important; }
-    .a4-sheet .bg-\[\#C59D45\]\/25 { background-color: rgba(245, 158, 11, 0.25) !important; }
-    .a4-sheet .bg-slate-50,
-    .a4-sheet .bg-slate-50\/60,
-    .a4-sheet .bg-slate-50\/90 { background-color: rgba(10, 25, 47, 0.04) !important; }
-    .a4-sheet .bg-amber-50\/70 { background-color: rgba(245, 158, 11, 0.1) !important; }
-
-    .a4-sheet .text-\[\#0A1628\],
-    .a4-sheet .text-slate-800 { color: var(--midnight) !important; }
-    .a4-sheet .text-slate-700 { color: rgba(10, 25, 47, 0.82) !important; }
-    .a4-sheet .text-slate-600 { color: rgba(10, 25, 47, 0.72) !important; }
-    .a4-sheet .text-slate-500 { color: rgba(10, 25, 47, 0.6) !important; }
-    .a4-sheet .text-slate-400 { color: rgba(10, 25, 47, 0.48) !important; }
-    .a4-sheet .text-slate-300 { color: rgba(255, 255, 255, 0.72) !important; }
-    .a4-sheet .text-\[\#E8D5A3\] { color: var(--gold) !important; }
-    .a4-sheet .text-\[\#C59D45\],
-    .a4-sheet .text-amber-700 { color: var(--gold-deep) !important; }
-
-    .a4-sheet .border-\[\#0A1628\] { border-color: var(--midnight) !important; }
-    .a4-sheet .border-\[\#0A1628\]\/15 { border-color: rgba(10, 25, 47, 0.15) !important; }
-    .a4-sheet .border-\[\#C59D45\]\/30 { border-color: rgba(245, 158, 11, 0.35) !important; }
-    .a4-sheet .border-\[\#C59D45\]\/40 { border-color: rgba(245, 158, 11, 0.45) !important; }
-    .a4-sheet .border-\[\#C59D45\]\/45 { border-color: rgba(245, 158, 11, 0.5) !important; }
-    .a4-sheet .border-\[\#C59D45\]\/50 { border-color: rgba(245, 158, 11, 0.55) !important; }
-    .a4-sheet .border-amber-200\/80 { border-color: rgba(245, 158, 11, 0.4) !important; }
-    .a4-sheet .border-slate-200 { border-color: rgba(10, 25, 47, 0.12) !important; }
-    .a4-sheet .border-slate-300 { border-color: rgba(10, 25, 47, 0.2) !important; }
-    .a4-sheet .divide-slate-200 > :not([hidden]) ~ :not([hidden]) {
-      border-color: rgba(10, 25, 47, 0.12) !important;
+      background: linear-gradient(90deg, #0A1628 0%, #132542 45%, #C59D45 100%);
     }
 
     @media print {

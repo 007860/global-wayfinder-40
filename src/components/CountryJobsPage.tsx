@@ -260,17 +260,17 @@ export function CountryJobsPage({ country }: { country: JobCountry }) {
     <main className="min-h-screen">
       <TopUtilityStrip />
       <BurgerMenu />
-      <section className="bg-mesh border-b border-white/10 text-foreground px-6 pt-12 pb-10 text-center">
-        <p className="text-[11px] tracking-[0.35em] text-gold">{c.kicker}</p>
+      <section className="bg-[#0F172A] text-white px-4 sm:px-8 pt-24 pb-6 text-center">
+        <p className="text-[11px] tracking-[0.35em] text-[#D4AF37]">{c.kicker}</p>
         <h1 className="font-display text-3xl sm:text-5xl mt-3 max-w-4xl mx-auto">{c.h1}</h1>
-        <p className="text-sm text-muted-foreground mt-4 max-w-2xl mx-auto">{c.intro}</p>
+        <p className="text-sm text-white/65 mt-4 max-w-2xl mx-auto">{c.intro}</p>
       </section>
-      <section className="bg-background text-foreground px-6 pt-10 pb-8">
-        <div className="max-w-3xl mx-auto rounded-2xl border border-gold/40 bg-gold/10 p-5 text-center">
-          <p className="font-semibold text-sm text-gold">
+      <section className="bg-[#0F172A] text-white px-4 sm:px-8 pb-8">
+        <div className="max-w-3xl mx-auto rounded-2xl border border-[#D4AF37]/40 bg-[#D4AF37]/10 p-5 text-center">
+          <p className="font-semibold text-sm text-[#D4AF37]">
             October 2026 openings are now closed
           </p>
-          <p className="text-sm text-muted-foreground mt-2">
+          <p className="text-sm text-white/70 mt-2">
             The job openings advertised in October 2026 are no longer available. New openings are
             announced on WhatsApp — message us with your preferred role and we will confirm the
             current openings, salary and fees before any payment.
@@ -278,76 +278,76 @@ export function CountryJobsPage({ country }: { country: JobCountry }) {
           <div className="mt-4">
             <a
               href="https://wa.me/923434762264?text=Assalam-o-Alaikum%2C%20I%20want%20to%20ask%20about%20current%20job%20openings%20abroad."
-              className="btn-book inline-flex max-w-full items-center justify-center text-center rounded-full bg-[#25D366] text-midnight px-5 py-3 text-sm font-semibold"
+              className="btn-book inline-flex rounded-full bg-[#25D366] text-[#0F172A] px-5 py-2.5 text-sm font-semibold"
             >
               Ask About Current Openings on WhatsApp
             </a>
           </div>
         </div>
       </section>
-      <section className="bg-background text-foreground px-6 pb-16">
+      <section className="bg-[#0F172A] text-white px-4 sm:px-8 pb-16">
         <div className="max-w-3xl mx-auto space-y-10">
           <div>
-            <h2 className="font-display text-2xl text-gold">{c.salaryHeading}</h2>
-            <p className="text-sm text-muted-foreground mt-3">{c.salaryText}</p>
+            <h2 className="font-display text-2xl text-[#D4AF37]">{c.salaryHeading}</h2>
+            <p className="text-sm text-white/65 mt-3">{c.salaryText}</p>
           </div>
           <div>
-            <h2 className="font-display text-2xl text-gold">{c.rolesHeading}</h2>
-            <p className="text-sm text-muted-foreground mt-3">{c.rolesText}</p>
+            <h2 className="font-display text-2xl text-[#D4AF37]">{c.rolesHeading}</h2>
+            <p className="text-sm text-white/65 mt-3">{c.rolesText}</p>
           </div>
           <div>
-            <h2 className="font-display text-2xl text-gold">How to Apply — Step by Step</h2>
+            <h2 className="font-display text-2xl text-[#D4AF37]">How to Apply — Step by Step</h2>
             <div className="mt-4 space-y-3">
               {c.steps.map((step) => (
                 <div key={step.t}>
                   <p className="font-semibold text-sm">{step.t}</p>
-                  <p className="text-sm text-muted-foreground mt-0.5">{step.x}</p>
+                  <p className="text-sm text-white/65 mt-0.5">{step.x}</p>
                 </div>
               ))}
             </div>
           </div>
           <div>
-            <h2 className="font-display text-2xl text-gold">Frequently Asked Questions</h2>
+            <h2 className="font-display text-2xl text-[#D4AF37]">Frequently Asked Questions</h2>
             <div className="mt-4 space-y-5">
               {c.faqs.map((f) => (
                 <div key={f.q}>
                   <p className="font-semibold text-sm">{f.q}</p>
-                  <p className="text-sm text-muted-foreground mt-1">{f.a}</p>
+                  <p className="text-sm text-white/65 mt-1">{f.a}</p>
                 </div>
               ))}
             </div>
           </div>
-          <div className="rounded-2xl border border-gold/40 bg-gold/10 p-5 text-center">
+          <div className="rounded-2xl border border-[#D4AF37]/40 bg-[#D4AF37]/10 p-5 text-center">
             <h2 className="font-display text-xl">Ready to apply? Talk to us on WhatsApp.</h2>
-            <p className="text-sm text-muted-foreground mt-2">
+            <p className="text-sm text-white/70 mt-2">
               Office 03434762264 · CEO 03257938125 · 78 E Block, Architect Engineering Housing
               Society, Lahore, Pakistan
             </p>
             <div className="mt-4 flex flex-wrap gap-3 justify-center">
               <a
                 href="https://wa.me/923434762264"
-                className="btn-book inline-flex items-center justify-center text-center rounded-full bg-[#25D366] text-midnight px-5 py-3 text-sm font-semibold"
+                className="btn-book rounded-full bg-[#25D366] text-[#0F172A] px-5 py-2.5 text-sm font-semibold"
               >
                 WhatsApp Office
               </a>
               <Link
                 to="/contact"
-                className="rounded-full border border-gold text-gold px-5 py-2.5 text-sm font-semibold"
+                className="rounded-full border border-[#D4AF37] text-[#D4AF37] px-5 py-2.5 text-sm font-semibold"
               >
                 Visit Our Lahore Office
               </Link>
             </div>
-            <p className="mt-5 text-sm text-muted-foreground">
+            <p className="mt-5 text-sm text-white/60">
               Also explore:{" "}
-              <Link to={s.path} className="text-gold hover:underline">
+              <Link to={s.path} className="text-[#D4AF37] hover:underline">
                 {s.breadcrumb} →
               </Link>{" "}
               ·{" "}
-              <Link to={t.path} className="text-gold hover:underline">
+              <Link to={t.path} className="text-[#D4AF37] hover:underline">
                 {t.breadcrumb} →
               </Link>{" "}
               ·{" "}
-              <Link to="/jobs" className="text-gold hover:underline">
+              <Link to="/jobs" className="text-[#D4AF37] hover:underline">
                 All jobs abroad →
               </Link>
             </p>

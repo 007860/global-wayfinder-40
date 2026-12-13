@@ -92,7 +92,7 @@ function PrivacyPage() {
 
       {/* Header */}
       <section className="border-b border-white/10 bg-mesh">
-        <div className="max-w-3xl mx-auto px-6 pt-12 pb-16">
+        <div className="max-w-3xl mx-auto px-6 pt-28 pb-16">
           <p className="text-xs tracking-[0.35em] text-gold mb-4">PRIVACY POLICY · LAST UPDATED DECEMBER 2026</p>
           <h1 className="font-display text-4xl sm:text-6xl leading-tight">
             Privacy <span className="text-gold-gradient">Policy</span>
@@ -115,7 +115,7 @@ function PrivacyPage() {
           ))}
         </div>
 
-        <div className="mt-14 rounded-2xl border border-gold/40 bg-midnight-light/60 p-6 sm:p-8">
+        <div className="mt-14 rounded-2xl border border-gold/40 bg-[var(--midnight-light)]/60 p-6 sm:p-8">
           <h2 className="font-display text-2xl mb-2">Questions about this policy?</h2>
           <p className="text-sm text-muted-foreground mb-6">
             Contact us — we will be happy to explain anything in plain words.

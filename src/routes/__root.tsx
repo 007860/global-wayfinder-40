@@ -186,19 +186,19 @@ function NotFoundComponent() {
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           <Link
             to="/"
-            className="inline-flex items-center justify-center rounded-full bg-gold-gradient text-[var(--midnight)] px-6 min-h-11 text-sm font-bold shadow-gold hover:opacity-95 transition-opacity"
+            className="inline-flex items-center justify-center rounded-md bg-gold-gradient text-[var(--midnight)] px-5 py-2.5 text-sm font-semibold hover:opacity-90 transition-opacity"
           >
             Go Home
           </Link>
           <Link
             to="/blogs"
-            className="inline-flex items-center justify-center rounded-full border border-white/15 bg-white/5 text-foreground px-6 min-h-11 text-sm font-semibold hover:bg-white/10 hover:text-gold transition-colors"
+            className="inline-flex items-center justify-center rounded-md border border-gold/30 px-5 py-2.5 text-sm font-semibold hover:bg-gold/10 transition-colors"
           >
             View Blogs
           </Link>
           <Link
             to="/countries"
-            className="inline-flex items-center justify-center rounded-full border border-white/15 bg-white/5 text-foreground px-6 min-h-11 text-sm font-semibold hover:bg-white/10 hover:text-gold transition-colors"
+            className="inline-flex items-center justify-center rounded-md border border-gold/30 px-5 py-2.5 text-sm font-semibold hover:bg-gold/10 transition-colors"
           >
             Countries
           </Link>
@@ -222,13 +222,13 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
               router.invalidate();
               reset();
             }}
-            className="rounded-full bg-gold-gradient text-[var(--midnight)] px-6 min-h-11 text-sm font-bold shadow-gold"
+            className="rounded-md bg-gold-gradient text-[var(--midnight)] px-4 py-2 text-sm font-semibold"
           >
             Try again
           </button>
           <a
             href="/"
-            className="inline-flex items-center rounded-full border border-white/15 bg-white/5 text-foreground px-6 min-h-11 text-sm font-semibold hover:bg-white/10 hover:text-gold"
+            className="rounded-md border border-white/15 px-4 py-2 text-sm font-medium hover:bg-white/5"
           >
             Go home
           </a>
@@ -243,7 +243,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { name: "theme-color", content: "#0A192F" },
+      { name: "theme-color", content: "#0F172A" },
       // PWA: lets iPhone users Add to Home Screen (required for web push).
       { name: "mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
@@ -288,11 +288,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className="dark">
+    <html lang="en">
       <head>
         <HeadContent />
       </head>
-      <body className="bg-background text-foreground">
+      <body>
         {children}
         <Scripts />
       </body>
@@ -306,18 +306,7 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <Outlet />
       <FloatingEmailButton />
-      <Toaster
-        theme="dark"
-        position="top-center"
-        richColors
-        toastOptions={{
-          style: {
-            background: "#112240",
-            color: "oklch(0.96 0.01 90)",
-            border: "1px solid oklch(1 0 0 / 0.12)",
-          },
-        }}
-      />
+      <Toaster theme="dark" position="top-center" richColors />
     </QueryClientProvider>
   );
 }
