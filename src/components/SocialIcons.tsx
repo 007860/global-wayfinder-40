@@ -1,16 +1,15 @@
-import { Facebook, Instagram } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const SOCIALS = [
   {
     name: "Facebook",
     href: "https://www.facebook.com/61572071016046/",
-    Icon: Facebook,
+    Icon: FacebookIcon,
   },
   {
     name: "Instagram",
     href: "https://www.instagram.com/albahrtravel786/",
-    Icon: Instagram,
+    Icon: InstagramIcon,
   },
   {
     name: "TikTok",
@@ -42,7 +41,7 @@ export function SocialIcons({
   iconClassName?: string;
 }) {
   return (
-    <div className={cn("flex items-center gap-3", className)}>
+    <div className={cn("social-icons flex items-center gap-3", className)}>
       {SOCIALS.map(({ name, href, Icon }) => (
         <a
           key={name}
@@ -51,14 +50,41 @@ export function SocialIcons({
           rel="noopener noreferrer"
           aria-label={name}
           className={cn(
-            "inline-flex size-11 items-center justify-center rounded-md border border-white/15 text-primary transition-colors hover:border-primary hover:bg-white/10 hover:text-primary",
+            "social-icon-btn inline-flex size-11 shrink-0 items-center justify-center rounded-lg border border-white/15 leading-none text-primary transition-colors hover:border-primary hover:bg-white/10 hover:text-primary",
             iconClassName
           )}
         >
-          <Icon className="size-5" />
+          <Icon className="block size-5 shrink-0" />
         </a>
       ))}
     </div>
+  );
+}
+
+function FacebookIcon({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
+    </svg>
+  );
+}
+
+function InstagramIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.1"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <rect x="2.5" y="2.5" width="19" height="19" rx="5.5" />
+      <circle cx="12" cy="12" r="4.4" />
+      <circle cx="17.4" cy="6.6" r="1.25" fill="currentColor" stroke="none" />
+    </svg>
   );
 }
 

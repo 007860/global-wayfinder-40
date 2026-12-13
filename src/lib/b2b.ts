@@ -251,6 +251,47 @@ export function requestSummaryLines(request: B2BRequest): string[] {
   return lines;
 }
 
+/**
+ * WhatsApp deep link for an agent confirming a quoted request. The
+ * prefilled message carries the full request details + quoted price so
+ * the Al-Bahr desk receives a ready-to-book confirm message.
+ */
+export function quoteConfirmWhatsAppLink(
+  request: B2BRequest,
+  agent?: Pick<B2BAgent, "agency_name" | "owner_name" | "city"> | null,
+): string {
+  const lines: string[] = [
+    "Assalam-o-Alaikum, main is booking ko confirm karna chahta hoon.",
+    "",
+  ];
+  const agency = agent?.agency_name?.trim();
+  const owner = agent?.owner_name?.trim();
+  if (agency || owner) {
+    lines.push(
+      `Agency: ${agency || owner}${agency && owner ? ` (${owner})` : ""}${
+        agent?.city?.trim() ? `, ${agent.city.trim()}` : ""
+      }`,
+    );
+  }
+  lines.push(`Service: ${B2B_SERVICE_LABELS[request.service_type]}`);
+  lines.push(`Request: ${request.title}`);
+  lines.push(...requestSummaryLines(request));
+  if (request.notes?.trim()) {
+    lines.push(`Notes: ${request.notes.trim()}`);
+  }
+  if (request.quote_amount !== null) {
+    lines.push(
+      `Quoted price: ${formatPrice(request.quote_amount, request.quote_currency ?? "PKR")}`,
+    );
+  }
+  if (request.quote_text?.trim()) {
+    lines.push(`Quote note: ${request.quote_text.trim()}`);
+  }
+  lines.push(`Request sent: ${formatDate(request.created_at)}`);
+  lines.push("", "Baraye meharbani booking confirm kar dein. Shukriya.");
+  return `${B2B_WHATSAPP_LINK}?text=${encodeURIComponent(lines.join("\n"))}`;
+}
+
 /* ------------------------------------------------------------------ */
 /* Agent profile helpers                                               */
 /* ------------------------------------------------------------------ */
