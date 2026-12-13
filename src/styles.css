@@ -597,6 +597,12 @@ a[class*="btn"][aria-disabled="true"] {
 .portal-footer a{display:inline-block;transform-origin:left center;transition:transform .28s cubic-bezier(.34,1.4,.64,1),color .2s ease,text-shadow .28s ease}
 .portal-footer a:hover{transform:scale(1.13);color:#f0d98c;text-shadow:0 2px 14px rgba(212,175,55,.7)}
 .portal-footer a:focus-visible{outline:3px solid var(--primary);outline-offset:2px}
+/* Social icon boxes: keep glyph dead-center. The footer/utility lens
+   rules above set display:inline-block on every link, which broke the
+   flex centering and pushed icons to the top-left corner. */
+.social-icons a.social-icon-btn{display:inline-flex;align-items:center;justify-content:center;line-height:1;transform-origin:center}
+.social-icons a.social-icon-btn svg{display:block;flex-shrink:0}
+.social-icons a.social-icon-btn:hover{transform:scale(1.13)}
 .service-card button,.service-card a,.additional-services button,.additional-services a,.destination-info a{display:inline-block;transform-origin:left center;transition:transform .28s cubic-bezier(.34,1.4,.64,1),color .2s ease,text-shadow .28s ease}
 .service-card button:hover,.service-card a:hover,.additional-services button:hover,.additional-services a:hover,.destination-info a:hover{transform:scale(1.12);color:var(--gold-deep);text-shadow:0 2px 12px rgba(212,175,55,.55)}
 @media(max-width:760px){.nav-links{white-space:normal}.nav-links>a:not(.btn),.nav-links>button{padding:12px}.nav-links>a,.nav-links>button{transform-origin:left center}}
