@@ -106,15 +106,15 @@ function BlogsPage() {
       <TopUtilityStrip />
       <BurgerMenu />
 
-      <section className="max-w-7xl mx-auto px-6 pt-16 pb-12">
+      <section className="mx-auto max-w-[1280px] px-5 pb-12 pt-12 sm:px-8 sm:pt-16">
         <Link
           to="/"
-          className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-gold mb-8"
+          className="mb-8 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-muted-foreground hover:text-gold"
         >
           <ArrowLeft className="size-4" /> Back to home
         </Link>
-        <p className="text-xs tracking-[0.3em] text-gold mb-3">INTELLIGENCE LIBRARY</p>
-        <h1 className="font-display text-5xl sm:text-6xl">
+        <p className="mb-3 text-[9px] font-bold tracking-[1.6px] text-gold">INTELLIGENCE LIBRARY</p>
+        <h1 className="font-display text-[35px] font-medium leading-[1.16] sm:text-[44px]">
           Recent <span className="text-gold-gradient">Global Travel</span> Intelligence Blogs
         </h1>
         <p className="mt-4 max-w-2xl text-muted-foreground">
@@ -122,11 +122,11 @@ function BlogsPage() {
         </p>
       </section>
 
-      <section className="max-w-7xl mx-auto px-6 pb-24">
+      <section className="mx-auto max-w-[1280px] px-5 pb-12 sm:px-8 sm:pb-[72px]">
         {loading ? (
           <p className="text-muted-foreground">Loading…</p>
         ) : blogs.length === 0 ? (
-          <div className="glass rounded-2xl p-12 text-center">
+          <div className="rounded-md border border-border bg-card p-12 text-center shadow-sm">
             <p className="text-muted-foreground">
               No briefs yet — check back soon for fresh travel and visa intelligence updates.
             </p>
@@ -138,10 +138,10 @@ function BlogsPage() {
                 key={b.id}
                 to="/blogs/$id"
                 params={{ id: b.id }}
-                className="text-left glass rounded-2xl overflow-hidden hover:border-gold/40 transition-all group"
+                className="group overflow-hidden rounded-md border border-border bg-card text-left shadow-sm transition-all hover:-translate-y-1 hover:border-primary"
               >
                 {b.cover_image && (
-                  <div className="aspect-[16/10] bg-white/5 overflow-hidden">
+                  <div className="aspect-[16/10] overflow-hidden bg-secondary">
                     <img
                       src={b.cover_image}
                       alt={b.title}

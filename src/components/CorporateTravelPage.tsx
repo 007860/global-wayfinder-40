@@ -131,19 +131,19 @@ export function CorporateTravelPage() {
       <BurgerMenu />
 
       {/* Hero */}
-      <section className="relative overflow-hidden bg-mesh border-b border-white/10">
-        <div className="relative max-w-6xl mx-auto px-6 pt-20 pb-20 sm:pt-24 text-center">
-          <div className="inline-flex items-center gap-2 glass rounded-full px-4 py-2 text-xs tracking-wider mb-8">
+      <section className="relative overflow-hidden border-b border-border bg-mesh">
+        <div className="relative mx-auto max-w-[1280px] px-5 py-12 text-center sm:px-8 sm:py-16">
+          <div className="mb-8 inline-flex min-h-10 items-center gap-2 rounded-md border border-border bg-card px-4 py-2 text-xs font-semibold tracking-wider text-foreground shadow-sm">
             <Building2 className="size-4 text-gold" />
             <span className="text-foreground/90">CORPORATE TRAVEL — PAKISTAN</span>
             <span className="text-muted-foreground">•</span>
             <span className="text-gold font-semibold">AL BAHR HORIZON</span>
           </div>
 
-          <h1 className="font-display font-bold text-3xl sm:text-5xl lg:text-6xl leading-[1.08] max-w-4xl mx-auto">
+          <h1 className="mx-auto max-w-4xl font-display text-[35px] font-medium leading-[1.16] sm:text-[44px]">
             Business travel, handled for your whole company.
           </h1>
-          <p className="mt-6 text-base sm:text-lg text-muted-foreground max-w-2xl mx-auto">
+          <p className="mx-auto mt-6 max-w-2xl text-sm leading-[1.85] text-muted-foreground sm:text-base">
             One travel desk for Pakistani companies: group Umrah for your staff,
             business flights, visas and GAMCA medical appointments — with a written
             quotation before you commit to anything.
@@ -154,14 +154,14 @@ export function CorporateTravelPage() {
               href={WA_CORPORATE}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 rounded-full bg-gold-gradient text-[var(--midnight)] px-7 py-4 text-sm sm:text-base font-bold hover:opacity-90 transition-opacity shadow-elev"
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-md bg-gold-gradient px-6 py-3 text-sm font-bold text-[var(--midnight)] shadow-gold transition-opacity hover:opacity-90"
             >
               <MessageCircle className="size-5" />
               WhatsApp: +92 343 4762264
             </a>
             <Link
               to="/umrah-packages"
-              className="inline-flex items-center gap-2 rounded-full border border-gold/40 px-7 py-4 text-sm sm:text-base font-semibold hover:bg-gold/10 transition-colors"
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-md border border-border bg-card px-6 py-3 text-sm font-semibold text-foreground shadow-sm transition-colors hover:border-primary hover:bg-secondary"
             >
               View Umrah Packages <ArrowRight className="size-4" />
             </Link>
@@ -170,7 +170,7 @@ export function CorporateTravelPage() {
       </section>
 
       {/* Intro */}
-      <section className="max-w-6xl mx-auto px-6 py-16">
+      <section className="mx-auto max-w-[1280px] px-5 py-12 sm:px-8 sm:py-[72px]">
         <p className="mt-4 first:mt-0 text-base sm:text-lg text-foreground/90 leading-relaxed max-w-4xl">
           AL BAHR HORIZON TRAVELS AND CONSULTANTS is a SECP-registered private
           limited company based in Lahore. We work with company owners, managers and
@@ -188,9 +188,9 @@ export function CorporateTravelPage() {
       </section>
 
       {/* Services */}
-      <section className="max-w-6xl mx-auto px-6 pb-20" aria-labelledby="services-heading">
-        <p className="text-xs tracking-[0.3em] text-gold mb-3">SERVICES FOR COMPANIES</p>
-        <h2 id="services-heading" className="font-display text-3xl sm:text-4xl">
+      <section className="mx-auto max-w-[1280px] px-5 pb-12 sm:px-8 sm:pb-[72px]" aria-labelledby="services-heading">
+        <p className="mb-3 text-[9px] font-bold tracking-[1.6px] text-gold">SERVICES FOR COMPANIES</p>
+        <h2 id="services-heading" className="font-display text-[29px] leading-tight sm:text-[35px]">
           Everything your team needs, <span className="text-gold-gradient">in one place</span>
         </h2>
         <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -200,12 +200,12 @@ export function CorporateTravelPage() {
               <Link
                 key={s.title}
                 to={s.href}
-                className="glass rounded-2xl p-6 border border-white/10 hover:border-gold/40 transition-colors"
+                className="rounded-md border border-border bg-card p-6 shadow-sm transition-all hover:-translate-y-1 hover:border-primary"
               >
                 <Icon className="size-6 text-gold" />
                 <h3 className="mt-4 font-display text-xl">{s.title}</h3>
                 <p className="mt-2 text-sm text-muted-foreground">{s.detail}</p>
-                <span className="mt-4 inline-flex items-center gap-1 text-sm text-gold">
+                <span className="mt-4 inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-gold">
                   Learn more <ArrowRight className="size-4" />
                 </span>
               </Link>
@@ -215,10 +215,10 @@ export function CorporateTravelPage() {
       </section>
 
       {/* Group Umrah for staff */}
-      <section className="border-y border-white/10 bg-[var(--midnight-light)]/40" aria-labelledby="umrah-heading">
-        <div className="max-w-6xl mx-auto px-6 py-16">
-          <p className="text-xs tracking-[0.3em] text-gold mb-3">GROUP UMRAH FOR YOUR TEAM</p>
-          <h2 id="umrah-heading" className="font-display text-3xl sm:text-4xl">
+      <section className="border-y border-border bg-secondary" aria-labelledby="umrah-heading">
+        <div className="mx-auto max-w-[1280px] px-5 py-12 sm:px-8 sm:py-[72px]">
+          <p className="mb-3 text-[9px] font-bold tracking-[1.6px] text-gold">GROUP UMRAH FOR YOUR TEAM</p>
+          <h2 id="umrah-heading" className="font-display text-[29px] leading-tight sm:text-[35px]">
             Group Umrah <span className="text-gold-gradient">for your staff</span>
           </h2>
           <p className="mt-4 max-w-3xl text-foreground/90 leading-relaxed">
@@ -230,7 +230,7 @@ export function CorporateTravelPage() {
           </p>
           <Link
             to="/umrah-packages"
-            className="mt-8 inline-flex items-center gap-2 rounded-full bg-gold-gradient text-[var(--midnight)] px-7 py-4 text-sm sm:text-base font-bold hover:opacity-90 transition-opacity shadow-elev"
+            className="mt-8 inline-flex min-h-12 items-center justify-center gap-2 rounded-md bg-gold-gradient px-6 py-3 text-sm font-bold text-[var(--midnight)] shadow-gold transition-opacity hover:opacity-90"
           >
             <Plane className="size-5" />
             See all Umrah packages
@@ -239,15 +239,15 @@ export function CorporateTravelPage() {
       </section>
 
       {/* How it works */}
-      <section className="max-w-6xl mx-auto px-6 py-20" aria-labelledby="booking-heading">
-        <p className="text-xs tracking-[0.3em] text-gold mb-3">HOW IT WORKS</p>
-        <h2 id="booking-heading" className="font-display text-3xl sm:text-4xl">
+      <section className="mx-auto max-w-[1280px] px-5 py-12 sm:px-8 sm:py-[72px]" aria-labelledby="booking-heading">
+        <p className="mb-3 text-[9px] font-bold tracking-[1.6px] text-gold">HOW IT WORKS</p>
+        <h2 id="booking-heading" className="font-display text-[29px] leading-tight sm:text-[35px]">
           Book for your company in <span className="text-gold-gradient">three steps</span>
         </h2>
         <ol className="mt-10 space-y-4">
           {STEPS.map((step, i) => (
-            <li key={step.title} className="flex items-start gap-5 rounded-2xl border border-white/10 p-5 hover:border-gold/40 transition-colors">
-              <span className="size-10 shrink-0 rounded-full bg-gold-gradient text-[var(--midnight)] font-bold flex items-center justify-center">
+            <li key={step.title} className="flex items-start gap-5 rounded-md border border-border bg-card p-5 shadow-sm transition-colors hover:border-primary">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gold-gradient font-bold text-[var(--midnight)]">
                 {i + 1}
               </span>
               <div>
@@ -260,15 +260,15 @@ export function CorporateTravelPage() {
       </section>
 
       {/* FAQ */}
-      <section className="border-y border-white/10 bg-[var(--midnight-light)]/40" aria-labelledby="faq-heading">
-        <div className="max-w-6xl mx-auto px-6 py-20">
-          <p className="text-xs tracking-[0.3em] text-gold mb-3">FREQUENTLY ASKED QUESTIONS</p>
-          <h2 id="faq-heading" className="font-display text-3xl sm:text-4xl">
+      <section className="border-y border-border bg-secondary" aria-labelledby="faq-heading">
+        <div className="mx-auto max-w-[1280px] px-5 py-12 sm:px-8 sm:py-[72px]">
+          <p className="mb-3 text-[9px] font-bold tracking-[1.6px] text-gold">FREQUENTLY ASKED QUESTIONS</p>
+          <h2 id="faq-heading" className="font-display text-[29px] leading-tight sm:text-[35px]">
             Questions from <span className="text-gold-gradient">companies</span>
           </h2>
           <div className="mt-10 space-y-6 max-w-4xl">
             {CORPORATE_FAQS.map((f) => (
-              <div key={f.q} className="rounded-2xl border border-white/10 bg-white/5 p-6">
+              <div key={f.q} className="rounded-md border border-border bg-card p-6 shadow-sm">
                 <h3 className="font-display text-lg sm:text-xl flex items-start gap-2">
                   <CheckCircle2 className="size-5 text-gold shrink-0 mt-0.5" />
                   {f.q}
@@ -281,8 +281,8 @@ export function CorporateTravelPage() {
       </section>
 
       {/* Cities + contact */}
-      <section className="max-w-6xl mx-auto px-6 py-20">
-        <h2 className="font-display text-3xl sm:text-4xl">
+      <section className="mx-auto max-w-[1280px] px-5 py-12 sm:px-8 sm:py-[72px]">
+        <h2 className="font-display text-[29px] leading-tight sm:text-[35px]">
           Serving companies <span className="text-gold-gradient">across Pakistan</span>
         </h2>
         <p className="mt-4 max-w-3xl text-foreground/90 leading-relaxed">
@@ -294,13 +294,13 @@ export function CorporateTravelPage() {
             <Link
               key={o.city}
               to={o.route}
-              className="inline-flex items-center gap-2 rounded-full border border-gold/40 px-5 py-2.5 text-sm font-semibold hover:bg-gold/10 transition-colors"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md border border-border bg-card px-5 py-2.5 text-sm font-semibold text-foreground shadow-sm transition-colors hover:border-primary hover:bg-secondary"
             >
               <MapPin className="size-4 text-gold" /> Umrah from {o.city}
             </Link>
           ))}
         </div>
-        <div className="mt-12 glass rounded-2xl border border-white/10 p-6 sm:p-8">
+        <div className="mt-12 rounded-md border border-border bg-card p-6 shadow-sm sm:p-8">
           <h3 className="font-display text-2xl">Visit or contact our Lahore office</h3>
           <p className="mt-2 text-muted-foreground">{BRANCH_ADDRESS}</p>
           <p className="mt-1 text-muted-foreground">
@@ -311,13 +311,13 @@ export function CorporateTravelPage() {
               href={WHATSAPP_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 rounded-full bg-gold-gradient text-[var(--midnight)] px-6 py-3 text-sm font-bold hover:opacity-90 transition-opacity"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-gold-gradient px-6 py-3 text-sm font-bold text-[var(--midnight)] shadow-gold transition-opacity hover:opacity-90"
             >
               <MessageCircle className="size-4" /> WhatsApp: +92 343 4762264
             </a>
             <Link
               to="/contact"
-              className="inline-flex items-center gap-2 rounded-full border border-gold/40 px-6 py-3 text-sm font-semibold hover:bg-gold/10 transition-colors"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md border border-border bg-card px-6 py-3 text-sm font-semibold text-foreground shadow-sm transition-colors hover:border-primary hover:bg-secondary"
             >
               Contact us <ArrowRight className="size-4" />
             </Link>

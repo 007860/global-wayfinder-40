@@ -16,11 +16,11 @@ export default function VoucherStudio() {
       allow="clipboard-write; web-share"
       style={{
         width: "100%",
-        height: "calc(100vh - 240px)",
-        minHeight: 720,
-        border: 0,
-        borderRadius: 16,
-        background: "#ffffff",
+        height: "calc(100dvh - 240px)",
+        minHeight: 560,
+        border: "1px solid #dfe5eb",
+        borderRadius: 8,
+        background: "#f7f8fa",
         display: "block",
       }}
     />

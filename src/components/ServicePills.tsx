@@ -27,7 +27,7 @@ export function ServicePills({ onSelect }: Props) {
           type="button"
           key={key}
           onClick={() => onSelect(key, label)}
-          className="glass rounded-full px-5 py-2.5 flex items-center gap-2.5 text-sm font-medium hover:bg-white/10 hover:border-gold/40 cursor-pointer"
+          className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-md border border-border bg-card px-5 py-2.5 text-sm font-semibold text-foreground shadow-sm transition-colors hover:border-primary hover:bg-secondary"
         >
           <Icon className="size-4 text-gold" strokeWidth={2.2} />
           <span>{label}</span>

@@ -91,10 +91,10 @@ function PrivacyPage() {
       <BurgerMenu />
 
       {/* Header */}
-      <section className="border-b border-white/10 bg-mesh">
-        <div className="max-w-3xl mx-auto px-6 pt-28 pb-16">
-          <p className="text-xs tracking-[0.35em] text-gold mb-4">PRIVACY POLICY · LAST UPDATED DECEMBER 2026</p>
-          <h1 className="font-display text-4xl sm:text-6xl leading-tight">
+      <section className="border-b border-border bg-mesh">
+        <div className="mx-auto max-w-3xl px-5 py-12 sm:px-8 sm:py-16">
+          <p className="mb-4 text-[9px] font-bold tracking-[1.6px] text-gold">PRIVACY POLICY · LAST UPDATED DECEMBER 2026</p>
+          <h1 className="font-display text-[35px] font-medium leading-[1.16] sm:text-[44px]">
             Privacy <span className="text-gold-gradient">Policy</span>
           </h1>
           <p className="mt-6 text-muted-foreground max-w-2xl leading-relaxed">
@@ -105,7 +105,7 @@ function PrivacyPage() {
       </section>
 
       {/* Policy sections */}
-      <section className="max-w-3xl mx-auto px-6 py-16">
+      <section className="mx-auto max-w-3xl px-5 py-12 sm:px-8 sm:py-[72px]">
         <div className="space-y-10">
           {SECTIONS.map((s) => (
             <div key={s.heading}>
@@ -115,20 +115,20 @@ function PrivacyPage() {
           ))}
         </div>
 
-        <div className="mt-14 rounded-2xl border border-gold/40 bg-[var(--midnight-light)]/60 p-6 sm:p-8">
+        <div className="mt-14 rounded-md border border-border bg-secondary p-6 sm:p-8">
           <h2 className="font-display text-2xl mb-2">Questions about this policy?</h2>
           <p className="text-sm text-muted-foreground mb-6">
             Contact us — we will be happy to explain anything in plain words.
           </p>
           <div className="flex flex-col gap-3 text-sm">
-            <a href={`mailto:${LEAD_EMAIL}`} className="text-gold hover:underline">
+            <a href={`mailto:${LEAD_EMAIL}`} className="font-semibold text-gold hover:underline">
               {LEAD_EMAIL}
             </a>
             <a
               href={WHATSAPP_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-gold hover:underline"
+              className="font-semibold text-gold hover:underline"
             >
               WhatsApp {WHATSAPP_DISPLAY}
             </a>
@@ -137,7 +137,7 @@ function PrivacyPage() {
             </p>
           </div>
           <p className="mt-6 text-sm">
-            <Link to="/contact" className="text-gold hover:underline">
+            <Link to="/contact" className="font-semibold text-gold hover:underline">
               Visit our Contact page →
             </Link>
           </p>

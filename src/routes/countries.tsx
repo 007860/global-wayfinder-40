@@ -73,12 +73,12 @@ function CountriesPage() {
       <TopUtilityStrip />
       <BurgerMenu />
 
-      <section className="max-w-6xl mx-auto px-6 pt-28 pb-16">
-        <Link to="/" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-gold mb-6">
+      <section className="mx-auto max-w-[1280px] px-5 py-12 sm:px-8 sm:py-16">
+        <Link to="/" className="mb-6 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-muted-foreground hover:text-gold">
           <ArrowLeft className="size-4" /> Back to home
         </Link>
-        <p className="text-xs tracking-[0.3em] text-gold mb-3">DESTINATIONS</p>
-        <h1 className="font-display text-4xl sm:text-5xl max-w-3xl">
+        <p className="mb-3 text-[9px] font-bold tracking-[1.6px] text-gold">DESTINATIONS</p>
+        <h1 className="max-w-3xl font-display text-[35px] font-medium leading-[1.16] sm:text-[44px]">
           Choose your <span className="text-gold-gradient">country</span> — we handle the rest.
         </h1>
         <p className="mt-4 max-w-2xl text-muted-foreground">
@@ -94,7 +94,7 @@ function CountriesPage() {
                 setCountry(c.name);
                 setService(null);
               }}
-              className="group glass rounded-xl p-5 text-left hover:bg-white/10 hover:border-gold/40 transition-all"
+              className="group min-h-11 rounded-md border border-border bg-card p-5 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary hover:bg-secondary"
             >
               <div className="text-4xl mb-3">{c.flag}</div>
               <div className="font-medium group-hover:text-gold">{c.name}</div>
@@ -109,8 +109,8 @@ function CountriesPage() {
       {/* Step 2: services for the chosen country */}
       {country && !service && (
         <Overlay onClose={() => setCountry(null)}>
-          <p className="text-xs tracking-[0.3em] text-gold mb-2">STEP 2 OF 3</p>
-          <h2 className="text-3xl sm:text-4xl font-display mb-2">
+          <p className="mb-2 text-[9px] font-bold tracking-[1.6px] text-gold">STEP 2 OF 3</p>
+          <h2 className="mb-2 font-display text-[29px] leading-tight sm:text-[35px]">
             Services for <span className="text-gold-gradient">{country}</span>
           </h2>
           <p className="text-muted-foreground text-sm mb-8">Pick the service you need.</p>
@@ -120,7 +120,7 @@ function CountriesPage() {
               <button
                 key={key}
                 onClick={() => setService({ key, label })}
-                className="group glass rounded-xl p-5 text-left hover:bg-white/10 hover:border-gold/40 transition-all flex items-center gap-4"
+                className="group min-h-11 rounded-md border border-border bg-card p-5 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary hover:bg-secondary flex items-center gap-4"
               >
                 <Icon className="size-6 text-gold" strokeWidth={2.2} />
                 <div>
@@ -154,12 +154,12 @@ function CountriesPage() {
 function Overlay({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
   return (
     <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/70 backdrop-blur-md" onClick={onClose} />
-      <div className="relative w-full max-w-3xl glass rounded-2xl shadow-elev p-6 sm:p-10 max-h-[90vh] overflow-y-auto bg-[var(--midnight-light)]/95">
+      <div className="absolute inset-0 bg-[rgba(11,37,69,0.55)] backdrop-blur-sm" onClick={onClose} />
+      <div className="relative max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-md border border-border bg-card p-6 text-foreground shadow-elev sm:p-10">
         <button
           aria-label="Close"
           onClick={onClose}
-          className="absolute top-4 right-4 size-10 rounded-full glass flex items-center justify-center hover:bg-white/10"
+          className="absolute right-4 top-4 flex size-11 items-center justify-center rounded-md border border-border bg-card text-foreground shadow-sm transition-colors hover:bg-secondary"
         >
           <X className="size-5" />
         </button>

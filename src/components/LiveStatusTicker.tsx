@@ -71,24 +71,24 @@ export function LiveStatusTicker() {
   }, []);
 
   return (
-    <section className="relative border-y border-emerald-400/10 bg-[var(--midnight)]">
+    <section className="relative border-y border-border bg-secondary">
       {/* scanline overlay */}
       <div
         aria-hidden
         className="pointer-events-none absolute inset-0 opacity-[0.06]"
         style={{
           backgroundImage:
-            "repeating-linear-gradient(to bottom, transparent 0, transparent 2px, rgba(52,211,153,0.9) 3px, transparent 4px)",
+            "repeating-linear-gradient(to bottom, transparent 0, transparent 2px, rgba(22,137,79,0.55) 3px, transparent 4px)",
         }}
       />
-      <div className="relative max-w-6xl mx-auto px-6 py-8">
+      <div className="relative mx-auto max-w-[1280px] px-5 py-8 sm:px-8">
         <div className="flex items-center justify-between mb-5">
           <div className="flex items-center gap-3">
             <span className="relative flex h-2.5 w-2.5">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-400 shadow-[0_0_10px_#34d399]" />
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#16894f] opacity-75" />
+              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#16894f] shadow-[0_0_10px_rgba(22,137,79,0.45)]" />
             </span>
-            <p className="text-[11px] tracking-[0.35em] text-emerald-300/90 font-mono uppercase">
+            <p className="text-[11px] tracking-[0.35em] text-[#14532d] font-mono uppercase">
               Live Operational Status · Node Uplink
             </p>
           </div>
@@ -102,18 +102,18 @@ export function LiveStatusTicker() {
             const Icon = n.icon;
             const dot =
               n.tone === "gold"
-                ? "bg-gold shadow-[0_0_10px_#F59E0B]"
-                : "bg-emerald-400 shadow-[0_0_10px_#34d399]";
+                ? "bg-gold shadow-[0_0_10px_rgba(212,175,55,0.55)]"
+                : "bg-[#16894f] shadow-[0_0_10px_rgba(22,137,79,0.45)]";
             const line =
-              n.tone === "gold" ? "text-gold" : "text-emerald-300";
+              n.tone === "gold" ? "text-gold" : "text-[#14532d]";
             return (
               <div
                 key={n.id}
-                className="glass rounded-lg border border-emerald-400/10 hover:border-emerald-400/30 transition-colors p-4 bg-black/30"
+                className="bg-card shadow-sm rounded-md border border-border hover:border-primary transition-colors p-4 bg-card"
               >
                 <div className="flex items-center gap-2 mb-3">
                   <span className="relative flex h-2 w-2">
-                    <span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${n.tone === "gold" ? "bg-gold" : "bg-emerald-400"}`} />
+                    <span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${n.tone === "gold" ? "bg-gold" : "bg-[#16894f]"}`} />
                     <span className={`relative inline-flex rounded-full h-2 w-2 ${dot}`} />
                   </span>
                   <Icon className={`size-3.5 ${line}`} strokeWidth={2.2} />
