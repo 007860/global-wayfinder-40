@@ -222,8 +222,8 @@ function CountryCard({ c }: { c: CountryRates }) {
             key={`${r.label}-${i}`}
             className="flex items-start justify-between gap-3 border-t border-white/10 pt-2 first:border-t-0 first:pt-0"
           >
-            <dt className="text-sm text-foreground/90 leading-snug">{r.label}</dt>
-            <dd className="text-sm font-bold text-gold tabular-nums whitespace-nowrap">
+            <dt className="min-w-0 text-sm text-foreground/90 leading-snug">{r.label}</dt>
+            <dd className="shrink-0 text-sm font-bold text-gold tabular-nums whitespace-nowrap">
               {r.price != null ? fmtPKR(r.price) : "—"}
             </dd>
           </div>
@@ -250,7 +250,7 @@ function RegionSection({
   footnote?: string;
 }) {
   return (
-    <section className="max-w-6xl mx-auto px-6 pb-20" aria-labelledby={id}>
+    <section className="max-w-7xl mx-auto px-6 pb-20" aria-labelledby={id}>
       <p className="text-xs tracking-[0.3em] text-gold mb-3">{eyebrow}</p>
       <h2 id={id} className="font-display text-3xl sm:text-4xl">
         {title}
@@ -274,8 +274,8 @@ export function VisitVisasPage() {
 
       {/* Hero */}
       <section className="relative overflow-hidden bg-mesh border-b border-white/10">
-        <div className="relative max-w-6xl mx-auto px-6 pt-20 pb-20 sm:pt-24 text-center">
-          <div className="inline-flex items-center gap-2 glass rounded-full px-4 py-2 text-xs tracking-wider mb-8">
+        <div className="relative max-w-7xl mx-auto px-6 pt-12 pb-16 sm:pt-14 text-center">
+          <div className="inline-flex max-w-full flex-wrap items-center justify-center gap-x-2 gap-y-1 glass rounded-full px-4 py-2 text-center text-xs tracking-wider mb-8">
             <Plane className="size-4 text-gold" />
             <span className="text-foreground/90">INTERNATIONAL VISIT VISAS — PAKISTAN</span>
             <span className="text-muted-foreground">•</span>
@@ -296,7 +296,7 @@ export function VisitVisasPage() {
               href={WA_VISAS}
               target="_blank"
               rel="noopener noreferrer"
-              className="btn-book inline-flex items-center gap-2 rounded-full bg-[#25D366] text-[#0F172A] px-7 py-4 text-sm sm:text-base font-bold shadow-elev"
+              className="btn-book inline-flex items-center gap-2 rounded-full bg-[#25D366] text-midnight px-7 py-4 text-sm sm:text-base font-bold shadow-elev"
             >
               <MessageCircle className="size-5" />
               WhatsApp: +92 343 4762264
@@ -312,7 +312,7 @@ export function VisitVisasPage() {
       </section>
 
       {/* Rates note */}
-      <section className="max-w-6xl mx-auto px-6 pt-16 pb-4">
+      <section className="max-w-7xl mx-auto px-6 pt-14 pb-4">
         <p className="text-base sm:text-lg text-foreground/90 leading-relaxed max-w-4xl">
           All prices below are in PKR (Rs.) and are taken from our rate list. Rates
           can change — please confirm the price on WhatsApp at +92 343 4762264 before
@@ -349,8 +349,8 @@ export function VisitVisasPage() {
       />
 
       {/* Extra services */}
-      <section className="border-y border-white/10 bg-[var(--midnight-light)]/40" aria-labelledby="services-heading">
-        <div className="max-w-6xl mx-auto px-6 py-16">
+      <section className="border-y border-white/10 bg-midnight-light/40" aria-labelledby="services-heading">
+        <div className="max-w-7xl mx-auto px-6 py-16">
           <p className="text-xs tracking-[0.3em] text-gold mb-3">ALSO AT YOUR SERVICE</p>
           <h2 id="services-heading" className="font-display text-3xl sm:text-4xl">
             More than just <span className="text-gold-gradient">a visa</span>
@@ -369,8 +369,8 @@ export function VisitVisasPage() {
       </section>
 
       {/* FAQ */}
-      <section className="border-b border-white/10 bg-[var(--midnight-light)]/40" aria-labelledby="faq-heading">
-        <div className="max-w-6xl mx-auto px-6 py-20">
+      <section className="border-b border-white/10 bg-midnight-light/40" aria-labelledby="faq-heading">
+        <div className="max-w-7xl mx-auto px-6 py-20">
           <p className="text-xs tracking-[0.3em] text-gold mb-3">FREQUENTLY ASKED QUESTIONS</p>
           <h2 id="faq-heading" className="font-display text-3xl sm:text-4xl">
             Questions about <span className="text-gold-gradient">visit visas</span>
@@ -390,7 +390,7 @@ export function VisitVisasPage() {
       </section>
 
       {/* Contact */}
-      <section className="max-w-6xl mx-auto px-6 py-20">
+      <section className="max-w-7xl mx-auto px-6 py-20">
         <h2 className="font-display text-3xl sm:text-4xl">
           Ready to apply? <span className="text-gold-gradient">Talk to us.</span>
         </h2>
@@ -408,7 +408,7 @@ export function VisitVisasPage() {
               href={WHATSAPP_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="btn-book inline-flex items-center gap-2 rounded-full bg-[#25D366] text-[#0F172A] px-6 py-3 text-sm font-bold"
+              className="btn-book inline-flex items-center gap-2 rounded-full bg-[#25D366] text-midnight px-6 py-3 text-sm font-bold"
             >
               <MessageCircle className="size-4" /> WhatsApp: +92 343 4762264
             </a>

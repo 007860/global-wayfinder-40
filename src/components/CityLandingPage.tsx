@@ -33,8 +33,8 @@ export function CityLandingPage({ city: c }: { city: FocusCity }) {
 
       {/* Hero */}
       <section className="relative overflow-hidden bg-mesh border-b border-white/10">
-        <div className="relative max-w-6xl mx-auto px-6 pt-20 pb-20 sm:pt-24 text-center">
-          <div className="inline-flex items-center gap-2 glass rounded-full px-4 py-2 text-xs tracking-wider mb-8">
+        <div className="relative max-w-7xl mx-auto px-6 pt-12 pb-16 sm:pt-14 text-center">
+          <div className="inline-flex max-w-full flex-wrap items-center justify-center gap-x-2 gap-y-1 glass rounded-full px-4 py-2 text-center text-xs tracking-wider mb-8">
             <MapPin className="size-4 text-gold" />
             <span className="text-foreground/90">TRAVEL AGENT — {c.city.toUpperCase()}, PAKISTAN</span>
             <span className="text-muted-foreground">•</span>
@@ -51,7 +51,7 @@ export function CityLandingPage({ city: c }: { city: FocusCity }) {
               href={waLink(c)}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 rounded-full bg-gold-gradient text-[var(--midnight)] px-7 py-4 text-sm sm:text-base font-bold hover:opacity-90 transition-opacity shadow-elev"
+              className="inline-flex items-center gap-2 btn-book rounded-full bg-[#25D366] text-midnight px-7 py-4 text-sm sm:text-base font-bold shadow-elev"
             >
               <MessageCircle className="size-5" />
               WhatsApp: +92 343 4762264
@@ -67,7 +67,7 @@ export function CityLandingPage({ city: c }: { city: FocusCity }) {
       </section>
 
       {/* Intro */}
-      <section className="max-w-6xl mx-auto px-6 py-16">
+      <section className="max-w-7xl mx-auto px-6 py-16">
         {c.intro.map((p) => (
           <p key={p.slice(0, 24)} className="mt-4 first:mt-0 text-base sm:text-lg text-foreground/90 leading-relaxed max-w-4xl">
             {p}
@@ -76,7 +76,7 @@ export function CityLandingPage({ city: c }: { city: FocusCity }) {
       </section>
 
       {/* Services */}
-      <section className="max-w-6xl mx-auto px-6 pb-20" aria-labelledby="services-heading">
+      <section className="max-w-7xl mx-auto px-6 pb-20" aria-labelledby="services-heading">
         <p className="text-xs tracking-[0.3em] text-gold mb-3">SERVICES IN {c.city.toUpperCase()}</p>
         <h2 id="services-heading" className="font-display text-3xl sm:text-4xl">
           Everything you need, <span className="text-gold-gradient">in one place</span>
@@ -103,8 +103,8 @@ export function CityLandingPage({ city: c }: { city: FocusCity }) {
       </section>
 
       {/* December Umrah note */}
-      <section className="border-y border-white/10 bg-[var(--midnight-light)]/40" aria-labelledby="december-heading">
-        <div className="max-w-6xl mx-auto px-6 py-16">
+      <section className="border-y border-white/10 bg-midnight-light/40" aria-labelledby="december-heading">
+        <div className="max-w-7xl mx-auto px-6 py-16">
           <p className="text-xs tracking-[0.3em] text-gold mb-3">DECEMBER 2026 UMRAH</p>
           <h2 id="december-heading" className="font-display text-3xl sm:text-4xl">
             December Umrah groups <span className="text-gold-gradient">for {c.city}</span>
@@ -112,7 +112,7 @@ export function CityLandingPage({ city: c }: { city: FocusCity }) {
           <p className="mt-4 max-w-3xl text-foreground/90 leading-relaxed">{c.decemberNote}</p>
           <Link
             to="/umrah-packages"
-            className="mt-8 inline-flex items-center gap-2 rounded-full bg-gold-gradient text-[var(--midnight)] px-7 py-4 text-sm sm:text-base font-bold hover:opacity-90 transition-opacity shadow-elev"
+            className="mt-8 inline-flex items-center gap-2 rounded-full bg-gold-gradient text-midnight px-7 py-4 text-sm sm:text-base font-bold hover:opacity-90 transition-opacity shadow-elev"
           >
             <Plane className="size-5" />
             See all December Umrah packages
@@ -121,7 +121,7 @@ export function CityLandingPage({ city: c }: { city: FocusCity }) {
       </section>
 
       {/* How to book */}
-      <section className="max-w-6xl mx-auto px-6 py-20" aria-labelledby="booking-heading">
+      <section className="max-w-7xl mx-auto px-6 py-20" aria-labelledby="booking-heading">
         <p className="text-xs tracking-[0.3em] text-gold mb-3">HOW TO BOOK</p>
         <h2 id="booking-heading" className="font-display text-3xl sm:text-4xl">
           Book from {c.city} in <span className="text-gold-gradient">three steps</span>
@@ -129,7 +129,7 @@ export function CityLandingPage({ city: c }: { city: FocusCity }) {
         <ol className="mt-10 space-y-4">
           {c.steps.map((step, i) => (
             <li key={step.title} className="flex items-start gap-5 rounded-2xl border border-white/10 p-5 hover:border-gold/40 transition-colors">
-              <span className="size-10 shrink-0 rounded-full bg-gold-gradient text-[var(--midnight)] font-bold flex items-center justify-center">
+              <span className="size-10 shrink-0 rounded-full bg-gold-gradient text-midnight font-bold flex items-center justify-center">
                 {i + 1}
               </span>
               <div>
@@ -142,8 +142,8 @@ export function CityLandingPage({ city: c }: { city: FocusCity }) {
       </section>
 
       {/* FAQ */}
-      <section className="border-y border-white/10 bg-[var(--midnight-light)]/40" aria-labelledby="faq-heading">
-        <div className="max-w-6xl mx-auto px-6 py-20">
+      <section className="border-y border-white/10 bg-midnight-light/40" aria-labelledby="faq-heading">
+        <div className="max-w-7xl mx-auto px-6 py-20">
           <p className="text-xs tracking-[0.3em] text-gold mb-3">FREQUENTLY ASKED QUESTIONS</p>
           <h2 id="faq-heading" className="font-display text-3xl sm:text-4xl">
             Questions from <span className="text-gold-gradient">{c.city}</span>
@@ -163,7 +163,7 @@ export function CityLandingPage({ city: c }: { city: FocusCity }) {
       </section>
 
       {/* Other cities + contact */}
-      <section className="max-w-6xl mx-auto px-6 py-20">
+      <section className="max-w-7xl mx-auto px-6 py-20">
         <h2 className="font-display text-3xl sm:text-4xl">
           Also serving <span className="text-gold-gradient">travellers across Pakistan</span>
         </h2>
@@ -189,7 +189,7 @@ export function CityLandingPage({ city: c }: { city: FocusCity }) {
               href={WHATSAPP_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 rounded-full bg-gold-gradient text-[var(--midnight)] px-6 py-3 text-sm font-bold hover:opacity-90 transition-opacity"
+              className="btn-book inline-flex items-center gap-2 rounded-full bg-[#25D366] text-midnight px-6 py-3 text-sm font-bold"
             >
               <MessageCircle className="size-4" /> WhatsApp: +92 343 4762264
             </a>

@@ -17,7 +17,7 @@ type Props = {
 export function ServiceTabBar({ active, onChange }: Props) {
   return (
     <div className="relative mb-6">
-      <div className="flex items-center gap-1 p-1 rounded-full border border-white/10 bg-black/40 backdrop-blur overflow-x-auto no-scrollbar">
+      <div className="flex items-center gap-1 p-1.5 rounded-full border border-white/12 bg-white/5 backdrop-blur overflow-x-auto no-scrollbar">
         {TABS.map((t) => {
           const Icon = t.icon;
           const isActive = active === t.key;
@@ -26,8 +26,8 @@ export function ServiceTabBar({ active, onChange }: Props) {
               key={t.key}
               type="button"
               onClick={() => onChange(t.key)}
-              className={`relative flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-full text-xs sm:text-sm font-medium whitespace-nowrap transition-colors z-10 shrink-0
-                ${isActive ? "text-[var(--midnight)]" : "text-foreground/70 hover:text-foreground"}`}
+              className={`relative flex items-center gap-2 px-4 sm:px-5 min-h-11 rounded-full text-sm font-semibold whitespace-nowrap transition-colors z-10 shrink-0
+                ${isActive ? "text-[var(--midnight)]" : "text-foreground/75 hover:text-gold"}`}
             >
               {isActive && (
                 <motion.span
