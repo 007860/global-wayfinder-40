@@ -745,3 +745,109 @@ button[role="radio"],button[class*="border-control"][class*="text-left"]{border-
 button[class*="border-border"]{border:1px solid rgba(255,255,255,.65);border-radius:999px;background:var(--soft-surface);color:var(--midnight);box-shadow:var(--soft-raised);transition:box-shadow .22s ease,scale .18s ease,color .2s ease}
 button[class*="border-border"]:hover:not(:disabled){box-shadow:var(--soft-raised-hover);color:var(--gold-deep);filter:none}
 button[class*="border-border"]:active:not(:disabled){scale:.96;box-shadow:var(--soft-pressed);filter:none}
+
+/* ------------------------------------------------------------------ */
+/* Round 7 — header/footer service links get the SAME soft neumorphic */
+/* treatment as the buttons (owner request): hover = soft raised     */
+/* pill, pressed = inset sunken. Padding is reserved in the base    */
+/* state so nothing jumps; subtle scale keeps the lens feel.         */
+/* ------------------------------------------------------------------ */
+/* Header nav (light): pill padding replaces the old wide gap, so the
+   single line still fits. */
+.nav-links{gap:4px}
+.nav-links>a:not(.btn),.nav-links>button{
+  padding:7px 11px;border-radius:999px;border:1px solid transparent;
+  background:transparent;box-shadow:none;
+  transition:box-shadow .22s ease,background-color .2s ease,transform .28s cubic-bezier(.34,1.4,.64,1),color .2s ease;
+}
+.nav-links>a:not(.btn):hover,.nav-links>button:hover{
+  background:var(--soft-surface);border-color:rgba(255,255,255,.65);
+  box-shadow:var(--soft-raised);color:var(--gold-deep);text-shadow:none;
+  transform:scale(1.07);position:relative;z-index:2;
+}
+.nav-links>a:not(.btn):active,.nav-links>button:active{
+  background:var(--soft-surface);box-shadow:var(--soft-pressed);transform:scale(.98);
+}
+.nav-links>a:not(.btn):focus-visible,.nav-links>button:focus-visible{
+  background:var(--soft-surface);box-shadow:var(--soft-raised);
+}
+/* Keep one line as width shrinks: tighter pill padding/font/logo. */
+@media(max-width:1280px){.nav-links{gap:2px}.nav-links>a:not(.btn),.nav-links>button{padding:7px 9px}.brand-logo-img{height:44px;max-width:280px}}
+@media(max-width:1100px){.nav-links{font-size:11px}.nav-links button{font-size:11px}.nav-links>a:not(.btn),.nav-links>button{padding:6px 8px}.brand-logo-img{height:40px;max-width:254px}}
+@media(max-width:900px){.nav-links{font-size:10.5px}.nav-links button{font-size:10.5px}.nav-links>a:not(.btn),.nav-links>button{padding:6px 7px}.brand-logo-img{height:36px;max-width:228px}}
+/* Mobile menu: full-width soft pills, same language. */
+@media(max-width:760px){
+  .nav-links>a:not(.btn),.nav-links>button{padding:12px 14px;text-align:left}
+  .nav-links>a:not(.btn):hover,.nav-links>button:hover{transform:scale(1.02)}
+}
+
+/* Dark soft variant for utility strip + footer (navy surfaces):
+   raised navy pill with light top-left edge, pressed = sunken. */
+.utility-strip a:not(.social-icon-btn){
+  padding:4px 10px;border-radius:999px;border:1px solid transparent;
+  transition:box-shadow .22s ease,background-color .2s ease,transform .28s cubic-bezier(.34,1.4,.64,1),color .2s ease;
+}
+.utility-strip a:not(.social-icon-btn):hover{
+  background:linear-gradient(145deg,#163a66,#0b2545);border-color:rgba(120,160,205,.35);
+  box-shadow:5px 5px 12px rgba(0,0,0,.45),-5px -5px 12px rgba(90,130,175,.35);
+  color:#f0d98c;text-shadow:none;transform:scale(1.06);
+}
+.utility-strip a:not(.social-icon-btn):active{
+  box-shadow:inset 3px 3px 8px rgba(3,16,32,.65),inset -3px -3px 8px rgba(90,130,175,.4);
+  transform:scale(.98);
+}
+.portal-footer .footer-links a{
+  padding:4px 12px;margin-left:-12px;border-radius:999px;border:1px solid transparent;
+  align-self:flex-start;
+  transition:box-shadow .22s ease,background-color .2s ease,transform .28s cubic-bezier(.34,1.4,.64,1),color .2s ease;
+}
+.portal-footer .footer-links a:hover{
+  background:linear-gradient(145deg,#163a66,#0b2545);border-color:rgba(120,160,205,.35);
+  box-shadow:6px 6px 14px rgba(0,0,0,.45),-6px -6px 14px rgba(90,130,175,.32);
+  color:#f0d98c;text-shadow:none;transform:scale(1.05);
+}
+.portal-footer .footer-links a:active{
+  box-shadow:inset 4px 4px 10px rgba(3,16,32,.65),inset -4px -4px 10px rgba(90,130,175,.4);
+  transform:scale(.98);
+}
+.portal-footer .footer-links a:focus-visible{
+  background:linear-gradient(145deg,#163a66,#0b2545);
+  box-shadow:6px 6px 14px rgba(0,0,0,.45),-6px -6px 14px rgba(90,130,175,.32);
+}
+/* Inline footer links (city list, contact column): small soft pill,
+   negative margin keeps the text flow exactly where it was. */
+.portal-footer p a,.portal-footer .footer-grid>div:last-child>a{
+  padding:1px 8px;margin:0 -8px;border-radius:999px;border:1px solid transparent;
+  transition:box-shadow .22s ease,background-color .2s ease,transform .28s cubic-bezier(.34,1.4,.64,1),color .2s ease;
+}
+.portal-footer p a:hover,.portal-footer .footer-grid>div:last-child>a:hover{
+  background:linear-gradient(145deg,#163a66,#0b2545);border-color:rgba(120,160,205,.35);
+  box-shadow:5px 5px 12px rgba(0,0,0,.45),-5px -5px 12px rgba(90,130,175,.32);
+  color:#f0d98c;text-shadow:none;transform:scale(1.05);
+}
+.portal-footer p a:active,.portal-footer .footer-grid>div:last-child>a:active{
+  box-shadow:inset 3px 3px 8px rgba(3,16,32,.65),inset -3px -3px 8px rgba(90,130,175,.4);
+  transform:scale(.98);
+}
+/* Social icon boxes: same dark soft surface on hover, glyph stays
+   dead-center (round 6 centering rule keeps higher specificity). */
+.social-icons a.social-icon-btn{
+  border:1px solid transparent;border-radius:12px;
+  transition:box-shadow .22s ease,background-color .2s ease,transform .28s cubic-bezier(.34,1.4,.64,1);
+}
+.social-icons a.social-icon-btn:hover{
+  background:linear-gradient(145deg,#163a66,#0b2545);border-color:rgba(120,160,205,.35);
+  box-shadow:5px 5px 12px rgba(0,0,0,.45),-5px -5px 12px rgba(90,130,175,.35);
+}
+.social-icons a.social-icon-btn:active{
+  box-shadow:inset 3px 3px 8px rgba(3,16,32,.65),inset -3px -3px 8px rgba(90,130,175,.4);
+  transform:scale(.96);
+}
+@media (prefers-reduced-motion: reduce){
+  .nav-links>a,.nav-links>button,.utility-strip a,.portal-footer a,.social-icons a.social-icon-btn{transition:none}
+  .nav-links>a:hover,.nav-links>button:hover,.utility-strip a:hover,.portal-footer a:hover,.social-icons a.social-icon-btn:hover,
+  .nav-links>a:active,.nav-links>button:active,.utility-strip a:active,.portal-footer a:active,.social-icons a.social-icon-btn:active{transform:none}
+}
+/* Contact Us gold pill: same subtle scale as other nav pills. */
+.nav-links>a.btn:hover{transform:scale(1.07)}
+.nav-links>a.btn:active{transform:scale(.98)}
