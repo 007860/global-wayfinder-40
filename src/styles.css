@@ -566,34 +566,38 @@ a[class*="btn"][aria-disabled="true"] {
   }
 }
 
-/* Round 3 — crisp vector brand logo (replaces blurry embedded-PNG logo) */
-.brand-logo{display:inline-flex;align-items:center;gap:11px;line-height:1;flex-shrink:0}
-.brand-logo-mark{height:52px;width:52px;flex-shrink:0}
-.brand-logo-text{display:flex;flex-direction:column;gap:4px}
-.brand-logo-title{font-family:"Fraunces",ui-serif,Georgia,serif;font-weight:700;font-size:23px;letter-spacing:.4px;white-space:nowrap}
-.brand-logo-sub{font-family:"Manrope",system-ui,sans-serif;font-weight:700;font-size:8.5px;letter-spacing:2.1px;white-space:nowrap}
-.b2b-logo-plate .brand-logo-mark{height:50px;width:50px}
-.b2b-logo-plate-sm .brand-logo-mark{height:42px;width:42px}
-.b2b-logo-plate-sm .brand-logo-title{font-size:19px}
-@media(max-width:1050px){.brand-logo-mark{height:46px;width:46px}.brand-logo-title{font-size:20px}}
-@media(max-width:760px){.brand-logo-mark{height:40px;width:40px}.brand-logo-title{font-size:17px}.brand-logo-sub{font-size:7px;letter-spacing:1.5px}}
+/* Round 4 — ORIGINAL logo lockup artwork (owner rejected the redrawn globe).
+   Source is 1397×220; displayed ≤318px wide = >4x, retina-sharp.
+   Height-driven sizing + object-contain: never stretched. */
+.brand-logo-img{display:block;height:50px;width:auto;max-width:318px;object-fit:contain;flex-shrink:0}
+.b2b-logo-plate .brand-logo-img{height:58px;max-width:300px}
+.b2b-logo-plate-sm .brand-logo-img{height:46px;max-width:292px}
+@media(max-width:1200px){.brand-logo-img{height:44px;max-width:280px}}
+@media(max-width:1050px){.brand-logo-img{height:40px;max-width:254px}}
+@media(max-width:760px){.brand-logo-img{height:38px;max-width:242px}}
 
-/* Round 3 — clear hover feedback on header/footer/service links.
-   Gold pill highlight + underline sweep so clickability is obvious. */
-.nav-links>a,.nav-links>button{position:relative;padding:8px 11px;border-radius:999px;transition:color .18s ease,background-color .18s ease,box-shadow .18s ease}
-.nav-links>a::after,.nav-links>button::after{content:"";position:absolute;left:11px;right:11px;bottom:4px;height:2px;border-radius:2px;background:var(--primary);transform:scaleX(0);transform-origin:left;transition:transform .22s ease}
-.nav-links>a:hover,.nav-links>button:hover{color:var(--gold-deep);background:var(--accent);box-shadow:inset 0 0 0 1px rgba(212,175,55,.55)}
-.nav-links>a:hover::after,.nav-links>button:hover::after{transform:scaleX(1)}
-.nav-links>a:focus-visible,.nav-links>button:focus-visible{outline:3px solid var(--primary);outline-offset:2px}
-.nav-links>a:active,.nav-links>button:active{background:#e3d194}
-.utility-strip a{border-radius:999px;padding:3px 8px;transition:color .18s ease,background-color .18s ease}
-.utility-strip a:hover{color:var(--gold-deep);background:var(--accent)}
-.portal-footer a{border-radius:4px;transition:color .18s ease,background-color .18s ease,padding-left .18s ease}
-.portal-footer a:hover{color:#f0d98c;background:rgba(212,175,55,.14)}
-.footer-links a{padding:2px 6px;margin-left:-6px}
-.footer-links a:hover{padding-left:12px;box-shadow:inset 3px 0 0 var(--primary)}
+/* Round 4 — header nav in ONE line + lens/mirror hover (owner request):
+   the hovered item smoothly magnifies and becomes prominent, like looking
+   through a lens. Transform-only, so neighbours never shift or wrap.
+   No pill background, no underline. */
+.portal-nav{flex-wrap:nowrap}
+.brand-lockup{flex-shrink:0}
+.nav-links{flex-wrap:nowrap;white-space:nowrap;gap:20px}
+.nav-links>a,.nav-links>button{white-space:nowrap;flex-shrink:0;transform-origin:center;transition:transform .28s cubic-bezier(.34,1.4,.64,1),color .2s ease,text-shadow .28s ease}
+.nav-links>a:not(.btn),.nav-links>button{padding:6px 0} /* Contact Us keeps its button padding */
+.nav-links>a:hover,.nav-links>button:hover{transform:scale(1.16);color:var(--gold-deep);text-shadow:0 3px 16px rgba(212,175,55,.65);position:relative;z-index:2}
+.nav-links>a.btn:hover{color:var(--primary-foreground,#0b2545);text-shadow:none}
+.nav-links>button:hover,.nav-links>a.btn:hover{scale:none} /* lens transform replaces round-2 button scale here */
+.nav-links>a:focus-visible,.nav-links>button:focus-visible{outline:3px solid var(--primary);outline-offset:3px}
+.nav-links>a:active,.nav-links>button:active{transform:scale(1.08)}
+@media(max-width:1200px){.nav-links{gap:14px;font-size:11.5px}.nav-links button{font-size:11.5px}}
+@media(max-width:1050px){.nav-links{gap:12px;font-size:11px}.nav-links button{font-size:11px}}
+.utility-strip a{display:inline-block;transform-origin:center;transition:transform .28s cubic-bezier(.34,1.4,.64,1),color .2s ease,text-shadow .28s ease}
+.utility-strip a:hover{transform:scale(1.14);color:#f0d98c;text-shadow:0 2px 12px rgba(212,175,55,.7)}
+.portal-footer a{display:inline-block;transform-origin:left center;transition:transform .28s cubic-bezier(.34,1.4,.64,1),color .2s ease,text-shadow .28s ease}
+.portal-footer a:hover{transform:scale(1.13);color:#f0d98c;text-shadow:0 2px 14px rgba(212,175,55,.7)}
 .portal-footer a:focus-visible{outline:3px solid var(--primary);outline-offset:2px}
-@media(max-width:760px){.nav-links>a,.nav-links>button{padding:12px}.nav-links>a::after,.nav-links>button::after{left:12px;right:auto;width:34px;bottom:7px}}
-@media (prefers-reduced-motion: reduce){.nav-links>a,.nav-links>button,.nav-links>a::after,.nav-links>button::after,.portal-footer a,.utility-strip a{transition:none}}
-.service-card button,.service-card a,.additional-services button,.additional-services a,.destination-info a{border-radius:999px;transition:color .18s ease,background-color .18s ease,box-shadow .18s ease}
-.service-card button:hover,.service-card a:hover,.additional-services button:hover,.additional-services a:hover,.destination-info a:hover{color:var(--gold-deep);background:var(--accent);box-shadow:inset 0 0 0 1px rgba(212,175,55,.55);padding-left:8px;padding-right:8px}
+.service-card button,.service-card a,.additional-services button,.additional-services a,.destination-info a{display:inline-block;transform-origin:left center;transition:transform .28s cubic-bezier(.34,1.4,.64,1),color .2s ease,text-shadow .28s ease}
+.service-card button:hover,.service-card a:hover,.additional-services button:hover,.additional-services a:hover,.destination-info a:hover{transform:scale(1.12);color:var(--gold-deep);text-shadow:0 2px 12px rgba(212,175,55,.55)}
+@media(max-width:760px){.nav-links{white-space:normal}.nav-links>a:not(.btn),.nav-links>button{padding:12px}.nav-links>a,.nav-links>button{transform-origin:left center}}
+@media (prefers-reduced-motion: reduce){.nav-links>a,.nav-links>button,.portal-footer a,.utility-strip a,.service-card button,.service-card a,.additional-services button,.additional-services a,.destination-info a{transition:none}.nav-links>a:hover,.nav-links>button:hover,.portal-footer a:hover,.utility-strip a:hover,.service-card button:hover,.service-card a:hover,.additional-services button:hover,.additional-services a:hover,.destination-info a:hover{transform:none}}
