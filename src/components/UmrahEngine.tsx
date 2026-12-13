@@ -35,7 +35,7 @@ export function UmrahEngine({ packages: staticPackages, embedded = false }: { pa
         <p className="text-[9px] font-bold tracking-[1.6px] text-gold">UMRAH 1448 H · FROM LAHORE &amp; ISLAMABAD</p>
         <h2 className="mt-2 font-display text-[29px] leading-tight sm:text-[35px]">Umrah &amp; Hajj <span className="text-gold-gradient">Booking Engine</span></h2>
       </div>
-      <div className="flex gap-2 overflow-x-auto pb-2 mb-6 justify-start sm:justify-center">
+      <div className="flex gap-3 overflow-x-auto px-1.5 py-3 mb-4 justify-start sm:justify-center">
         {([["standard", `Verified Packages (${packages.length})`], ["custom", "Custom Package Builder"]] as const).map(([k, l]) => (
           <button key={k} aria-pressed={tab === k} onClick={() => setTab(k)} className={`min-h-11 shrink-0 rounded-md border px-5 py-2.5 text-sm font-semibold transition-colors ${tab === k ? "border-gold bg-gold-gradient text-[var(--midnight)] shadow-gold" : "border-control bg-card text-foreground shadow-sm hover:border-gold hover:bg-background"}`}>{l}</button>
         ))}
@@ -54,7 +54,7 @@ function Chips<T extends string>({ label, value, options, onChange }: { label: s
   return (
     <div>
       <p className="mb-2 text-[9px] font-bold tracking-[1.6px] text-gold">{label}</p>
-      <div className="flex gap-2 overflow-x-auto pb-1">
+      <div className="flex gap-3 overflow-x-auto px-1.5 py-3">
         {options.map((o) => (
           <button key={o.key} aria-pressed={value === o.key} onClick={() => onChange(o.key)} className={`min-h-10 shrink-0 rounded-md border px-3 py-1.5 text-xs font-semibold transition-colors ${value === o.key ? "border-gold bg-accent text-foreground" : "border-control bg-card text-muted-foreground hover:border-gold hover:text-foreground"}`}>{o.label}</button>
         ))}

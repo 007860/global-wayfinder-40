@@ -601,3 +601,141 @@ a[class*="btn"][aria-disabled="true"] {
 .service-card button:hover,.service-card a:hover,.additional-services button:hover,.additional-services a:hover,.destination-info a:hover{transform:scale(1.12);color:var(--gold-deep);text-shadow:0 2px 12px rgba(212,175,55,.55)}
 @media(max-width:760px){.nav-links{white-space:normal}.nav-links>a:not(.btn),.nav-links>button{padding:12px}.nav-links>a,.nav-links>button{transform-origin:left center}}
 @media (prefers-reduced-motion: reduce){.nav-links>a,.nav-links>button,.portal-footer a,.utility-strip a,.service-card button,.service-card a,.additional-services button,.additional-services a,.destination-info a{transition:none}.nav-links>a:hover,.nav-links>button:hover,.portal-footer a:hover,.utility-strip a:hover,.service-card button:hover,.service-card a:hover,.additional-services button:hover,.additional-services a:hover,.destination-info a:hover{transform:none}}
+
+/* ------------------------------------------------------------------ */
+/* Round 5 — neumorphic soft buttons (owner reference image): light   */
+/* pill surface, soft dual shadow raised; pressed = inset sunken.    */
+/* Same language in site theme: off-white, navy #0b2545, gold accent. */
+/* ------------------------------------------------------------------ */
+:root{
+  --soft-surface:linear-gradient(145deg,#ffffff,#edf1f5);
+  --soft-raised:6px 6px 14px rgba(11,37,69,.16),-6px -6px 14px rgba(255,255,255,.95);
+  --soft-raised-hover:8px 10px 20px rgba(11,37,69,.20),-8px -8px 18px rgba(255,255,255,1);
+  --soft-pressed:inset 4px 4px 10px rgba(11,37,69,.20),inset -4px -4px 10px rgba(255,255,255,.95);
+  --soft-gold-surface:linear-gradient(145deg,#e8cc66,#c9a227);
+  --soft-gold-raised:6px 6px 16px rgba(135,103,21,.38),-6px -6px 14px rgba(255,255,255,.85);
+  --soft-gold-hover:8px 10px 22px rgba(135,103,21,.45),-8px -8px 18px rgba(255,255,255,.95);
+  --soft-gold-pressed:inset 4px 4px 10px rgba(122,91,0,.45),inset -4px -4px 10px rgba(255,240,190,.75);
+  --soft-navy-surface:linear-gradient(145deg,#163a66,#0b2545);
+  --soft-navy-raised:6px 6px 16px rgba(11,37,69,.42),-6px -6px 14px rgba(255,255,255,.8);
+  --soft-navy-hover:8px 10px 22px rgba(11,37,69,.5),-8px -8px 18px rgba(255,255,255,.9);
+  --soft-navy-pressed:inset 4px 4px 12px rgba(3,16,32,.65),inset -4px -4px 10px rgba(90,130,175,.45);
+  --soft-wa-surface:linear-gradient(145deg,#34e07a,#1eb85a);
+  --soft-wa-raised:6px 6px 16px rgba(22,137,79,.38),-6px -6px 14px rgba(255,255,255,.85);
+  --soft-wa-hover:8px 10px 22px rgba(22,137,79,.46),-8px -8px 18px rgba(255,255,255,.95);
+  --soft-wa-pressed:inset 4px 4px 10px rgba(10,92,46,.5),inset -4px -4px 10px rgba(190,255,214,.7);
+}
+
+/* Base soft surface: ui buttons, B2B buttons/tabs/chips, filter pills,
+   occupancy tiles, service pills, bordered action buttons. */
+:is(.btn-soft,.b2b-btn,.b2b-chip,.b2b-tab,.service-pill,
+    button[aria-pressed],button[role="radio"],button[class*="border-control"]){
+  border:1px solid rgba(255,255,255,.65);
+  border-radius:999px;
+  background:var(--soft-surface);
+  color:var(--midnight);
+  box-shadow:var(--soft-raised);
+  transition:box-shadow .22s ease,translate .22s ease,scale .18s ease,background-color .2s ease,color .2s ease,filter .2s ease;
+}
+:is(.btn-soft,.b2b-btn,.b2b-chip,.b2b-tab,.service-pill,
+    button[aria-pressed],button[role="radio"],button[class*="border-control"]):hover:not(:disabled){
+  translate:0 -1px;
+  box-shadow:var(--soft-raised-hover);
+  color:var(--gold-deep);
+  filter:none;
+}
+:is(.btn-soft,.b2b-btn,.b2b-chip,.b2b-tab,.service-pill,
+    button[aria-pressed],button[role="radio"],button[class*="border-control"]):active:not(:disabled){
+  translate:0 0;
+  scale:.98;
+  box-shadow:var(--soft-pressed);
+  filter:none;
+}
+/* Occupancy / hotel tiles keep a softer rectangle, not a full pill. */
+button[role="radio"],button[class*="border-control"][class*="text-left"]{border-radius:18px}
+
+/* Selected filter pill / occupancy tile / B2B tab+chip: sunken + gold. */
+:is(button[aria-pressed="true"],button[role="radio"][aria-checked="true"],
+    .b2b-chip-active,.b2b-tab-active){
+  background:linear-gradient(145deg,#f6ead0,#ecd9a0);
+  color:var(--midnight);
+  border-color:rgba(212,175,55,.55);
+  box-shadow:inset 4px 4px 10px rgba(135,103,21,.32),inset -4px -4px 10px rgba(255,252,240,.95);
+}
+:is(button[aria-pressed="true"],button[role="radio"][aria-checked="true"],
+    .b2b-chip-active,.b2b-tab-active):hover:not(:disabled){
+  color:var(--midnight);
+  box-shadow:inset 5px 5px 12px rgba(135,103,21,.38),inset -5px -5px 12px rgba(255,252,240,1);
+}
+.b2b-tabs{background:var(--secondary);border:none;border-radius:999px;padding:8px;gap:10px;box-shadow:var(--soft-pressed)}
+.b2b-chip-row{gap:12px;padding:4px}
+
+/* Primary gold soft: ui default, gold CTAs, B2B gold, header Contact Us. */
+:is(.btn-soft-gold,.b2b-btn-gold,a[class*="bg-gold-gradient"],button[class*="bg-gold-gradient"],
+    a[class*="bg-primary"],button[class*="bg-primary"]){
+  border:1px solid rgba(255,244,200,.7);
+  border-radius:999px;
+  background:var(--soft-gold-surface);
+  color:var(--midnight);
+  box-shadow:var(--soft-gold-raised);
+  transition:box-shadow .22s ease,translate .22s ease,scale .18s ease,color .2s ease,filter .2s ease,opacity .2s ease;
+}
+:is(.btn-soft-gold,.b2b-btn-gold,a[class*="bg-gold-gradient"],button[class*="bg-gold-gradient"],
+    a[class*="bg-primary"],button[class*="bg-primary"]):hover:not(:disabled){
+  translate:0 -1px;opacity:1;filter:none;
+  box-shadow:var(--soft-gold-hover);
+}
+:is(.btn-soft-gold,.b2b-btn-gold,a[class*="bg-gold-gradient"],button[class*="bg-gold-gradient"],
+    a[class*="bg-primary"],button[class*="bg-primary"]):active:not(:disabled){
+  translate:0 0;scale:.98;filter:none;
+  box-shadow:var(--soft-gold-pressed);
+}
+
+/* Navy soft variant. */
+:is(.btn-soft-navy,.b2b-btn-navy){
+  border:1px solid rgba(120,160,205,.45);border-radius:999px;
+  background:var(--soft-navy-surface);color:#fff;
+  box-shadow:var(--soft-navy-raised);
+  transition:box-shadow .22s ease,translate .22s ease,scale .18s ease,filter .2s ease;
+}
+:is(.btn-soft-navy,.b2b-btn-navy):hover:not(:disabled){translate:0 -1px;filter:none;box-shadow:var(--soft-navy-hover);color:#f0d98c}
+:is(.btn-soft-navy,.b2b-btn-navy):active:not(:disabled){translate:0 0;scale:.98;filter:none;box-shadow:var(--soft-navy-pressed)}
+
+/* WhatsApp soft green: Book Now / Ask on WhatsApp everywhere. */
+:is(.btn-book,.b2b-btn-whatsapp){
+  border:1px solid rgba(210,255,225,.7);border-radius:999px;
+  background:var(--soft-wa-surface);color:var(--midnight);
+  box-shadow:var(--soft-wa-raised);
+  transition:box-shadow .22s ease,translate .22s ease,scale .18s ease,filter .2s ease,opacity .2s ease;
+}
+:is(.btn-book,.b2b-btn-whatsapp):hover:not(:disabled){translate:0 -1px;filter:none;box-shadow:var(--soft-wa-hover)}
+:is(.btn-book,.b2b-btn-whatsapp):active:not(:disabled){translate:0 0;scale:.98;filter:none;box-shadow:var(--soft-wa-pressed)}
+
+/* B2B ghost / danger / ghost-light in the same soft language. */
+.b2b-btn-ghost:hover:not(:disabled){background:var(--soft-surface);border-color:rgba(212,175,55,.5)}
+.b2b-btn-danger{background:linear-gradient(145deg,#ffffff,#fbe9e7);color:#b3261e;border-color:rgba(255,255,255,.7)}
+.b2b-btn-danger:hover:not(:disabled){background:linear-gradient(145deg,#ffffff,#fbe9e7);color:#8c1d18}
+.b2b-btn-ghost-light{background:var(--soft-navy-surface);color:#fff;border-color:rgba(120,160,205,.45);box-shadow:var(--soft-navy-raised)}
+.b2b-btn-ghost-light:hover:not(:disabled){color:#f0d98c;box-shadow:var(--soft-navy-hover)}
+.b2b-btn-ghost-light:active:not(:disabled){box-shadow:var(--soft-navy-pressed)}
+
+/* ui ghost/link stay text (lens hover), no soft surface — except the
+   mobile menu toggle, which becomes a soft round button. */
+.btn-soft-ghost,.btn-soft-link{background:none;border:none;box-shadow:none;border-radius:999px}
+.btn-soft-ghost:hover:not(:disabled),.btn-soft-link:hover:not(:disabled){box-shadow:none}
+.mobile-menu-toggle{border-radius:999px;background:var(--soft-surface);box-shadow:var(--soft-raised);border:1px solid rgba(255,255,255,.65)}
+.mobile-menu-toggle:active:not(:disabled){box-shadow:var(--soft-pressed);scale:.96}
+/* Header Contact Us: gold soft pill, lens transform still applies. */
+.nav-links>a.btn{border-radius:999px;padding:10px 20px}
+
+/* Disabled: flat, no lift. Focus ring unchanged (gold outline). */
+:is(.btn-soft,.btn-soft-gold,.btn-soft-navy,.btn-book,.b2b-btn):disabled{box-shadow:2px 2px 6px rgba(11,37,69,.10),-2px -2px 6px rgba(255,255,255,.8);translate:none}
+@media (prefers-reduced-motion: reduce){
+  :is(.btn-soft,.btn-soft-gold,.btn-soft-navy,.btn-book,.b2b-btn,.b2b-chip,.b2b-tab,.service-pill,button[aria-pressed],button[role="radio"]){transition:none}
+  :is(.btn-soft,.btn-soft-gold,.btn-soft-navy,.btn-book,.b2b-btn,.b2b-chip,.b2b-tab,.service-pill,button[aria-pressed],button[role="radio"]):hover,
+  :is(.btn-soft,.btn-soft-gold,.btn-soft-navy,.btn-book,.b2b-btn,.b2b-chip,.b2b-tab,.service-pill,button[aria-pressed],button[role="radio"]):active{translate:none;scale:none}
+}
+/* Round 5: modal close buttons get the same soft round surface. */
+button[class*="border-border"]{border:1px solid rgba(255,255,255,.65);border-radius:999px;background:var(--soft-surface);color:var(--midnight);box-shadow:var(--soft-raised);transition:box-shadow .22s ease,scale .18s ease,color .2s ease}
+button[class*="border-border"]:hover:not(:disabled){box-shadow:var(--soft-raised-hover);color:var(--gold-deep);filter:none}
+button[class*="border-border"]:active:not(:disabled){scale:.96;box-shadow:var(--soft-pressed);filter:none}
