@@ -79,15 +79,15 @@ function Standard({ packages, onBook }: { packages: UmrahPkg[]; onBook: (s: Summ
   }, [packages, mk, md]);
   const bands = DISTANCE_BANDS.map((b) => ({ key: b.key as string, label: b.label }));
 
-  const book = (p: UmrahPkg) => onBook({
+  const book = (p: UmrahPkg, selectedOcc: Occ = occ) => onBook({
     type: `Umrah Package ${p.no} (${p.monthLabel ?? "Departure on request"})`,
     ref: p.posterNo ? `#${p.posterNo}${p.sourceRef ? ` · Ref ${p.sourceRef}` : ""}` : p.sourceRef ? `Ref ${p.sourceRef}` : `Package ${p.no}`,
     date: p.departureDate ? fmtDate(p.departureDate) : "On request",
     airline: p.airline,
     makkah: `${p.makkah.name} (${p.makkah.dist})${p.makkahNights != null ? ` · ${p.makkahNights}N` : ""}`,
     madinah: `${p.madinah.name} (${p.madinah.dist})${p.madinahNights != null ? ` · ${p.madinahNights}N` : ""}`,
-    occ: OCCS.find((o) => o.key === occ)!.label,
-    rate: p.prices[occ].toLocaleString("en-US"),
+    occ: OCCS.find((o) => o.key === selectedOcc)!.label,
+    rate: p.prices[selectedOcc].toLocaleString("en-US"),
   });
 
   return (
@@ -115,12 +115,12 @@ function Standard({ packages, onBook }: { packages: UmrahPkg[]; onBook: (s: Summ
             <HotelLine city={`Makkah${p.makkahNights != null ? ` · ${p.makkahNights}N` : ""}`} h={p.makkah} />
             <HotelLine city={`Madinah${p.madinahNights != null ? ` · ${p.madinahNights}N` : ""}`} h={p.madinah} />
             <div className="mt-2 space-y-0.5 text-[11px] text-muted-foreground">{p.flights.map((f) => <p key={f}>✈ {f}</p>)}</div>
-            <div className="mt-4 grid grid-cols-4 gap-1.5">
+            <div className="mt-4 grid grid-cols-4 gap-1.5" role="radiogroup" aria-label="Select room occupancy">
               {OCCS.map((o) => (
-                <div key={o.key} className={`rounded-md border px-2 py-2 text-center ${o.key === occ ? "border-gold bg-gold-gradient text-[var(--midnight)]" : "border-control bg-secondary text-muted-foreground"}`}>
-                  <div className="text-[9px] uppercase tracking-wider">{o.label.split(" ")[0]}</div>
+                <button key={o.key} type="button" role="radio" aria-checked={o.key === occ} aria-label={`Select ${o.label} — PKR ${p.prices[o.key].toLocaleString("en-US")}`} onClick={() => setOcc(o.key)} className={`min-h-11 rounded-md border px-2 py-2 text-center transition-all hover:border-gold focus-visible:outline-3 focus-visible:outline-[var(--primary)] ${o.key === occ ? "border-gold bg-gold-gradient text-[var(--midnight)] shadow-gold ring-2 ring-[var(--primary)]" : "border-control bg-secondary text-muted-foreground hover:bg-accent hover:text-foreground"}`}>
+                  <div className="text-[9px] uppercase tracking-wider">{o.key === occ ? "✓ " : ""}{o.label.split(" ")[0]}</div>
                   <div className="text-xs font-bold tabular-nums">{p.prices[o.key].toLocaleString("en-US")}</div>
-                </div>
+                </button>
               ))}
             </div>
             <div className="mt-4 flex items-end justify-between">
@@ -133,13 +133,14 @@ function Standard({ packages, onBook }: { packages: UmrahPkg[]; onBook: (s: Summ
           </div>
         ))}
       </div>
-      {flyer && <Flyer p={flyer} onClose={() => setFlyer(null)} onBook={() => { setFlyer(null); book(flyer); }} />}
+      {flyer && <Flyer p={flyer} initialOcc={occ} onClose={() => setFlyer(null)} onBook={(sel) => { setFlyer(null); setOcc(sel); book(flyer, sel); }} />}
       <p className="mt-6 text-center text-[11px] text-muted-foreground">Packages in PKR &amp; non-refundable · New tax/fuel charged accordingly · Embassy-sent cases charged at market rate</p>
     </div>
   );
 }
 
-function Flyer({ p, onClose, onBook }: { p: UmrahPkg; onClose: () => void; onBook: () => void }) {
+function Flyer({ p, initialOcc, onClose, onBook }: { p: UmrahPkg; initialOcc: Occ; onClose: () => void; onBook: (sel: Occ) => void }) {
+  const [sel, setSel] = useState<Occ>(initialOcc ?? "sharing");
   return (
     <div className="fixed inset-0 z-[95] flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-[rgba(11,37,69,0.55)] backdrop-blur-sm" onClick={onClose} />
@@ -152,9 +153,10 @@ function Flyer({ p, onClose, onBook }: { p: UmrahPkg; onClose: () => void; onBoo
           <div className="space-y-0.5 text-[11px] text-muted-foreground">{p.flights.map((f) => <p key={f}>✈ {f}</p>)}</div>
           <HotelLine city={`Makkah${p.makkahNights != null ? ` · ${p.makkahNights}N` : ""}`} h={p.makkah} />
           <HotelLine city={`Madinah${p.madinahNights != null ? ` · ${p.madinahNights}N` : ""}`} h={p.madinah} />
-          <div className="grid grid-cols-2 gap-2">{OCCS.map((o) => <div key={o.key} className="rounded-md border border-control bg-secondary p-2 text-center"><p className="text-[10px] font-bold uppercase tracking-wider text-gold">{o.label}</p><p className="font-bold tabular-nums">{fmtPKR(p.prices[o.key])}</p></div>)}</div>
+          <p className="text-center text-[11px] font-semibold text-muted-foreground">Select your room type:</p>
+          <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Select room occupancy">{OCCS.map((o) => <button key={o.key} type="button" role="radio" aria-checked={sel === o.key} onClick={() => setSel(o.key)} className={`min-h-11 rounded-md border p-2 text-center transition-all hover:border-gold focus-visible:outline-3 focus-visible:outline-[var(--primary)] ${sel === o.key ? "border-gold bg-gold-gradient text-[var(--midnight)] shadow-gold ring-2 ring-[var(--primary)]" : "border-control bg-secondary hover:bg-accent"}`}><p className={`text-[10px] font-bold uppercase tracking-wider ${sel === o.key ? "text-[var(--midnight)]" : "text-gold"}`}>{sel === o.key ? "✓ Selected · " : ""}{o.label}</p><p className="font-bold tabular-nums">{fmtPKR(p.prices[o.key])}</p></button>)}</div>
           <p className="text-center text-[10px] text-muted-foreground">Visa · Ticket · Hotels · Transport · Ziarat · Per person rates</p>
-          <button onClick={onBook} className="btn-book inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-md bg-[#25D366] py-2.5 font-bold text-[var(--midnight)]"><MessageCircle className="size-4" />Book Now</button>
+          <button onClick={() => onBook(sel)} className="btn-book inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-md bg-[#25D366] py-2.5 font-bold text-[var(--midnight)]"><MessageCircle className="size-4" />Book Now — {OCCS.find((o) => o.key === sel)!.label} · {fmtPKR(p.prices[sel])}</button>
           <p className="text-center text-[11px] text-muted-foreground">03434762264 · 03257938125</p>
         </div>
       </div>
