@@ -398,9 +398,9 @@ function Landing() {
       <section className="b2b-hero">
         <div className="b2b-hero-inner">
           <div className="b2b-hero-copy">
-            <div className="b2b-logo-plate">
+            <div className="b2b-logo-plate" style={{ background: "transparent", boxShadow: "none", padding: 0 }}>
               <img
-                src="/images/al-bahr-logo.svg"
+                src="/images/al-bahr-logo-gold.svg"
                 alt="AL BAHR HORIZON TRAVELS AND CONSULTANTS"
                 width={320}
                 height={72}
@@ -577,9 +577,9 @@ function StatusScreen({ agent, onSignOut }: { agent: B2BAgent; onSignOut: () => 
   return (
     <div className="b2b-wrap">
       <section className="b2b-status-screen">
-        <div className="b2b-logo-plate b2b-logo-plate-sm">
+        <div className="b2b-logo-plate b2b-logo-plate-sm" style={{ background: "transparent", boxShadow: "none", padding: 0 }}>
           <img
-            src="/images/al-bahr-logo.svg"
+            src="/images/al-bahr-logo-gold.svg"
             alt="AL BAHR HORIZON TRAVELS AND CONSULTANTS"
             width={260}
             height={58}

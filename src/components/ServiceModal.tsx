@@ -42,12 +42,12 @@ export function ServiceModal({ service, onClose }: Props) {
 
   return (
     <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/70 backdrop-blur-md" onClick={close} />
-      <div className="relative w-full max-w-3xl glass rounded-2xl shadow-elev p-6 sm:p-10 max-h-[90vh] overflow-y-auto bg-[var(--midnight-light)]/95">
+      <div className="absolute inset-0 bg-[rgba(10,25,47,0.82)] backdrop-blur-md" onClick={close} />
+      <div className="relative w-full max-w-3xl rounded-2xl border border-white/12 shadow-elev p-6 sm:p-10 max-h-[90vh] overflow-y-auto bg-[var(--midnight-light)] text-foreground">
         <button
           aria-label="Close"
           onClick={close}
-          className="absolute top-4 right-4 size-10 rounded-full glass flex items-center justify-center hover:bg-white/10 z-20"
+          className="absolute top-4 right-4 size-11 rounded-full border border-white/15 bg-white/5 text-foreground flex items-center justify-center hover:bg-white/10 hover:text-gold z-20"
         >
           <X className="size-5" />
         </button>

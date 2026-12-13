@@ -18,9 +18,9 @@ export default function VoucherStudio() {
         width: "100%",
         height: "calc(100vh - 240px)",
         minHeight: 720,
-        border: 0,
+        border: "1px solid rgba(255, 255, 255, 0.12)",
         borderRadius: 16,
-        background: "#ffffff",
+        background: "#0A192F",
         display: "block",
       }}
     />

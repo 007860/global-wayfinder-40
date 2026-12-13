@@ -56,4 +56,4 @@ export const Route = createFileRoute("/")({
   }),
 });
 
-function Index() { return <main><TopUtilityStrip/><BurgerMenu/><Hero/><PortalSections/><SiteFooter/></main>; }
+function Index() { return <main className="bg-mesh text-foreground min-h-screen overflow-x-clip"><TopUtilityStrip/><BurgerMenu/><Hero/><PortalSections/><SiteFooter/></main>; }

@@ -159,7 +159,7 @@ function ContactPage() {
 
       {/* Header */}
       <section className="border-b border-white/10 bg-mesh">
-        <div className="max-w-6xl mx-auto px-6 pt-28 pb-16">
+        <div className="max-w-7xl mx-auto px-6 pt-12 pb-16">
           <Link
             to="/"
             className="inline-flex items-center gap-2 text-sm text-gold hover:text-gold-deep transition-colors mb-6"
@@ -179,11 +179,11 @@ function ContactPage() {
         </div>
       </section>
 
-      <section className="max-w-6xl mx-auto px-6 py-16 lg:py-24">
+      <section className="max-w-7xl mx-auto px-6 py-16">
         <div className="grid lg:grid-cols-5 gap-10 lg:gap-14">
           {/* Contact details */}
           <div className="lg:col-span-2 space-y-6">
-            <div className="rounded-2xl border border-white/10 bg-[var(--midnight-light)]/50 p-6">
+            <div className="rounded-2xl border border-white/10 bg-midnight-light/50 p-6">
               <div className="flex items-start gap-4">
                 <div className="shrink-0 size-11 rounded-xl bg-gold/10 flex items-center justify-center">
                   <MapPin className="size-5 text-gold" />
@@ -204,7 +204,7 @@ function ContactPage() {
               </div>
             </div>
 
-            <div className="rounded-2xl border border-white/10 bg-[var(--midnight-light)]/50 p-6">
+            <div className="rounded-2xl border border-white/10 bg-midnight-light/50 p-6">
               <div className="flex items-start gap-4">
                 <div className="shrink-0 size-11 rounded-xl bg-gold/10 flex items-center justify-center">
                   <Clock className="size-5 text-gold" />
@@ -226,7 +226,7 @@ function ContactPage() {
               </div>
             </div>
 
-            <div className="rounded-2xl border border-white/10 bg-[var(--midnight-light)]/50 p-6">
+            <div className="rounded-2xl border border-white/10 bg-midnight-light/50 p-6">
               <h2 className="font-display text-xl mb-4">Direct Contacts</h2>
               <div className="space-y-3">
                 <a
@@ -255,7 +255,7 @@ function ContactPage() {
               </div>
             </div>
 
-            <div className="rounded-2xl border border-white/10 bg-[var(--midnight-light)]/50 p-6">
+            <div className="rounded-2xl border border-white/10 bg-midnight-light/50 p-6">
               <h2 className="font-display text-xl mb-4">Follow Us</h2>
               <SocialIcons />
             </div>
@@ -263,7 +263,7 @@ function ContactPage() {
 
           {/* Map */}
           <div className="lg:col-span-3">
-            <div className="rounded-2xl border border-white/10 bg-[var(--midnight-light)]/30 overflow-hidden">
+            <div className="rounded-2xl border border-white/10 bg-midnight-light/30 overflow-hidden">
               <div className="aspect-[4/3] w-full relative">
                 <iframe
                   title="AL BAHR HORIZON TRAVELS AND CONSULTANTS Lahore branch location"
@@ -287,8 +287,8 @@ function ContactPage() {
       </section>
 
       {/* CTA band */}
-      <section className="border-t border-white/10 bg-[var(--midnight-light)]/60">
-        <div className="max-w-6xl mx-auto px-6 py-16 text-center">
+      <section className="border-t border-white/10 bg-midnight-light/60">
+        <div className="max-w-7xl mx-auto px-6 py-16 text-center">
           <p className="text-xs tracking-[0.3em] text-gold mb-4">READY TO TRAVEL?</p>
           <h2 className="font-display text-3xl sm:text-4xl mb-6">
             Start a conversation on <span className="text-gold-gradient">WhatsApp</span>
@@ -301,7 +301,7 @@ function ContactPage() {
             href={WHATSAPP_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 rounded-xl bg-gold-gradient text-[var(--midnight)] px-7 py-3.5 font-semibold shadow-gold hover:opacity-95 transition-opacity"
+            className="btn-book inline-flex items-center gap-2 rounded-full bg-[#25D366] text-midnight px-7 py-3.5 font-semibold shadow-elev"
           >
             <MessageCircle className="size-5" />
             Message us on WhatsApp
