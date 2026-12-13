@@ -201,7 +201,7 @@ function fmtPKR(n: number) {
 
 function CountryCard({ c }: { c: CountryRates }) {
   return (
-    <article className="glass rounded-2xl p-6 border border-white/10 hover:border-gold/40 transition-colors">
+    <article className="rounded-md border border-border bg-card p-6 shadow-sm transition-all hover:-translate-y-1 hover:border-primary">
       <h3 className="font-display text-xl flex items-center gap-2">
         <Globe2 className="size-5 text-gold shrink-0" />
         {c.country}
@@ -220,7 +220,7 @@ function CountryCard({ c }: { c: CountryRates }) {
         {c.rates.map((r, i) => (
           <div
             key={`${r.label}-${i}`}
-            className="flex items-start justify-between gap-3 border-t border-white/10 pt-2 first:border-t-0 first:pt-0"
+            className="flex items-start justify-between gap-3 border-t border-border pt-2 first:border-t-0 first:pt-0"
           >
             <dt className="text-sm text-foreground/90 leading-snug">{r.label}</dt>
             <dd className="text-sm font-bold text-gold tabular-nums whitespace-nowrap">
@@ -250,9 +250,9 @@ function RegionSection({
   footnote?: string;
 }) {
   return (
-    <section className="max-w-6xl mx-auto px-6 pb-20" aria-labelledby={id}>
-      <p className="text-xs tracking-[0.3em] text-gold mb-3">{eyebrow}</p>
-      <h2 id={id} className="font-display text-3xl sm:text-4xl">
+    <section className="mx-auto max-w-[1280px] px-5 pb-12 sm:px-8 sm:pb-[72px]" aria-labelledby={id}>
+      <p className="mb-3 text-[9px] font-bold tracking-[1.6px] text-gold">{eyebrow}</p>
+      <h2 id={id} className="font-display text-[29px] leading-tight sm:text-[35px]">
         {title}
       </h2>
       <p className="mt-4 max-w-3xl text-foreground/90 leading-relaxed">{intro}</p>
@@ -273,19 +273,19 @@ export function VisitVisasPage() {
       <BurgerMenu />
 
       {/* Hero */}
-      <section className="relative overflow-hidden bg-mesh border-b border-white/10">
-        <div className="relative max-w-6xl mx-auto px-6 pt-20 pb-20 sm:pt-24 text-center">
-          <div className="inline-flex items-center gap-2 glass rounded-full px-4 py-2 text-xs tracking-wider mb-8">
+      <section className="relative overflow-hidden border-b border-border bg-mesh">
+        <div className="relative mx-auto max-w-[1280px] px-5 py-12 text-center sm:px-8 sm:py-16">
+          <div className="mb-8 inline-flex min-h-10 items-center gap-2 rounded-md border border-border bg-card px-4 py-2 text-xs font-semibold tracking-wider text-foreground shadow-sm">
             <Plane className="size-4 text-gold" />
             <span className="text-foreground/90">INTERNATIONAL VISIT VISAS — PAKISTAN</span>
             <span className="text-muted-foreground">•</span>
             <span className="text-gold font-semibold">AL BAHR HORIZON</span>
           </div>
 
-          <h1 className="font-display font-bold text-3xl sm:text-5xl lg:text-6xl leading-[1.08] max-w-4xl mx-auto">
+          <h1 className="mx-auto max-w-4xl font-display text-[35px] font-medium leading-[1.16] sm:text-[44px]">
             Visit visa rates, <span className="text-gold-gradient">for the whole world.</span>
           </h1>
-          <p className="mt-6 text-base sm:text-lg text-muted-foreground max-w-2xl mx-auto">
+          <p className="mx-auto mt-6 max-w-2xl text-sm leading-[1.85] text-muted-foreground sm:text-base">
             Visit visa prices for Asia, the Middle East and Africa — taken from our
             rate list, in PKR. Message us on WhatsApp and we will confirm the latest
             rate and the documents you need before you book.
@@ -296,14 +296,14 @@ export function VisitVisasPage() {
               href={WA_VISAS}
               target="_blank"
               rel="noopener noreferrer"
-              className="btn-book inline-flex items-center gap-2 rounded-full bg-[#25D366] text-[#0F172A] px-7 py-4 text-sm sm:text-base font-bold shadow-elev"
+              className="btn-book inline-flex min-h-12 items-center justify-center gap-2 rounded-md bg-[#25D366] px-6 py-3 text-sm font-bold text-[var(--midnight)] shadow-elev"
             >
               <MessageCircle className="size-5" />
               WhatsApp: +92 343 4762264
             </a>
             <Link
               to="/countries"
-              className="inline-flex items-center gap-2 rounded-full border border-gold/40 px-7 py-4 text-sm sm:text-base font-semibold hover:bg-gold/10 transition-colors"
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-md border border-border bg-card px-6 py-3 text-sm font-semibold text-foreground shadow-sm transition-colors hover:border-primary hover:bg-secondary"
             >
               All destinations <ArrowRight className="size-4" />
             </Link>
@@ -312,7 +312,7 @@ export function VisitVisasPage() {
       </section>
 
       {/* Rates note */}
-      <section className="max-w-6xl mx-auto px-6 pt-16 pb-4">
+      <section className="mx-auto max-w-[1280px] px-5 pb-4 pt-12 sm:px-8 sm:pt-[72px]">
         <p className="text-base sm:text-lg text-foreground/90 leading-relaxed max-w-4xl">
           All prices below are in PKR (Rs.) and are taken from our rate list. Rates
           can change — please confirm the price on WhatsApp at +92 343 4762264 before
@@ -349,17 +349,17 @@ export function VisitVisasPage() {
       />
 
       {/* Extra services */}
-      <section className="border-y border-white/10 bg-[var(--midnight-light)]/40" aria-labelledby="services-heading">
-        <div className="max-w-6xl mx-auto px-6 py-16">
-          <p className="text-xs tracking-[0.3em] text-gold mb-3">ALSO AT YOUR SERVICE</p>
-          <h2 id="services-heading" className="font-display text-3xl sm:text-4xl">
+      <section className="border-y border-border bg-secondary" aria-labelledby="services-heading">
+        <div className="mx-auto max-w-[1280px] px-5 py-12 sm:px-8 sm:py-[72px]">
+          <p className="mb-3 text-[9px] font-bold tracking-[1.6px] text-gold">ALSO AT YOUR SERVICE</p>
+          <h2 id="services-heading" className="font-display text-[29px] leading-tight sm:text-[35px]">
             More than just <span className="text-gold-gradient">a visa</span>
           </h2>
           <div className="mt-8 flex flex-wrap gap-3">
             {EXTRA_SERVICES.map((s) => (
               <span
                 key={s}
-                className="inline-flex items-center gap-2 rounded-full border border-gold/40 px-5 py-2.5 text-sm font-semibold"
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md border border-border bg-card px-5 py-2.5 text-sm font-semibold text-foreground shadow-sm transition-colors hover:border-primary hover:bg-secondary"
               >
                 <CheckCircle2 className="size-4 text-gold" /> {s}
               </span>
@@ -369,15 +369,15 @@ export function VisitVisasPage() {
       </section>
 
       {/* FAQ */}
-      <section className="border-b border-white/10 bg-[var(--midnight-light)]/40" aria-labelledby="faq-heading">
-        <div className="max-w-6xl mx-auto px-6 py-20">
-          <p className="text-xs tracking-[0.3em] text-gold mb-3">FREQUENTLY ASKED QUESTIONS</p>
-          <h2 id="faq-heading" className="font-display text-3xl sm:text-4xl">
+      <section className="border-b border-border bg-secondary" aria-labelledby="faq-heading">
+        <div className="mx-auto max-w-[1280px] px-5 py-12 sm:px-8 sm:py-[72px]">
+          <p className="mb-3 text-[9px] font-bold tracking-[1.6px] text-gold">FREQUENTLY ASKED QUESTIONS</p>
+          <h2 id="faq-heading" className="font-display text-[29px] leading-tight sm:text-[35px]">
             Questions about <span className="text-gold-gradient">visit visas</span>
           </h2>
           <div className="mt-10 space-y-6 max-w-4xl">
             {VISIT_VISA_FAQS.map((f) => (
-              <div key={f.q} className="rounded-2xl border border-white/10 bg-white/5 p-6">
+              <div key={f.q} className="rounded-md border border-border bg-card p-6 shadow-sm">
                 <h3 className="font-display text-lg sm:text-xl flex items-start gap-2">
                   <CheckCircle2 className="size-5 text-gold shrink-0 mt-0.5" />
                   {f.q}
@@ -390,11 +390,11 @@ export function VisitVisasPage() {
       </section>
 
       {/* Contact */}
-      <section className="max-w-6xl mx-auto px-6 py-20">
-        <h2 className="font-display text-3xl sm:text-4xl">
+      <section className="mx-auto max-w-[1280px] px-5 py-12 sm:px-8 sm:py-[72px]">
+        <h2 className="font-display text-[29px] leading-tight sm:text-[35px]">
           Ready to apply? <span className="text-gold-gradient">Talk to us.</span>
         </h2>
-        <div className="mt-12 glass rounded-2xl border border-white/10 p-6 sm:p-8">
+        <div className="mt-12 rounded-md border border-border bg-card p-6 shadow-sm sm:p-8">
           <h3 className="font-display text-2xl">Visit or contact our Lahore office</h3>
           <p className="mt-2 text-muted-foreground flex items-start gap-2">
             <MapPin className="size-4 text-gold shrink-0 mt-1" />
@@ -408,13 +408,13 @@ export function VisitVisasPage() {
               href={WHATSAPP_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="btn-book inline-flex items-center gap-2 rounded-full bg-[#25D366] text-[#0F172A] px-6 py-3 text-sm font-bold"
+              className="btn-book inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-[#25D366] px-6 py-3 text-sm font-bold text-[var(--midnight)]"
             >
               <MessageCircle className="size-4" /> WhatsApp: +92 343 4762264
             </a>
             <Link
               to="/contact"
-              className="inline-flex items-center gap-2 rounded-full border border-gold/40 px-6 py-3 text-sm font-semibold hover:bg-gold/10 transition-colors"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md border border-border bg-card px-6 py-3 text-sm font-semibold text-foreground shadow-sm transition-colors hover:border-primary hover:bg-secondary"
             >
               Contact us <ArrowRight className="size-4" />
             </Link>

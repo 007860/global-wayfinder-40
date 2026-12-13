@@ -1,15 +1,126 @@
 // Dedicated per-country jobs landing pages (/jobs/turkey, /jobs/poland,
 // /jobs/albania) — exact-match SEO pages for "Turkey/Poland/Albania jobs for
-// Pakistani workers". These pages describe the work-permit service and
-// process only. They carry NO live job listings and NO JobPosting schema:
-// the October 2026 flyer offers are closed, and current openings, salary
-// and fees are confirmed on WhatsApp before any payment.
+// Pakistani workers". The October 2026 flyer offers are shown as poster-style
+// cards (same look as the Umrah package cards) but clearly badged CLOSED,
+// with an "Ask on WhatsApp" button instead of a booking button. There is NO
+// JobPosting schema: current openings, salary and fees are confirmed on
+// WhatsApp before any payment.
 import { Link } from "@tanstack/react-router";
+import { BadgeCheck, Briefcase, Image as ImageIcon, MessageCircle } from "lucide-react";
 import { TopUtilityStrip } from "@/components/TopUtilityStrip";
 import { BurgerMenu } from "@/components/BurgerMenu";
 import { SiteFooter } from "@/components/SiteFooter";
-import { type JobCountry } from "@/lib/job-offers";
+import { JOB_OFFERS, type JobCountry, type JobOffer } from "@/lib/job-offers";
 import { SITE_URL, LOGO_URL, breadcrumbLd, faqLd } from "@/lib/seo";
+
+/**
+ * Poster-style job card mirroring the Umrah package cards
+ * (white card, border #dfe5eb, navy text, gold accents). Every detail comes
+ * verbatim from the October 2026 flyer data in src/lib/job-offers.ts.
+ * Status is honest: these openings are CLOSED, so the button asks about
+ * current openings on WhatsApp rather than booking a closed offer.
+ */
+export function JobOfferCard({ offer }: { offer: JobOffer }) {
+  const waText = encodeURIComponent(
+    `Assalam-o-Alaikum, I saw the October 2026 opening "${offer.title}" (${offer.country}) on your website. I know that opening is closed — please tell me about current ${offer.country} job openings, salary and fees.`,
+  );
+  return (
+    <article className="flex flex-col rounded-md border border-border bg-card p-5 text-left shadow-sm transition-all hover:-translate-y-1 hover:border-primary">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <span className="text-sm font-semibold tracking-wide text-foreground">
+          {offer.flag} {offer.country.toUpperCase()}
+        </span>
+        <span className="rounded-md bg-accent px-2.5 py-1 text-[10px] font-bold tracking-widest text-gold-deep">
+          WORK PERMIT
+        </span>
+      </div>
+      <h3 className="font-display text-[22px] leading-snug text-foreground">{offer.title}</h3>
+      <p className="mt-2">
+        <span className="inline-flex items-center rounded-md border border-[#ecdc9f] bg-[#fdf8e7] px-2.5 py-1 text-[10px] font-bold tracking-widest text-[#5c4a08]">
+          OCTOBER 2026 OPENINGS CLOSED
+        </span>
+      </p>
+
+      <div className="mt-4 space-y-1.5">
+        {offer.roles.map((r) => (
+          <p key={r} className="flex items-start gap-2 text-sm text-foreground">
+            <Briefcase className="mt-0.5 size-4 shrink-0 text-gold" />
+            {r}
+          </p>
+        ))}
+      </div>
+
+      <div className="mt-4 rounded-md bg-secondary px-3 py-2.5">
+        <p className="text-[10px] font-bold tracking-widest text-muted-foreground">
+          SALARY (OCTOBER 2026 FLYER)
+        </p>
+        <p className="font-display text-xl tabular-nums text-gold-deep">{offer.salary}</p>
+        <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
+          Current openings, salary and fees are confirmed on WhatsApp before any payment.
+        </p>
+      </div>
+
+      {(offer.gender || offer.age) && (
+        <p className="mt-3 text-xs text-muted-foreground">
+          {[offer.gender, offer.age].filter(Boolean).join(" · ")}
+        </p>
+      )}
+      {offer.paymentPlan && (
+        <p className="mt-1.5 text-xs text-muted-foreground">
+          Payment plan (flyer): {offer.paymentPlan}
+        </p>
+      )}
+
+      <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1.5 border-t border-border pt-3">
+        {offer.benefits.map((b) => (
+          <span key={b} className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+            <BadgeCheck className="size-3.5 shrink-0 text-gold" />
+            {b}
+          </span>
+        ))}
+      </div>
+
+      {offer.note && (
+        <p className="mt-3 rounded-md border border-[#ecdc9f] bg-[#fdf8e7] p-2.5 text-[11px] leading-relaxed text-muted-foreground">
+          {offer.note}
+        </p>
+      )}
+
+      <div className="mt-auto flex flex-col gap-2 pt-4 sm:flex-row">
+        <a
+          href={`https://wa.me/923434762264?text=${waText}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="btn-book inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-md bg-[#25D366] px-4 py-2.5 text-sm font-bold text-[var(--midnight)]"
+        >
+          <MessageCircle className="size-4 shrink-0" />
+          Ask on WhatsApp
+        </a>
+        <a
+          href={offer.flyer}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md border border-border bg-card px-4 py-2.5 text-sm font-semibold text-foreground shadow-sm transition-colors hover:border-primary hover:bg-secondary"
+        >
+          <ImageIcon className="size-4 shrink-0" />
+          View Flyer
+        </a>
+      </div>
+    </article>
+  );
+}
+
+/** Grid of closed October 2026 offer cards; all countries, or one country. */
+export function JobOfferCards({ country }: { country?: JobCountry }) {
+  const list = country ? JOB_OFFERS.filter((o) => o.country === country) : JOB_OFFERS;
+  return (
+    <div className="grid gap-4 sm:grid-cols-2">
+      {list.map((o) => (
+        <JobOfferCard key={o.id} offer={o} />
+      ))}
+    </div>
+  );
+}
 
 type Step = { t: string; x: string };
 type Faq = { q: string; a: string };
@@ -257,20 +368,20 @@ export function CountryJobsPage({ country }: { country: JobCountry }) {
   const third = (Object.keys(COUNTRY_PAGES) as JobCountry[]).find((k) => k !== country && k !== sibling)!;
   const t = COUNTRY_PAGES[third];
   return (
-    <main className="min-h-screen">
+    <main className="min-h-screen bg-background text-foreground">
       <TopUtilityStrip />
       <BurgerMenu />
-      <section className="bg-[#0F172A] text-white px-4 sm:px-8 pt-24 pb-6 text-center">
-        <p className="text-[11px] tracking-[0.35em] text-[#D4AF37]">{c.kicker}</p>
-        <h1 className="font-display text-3xl sm:text-5xl mt-3 max-w-4xl mx-auto">{c.h1}</h1>
-        <p className="text-sm text-white/65 mt-4 max-w-2xl mx-auto">{c.intro}</p>
+      <section className="border-b border-border bg-mesh px-5 py-12 text-center text-foreground sm:px-8 sm:py-16">
+        <p className="text-[9px] font-bold tracking-[1.6px] text-gold">{c.kicker}</p>
+        <h1 className="mx-auto mt-3 max-w-4xl font-display text-[35px] font-medium leading-[1.16] sm:text-[44px]">{c.h1}</h1>
+        <p className="mx-auto mt-4 max-w-2xl text-sm leading-[1.85] text-muted-foreground">{c.intro}</p>
       </section>
-      <section className="bg-[#0F172A] text-white px-4 sm:px-8 pb-8">
-        <div className="max-w-3xl mx-auto rounded-2xl border border-[#D4AF37]/40 bg-[#D4AF37]/10 p-5 text-center">
-          <p className="font-semibold text-sm text-[#D4AF37]">
+      <section className="px-5 pb-12 pt-8 text-foreground sm:px-8">
+        <div className="mx-auto max-w-3xl rounded-md border border-[#ecdc9f] bg-[#fdf8e7] p-6 text-center shadow-sm">
+          <p className="text-sm font-bold text-[#5c4a08]">
             October 2026 openings are now closed
           </p>
-          <p className="text-sm text-white/70 mt-2">
+          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
             The job openings advertised in October 2026 are no longer available. New openings are
             announced on WhatsApp — message us with your preferred role and we will confirm the
             current openings, salary and fees before any payment.
@@ -278,76 +389,94 @@ export function CountryJobsPage({ country }: { country: JobCountry }) {
           <div className="mt-4">
             <a
               href="https://wa.me/923434762264?text=Assalam-o-Alaikum%2C%20I%20want%20to%20ask%20about%20current%20job%20openings%20abroad."
-              className="btn-book inline-flex rounded-full bg-[#25D366] text-[#0F172A] px-5 py-2.5 text-sm font-semibold"
+              className="btn-book inline-flex min-h-11 items-center justify-center rounded-md bg-[#25D366] px-5 py-2.5 text-sm font-bold text-[var(--midnight)]"
             >
               Ask About Current Openings on WhatsApp
             </a>
           </div>
         </div>
       </section>
-      <section className="bg-[#0F172A] text-white px-4 sm:px-8 pb-16">
-        <div className="max-w-3xl mx-auto space-y-10">
+      <section className="px-5 pb-12 text-foreground sm:px-8">
+        <div className="mx-auto max-w-5xl">
+          <div className="mb-6 text-center">
+            <p className="text-[9px] font-bold tracking-[1.6px] text-gold">
+              {country.toUpperCase()} WORK PERMITS · OCTOBER 2026 FLYERS
+            </p>
+            <h2 className="mt-2 font-display text-[29px] leading-tight text-foreground sm:text-[35px]">
+              {country} Job Openings — <span className="text-gold-gradient">October 2026 (Closed)</span>
+            </h2>
+            <p className="mx-auto mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">
+              These are the {country} openings we advertised in October 2026. They are now closed —
+              tap Ask on WhatsApp on any card and we will confirm the current openings, salary and
+              fees before any payment.
+            </p>
+          </div>
+          <JobOfferCards country={country} />
+        </div>
+      </section>
+      <section className="px-5 pb-12 text-foreground sm:px-8 sm:pb-[72px]">
+        <div className="mx-auto max-w-3xl space-y-10">
           <div>
-            <h2 className="font-display text-2xl text-[#D4AF37]">{c.salaryHeading}</h2>
-            <p className="text-sm text-white/65 mt-3">{c.salaryText}</p>
+            <h2 className="font-display text-[29px] leading-tight text-foreground sm:text-[35px]">{c.salaryHeading}</h2>
+            <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{c.salaryText}</p>
           </div>
           <div>
-            <h2 className="font-display text-2xl text-[#D4AF37]">{c.rolesHeading}</h2>
-            <p className="text-sm text-white/65 mt-3">{c.rolesText}</p>
+            <h2 className="font-display text-[29px] leading-tight text-foreground sm:text-[35px]">{c.rolesHeading}</h2>
+            <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{c.rolesText}</p>
           </div>
           <div>
-            <h2 className="font-display text-2xl text-[#D4AF37]">How to Apply — Step by Step</h2>
+            <h2 className="font-display text-[29px] leading-tight text-foreground sm:text-[35px]">How to Apply — Step by Step</h2>
             <div className="mt-4 space-y-3">
               {c.steps.map((step) => (
                 <div key={step.t}>
                   <p className="font-semibold text-sm">{step.t}</p>
-                  <p className="text-sm text-white/65 mt-0.5">{step.x}</p>
+                  <p className="mt-0.5 text-sm leading-relaxed text-muted-foreground">{step.x}</p>
                 </div>
               ))}
             </div>
           </div>
           <div>
-            <h2 className="font-display text-2xl text-[#D4AF37]">Frequently Asked Questions</h2>
+            <h2 className="font-display text-[29px] leading-tight text-foreground sm:text-[35px]">Frequently Asked Questions</h2>
             <div className="mt-4 space-y-5">
               {c.faqs.map((f) => (
                 <div key={f.q}>
                   <p className="font-semibold text-sm">{f.q}</p>
-                  <p className="text-sm text-white/65 mt-1">{f.a}</p>
+                  <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{f.a}</p>
                 </div>
               ))}
             </div>
           </div>
-          <div className="rounded-2xl border border-[#D4AF37]/40 bg-[#D4AF37]/10 p-5 text-center">
+          <div className="rounded-md border border-border bg-card p-6 text-center shadow-sm">
             <h2 className="font-display text-xl">Ready to apply? Talk to us on WhatsApp.</h2>
-            <p className="text-sm text-white/70 mt-2">
+            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
               Office 03434762264 · CEO 03257938125 · 78 E Block, Architect Engineering Housing
               Society, Lahore, Pakistan
             </p>
             <div className="mt-4 flex flex-wrap gap-3 justify-center">
               <a
                 href="https://wa.me/923434762264"
-                className="btn-book rounded-full bg-[#25D366] text-[#0F172A] px-5 py-2.5 text-sm font-semibold"
+                className="btn-book inline-flex min-h-11 items-center justify-center rounded-md bg-[#25D366] px-5 py-2.5 text-sm font-bold text-[var(--midnight)]"
               >
                 WhatsApp Office
               </a>
               <Link
                 to="/contact"
-                className="rounded-full border border-[#D4AF37] text-[#D4AF37] px-5 py-2.5 text-sm font-semibold"
+                className="inline-flex min-h-11 items-center justify-center rounded-md border border-border bg-card px-5 py-2.5 text-sm font-semibold text-foreground shadow-sm transition-colors hover:border-primary hover:bg-secondary"
               >
                 Visit Our Lahore Office
               </Link>
             </div>
-            <p className="mt-5 text-sm text-white/60">
+            <p className="mt-5 text-sm text-muted-foreground">
               Also explore:{" "}
-              <Link to={s.path} className="text-[#D4AF37] hover:underline">
+              <Link to={s.path} className="font-semibold text-gold hover:underline">
                 {s.breadcrumb} →
               </Link>{" "}
               ·{" "}
-              <Link to={t.path} className="text-[#D4AF37] hover:underline">
+              <Link to={t.path} className="font-semibold text-gold hover:underline">
                 {t.breadcrumb} →
               </Link>{" "}
               ·{" "}
-              <Link to="/jobs" className="text-[#D4AF37] hover:underline">
+              <Link to="/jobs" className="font-semibold text-gold hover:underline">
                 All jobs abroad →
               </Link>
             </p>

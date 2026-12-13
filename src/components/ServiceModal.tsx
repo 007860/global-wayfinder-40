@@ -42,25 +42,25 @@ export function ServiceModal({ service, onClose }: Props) {
 
   return (
     <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/70 backdrop-blur-md" onClick={close} />
-      <div className="relative w-full max-w-3xl glass rounded-2xl shadow-elev p-6 sm:p-10 max-h-[90vh] overflow-y-auto bg-[var(--midnight-light)]/95">
+      <div className="absolute inset-0 bg-[rgba(11,37,69,0.55)] backdrop-blur-sm" onClick={close} />
+      <div className="relative max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-md border border-border bg-card p-6 text-foreground shadow-elev sm:p-10">
         <button
           aria-label="Close"
           onClick={close}
-          className="absolute top-4 right-4 size-10 rounded-full glass flex items-center justify-center hover:bg-white/10 z-20"
+          className="absolute right-4 top-4 z-20 flex size-11 items-center justify-center rounded-md border border-border bg-card text-foreground shadow-sm transition-colors hover:bg-secondary"
         >
           <X className="size-5" />
         </button>
 
         {isUmrah ? (
           <div className="-mx-6 sm:-mx-10 -mt-6 sm:-mt-10">
-            <UmrahEngine />
+            <UmrahEngine embedded />
           </div>
         ) : !selected ? (
           <>
             <div className="mb-6">
               <p className="text-xs tracking-[0.3em] text-gold mb-2">STEP 1 OF 2</p>
-              <h2 className="text-3xl sm:text-4xl font-display">
+              <h2 className="font-display text-[29px] leading-tight sm:text-[35px]">
                 Select country for <span className="text-gold-gradient">{currentLabel}</span>
               </h2>
               <p className="text-muted-foreground mt-2 text-sm">

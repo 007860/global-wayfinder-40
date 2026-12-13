@@ -81,14 +81,14 @@ function BlogDetailPage() {
       <main className="min-h-screen">
         <TopUtilityStrip />
         <BurgerMenu />
-        <section className="max-w-3xl mx-auto px-6 pt-28 pb-24 text-center">
-          <h1 className="font-display text-4xl">Article not found</h1>
+        <section className="mx-auto max-w-3xl px-5 py-12 text-center sm:px-8 sm:py-[72px]">
+          <h1 className="font-display text-[35px] font-medium leading-[1.16]">Article not found</h1>
           <p className="mt-4 text-muted-foreground">
             This article doesn&apos;t exist or was removed.
           </p>
           <Link
             to="/blogs"
-            className="inline-flex items-center gap-2 mt-8 rounded-xl bg-gold-gradient text-[var(--midnight)] px-5 py-3 font-semibold"
+            className="mt-8 inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-gold-gradient px-5 py-3 font-semibold text-[var(--midnight)] shadow-gold transition-opacity hover:opacity-90"
           >
             <ArrowLeft className="size-4" /> Back to Travel Briefs
           </Link>
@@ -103,18 +103,18 @@ function BlogDetailPage() {
       <TopUtilityStrip />
       <BurgerMenu />
 
-      <article className="max-w-3xl mx-auto px-6 pt-24 pb-16">
+      <article className="mx-auto max-w-3xl px-5 py-12 sm:px-8 sm:py-16">
         <Link
           to="/blogs"
-          className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-gold mb-8"
+          className="mb-8 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-muted-foreground hover:text-gold"
         >
           <ArrowLeft className="size-4" /> Back to Travel Briefs
         </Link>
 
         {blog.country && (
-          <p className="text-xs tracking-[0.3em] text-gold mb-3">{blog.country.toUpperCase()}</p>
+          <p className="mb-3 text-[9px] font-bold tracking-[1.6px] text-gold">{blog.country.toUpperCase()}</p>
         )}
-        <h1 className="font-display text-4xl sm:text-5xl leading-tight">{blog.title}</h1>
+        <h1 className="font-display text-[35px] font-medium leading-[1.16] sm:text-[44px]">{blog.title}</h1>
         <p className="mt-4 flex items-center gap-2 text-sm text-muted-foreground">
           <Calendar className="size-4" />
           {new Date(blog.created_at).toLocaleDateString()}
@@ -131,21 +131,21 @@ function BlogDetailPage() {
           <img
             src={blog.cover_image}
             alt={blog.title}
-            className="mt-8 w-full aspect-[16/9] object-cover rounded-2xl border border-white/10"
+            className="mt-8 aspect-[16/9] w-full rounded-md border border-border object-cover"
           />
         )}
 
         <div className="mt-10 space-y-10">
           {blog.sections.map((s, i) => (
             <section key={i}>
-              <h2 className="font-display text-2xl sm:text-3xl text-gold-gradient mb-4">
+              <h2 className="mb-4 font-display text-2xl text-gold-gradient sm:text-[29px]">
                 {s.heading}
               </h2>
               {s.image && (
                 <img
                   src={s.image}
                   alt={s.heading}
-                  className="rounded-xl mb-4 w-full aspect-[16/9] object-cover"
+                  className="mb-4 aspect-[16/9] w-full rounded-md border border-border object-cover"
                   loading="lazy"
                 />
               )}
@@ -155,7 +155,7 @@ function BlogDetailPage() {
         </div>
 
         {/* Talk to a consultant */}
-        <section className="mt-14 rounded-2xl border border-gold/40 bg-[var(--midnight-light)]/60 p-6 sm:p-8">
+        <section className="mt-14 rounded-md border border-border bg-secondary p-6 sm:p-8">
           <h2 className="font-display text-2xl mb-2">Talk to a consultant</h2>
           <p className="text-sm text-muted-foreground mb-6">
             Questions about this guide? Message us and we will help you with the next step.
@@ -165,7 +165,7 @@ function BlogDetailPage() {
               href={WHATSAPP_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center justify-between gap-4 rounded-xl bg-gold-gradient text-[var(--midnight)] px-5 py-4 font-semibold hover:opacity-95 transition-opacity"
+              className="flex min-h-12 items-center justify-between gap-4 rounded-md bg-gold-gradient px-5 py-3.5 font-semibold text-[var(--midnight)] shadow-gold transition-opacity hover:opacity-90"
             >
               <span className="flex items-center gap-3">
                 <MessageCircle className="size-5" />
@@ -175,7 +175,7 @@ function BlogDetailPage() {
             </a>
             <a
               href={`mailto:${LEAD_EMAIL}`}
-              className="flex items-center justify-between gap-4 rounded-xl border border-gold/40 px-5 py-4 font-medium hover:bg-gold/10 transition-colors"
+              className="flex min-h-12 items-center justify-between gap-4 rounded-md border border-border bg-card px-5 py-3.5 font-semibold text-foreground shadow-sm transition-colors hover:border-primary hover:bg-secondary"
             >
               <span className="flex items-center gap-3">
                 <Mail className="size-5 text-gold" />
@@ -184,7 +184,7 @@ function BlogDetailPage() {
             </a>
           </div>
           <p className="mt-6 text-sm">
-            <Link to="/visit-visas" className="text-gold hover:underline">
+            <Link to="/visit-visas" className="font-semibold text-gold hover:underline">
               See all visit visa prices →
             </Link>
           </p>

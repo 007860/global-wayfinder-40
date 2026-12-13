@@ -51,7 +51,7 @@ export function SocialIcons({
           rel="noopener noreferrer"
           aria-label={name}
           className={cn(
-            "inline-flex items-center justify-center rounded-full p-2 text-gold transition-colors hover:text-gold-deep hover:bg-white/5",
+            "inline-flex size-11 items-center justify-center rounded-md border border-white/15 text-primary transition-colors hover:border-primary hover:bg-white/10 hover:text-primary",
             iconClassName
           )}
         >
@@ -101,7 +101,7 @@ function YouTubeIcon({ className }: { className?: string }) {
   );
 }
 
-function WhatsAppIcon({ className }: { className?: string }) {
+export function WhatsAppIcon({ className }: { className?: string }) {
   return (
     <svg
       className={className}

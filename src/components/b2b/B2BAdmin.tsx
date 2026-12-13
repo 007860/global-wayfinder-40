@@ -9,6 +9,7 @@ import {
   LogOut,
   MessageCircle,
   Plus,
+  Radio,
   ReceiptText,
   RefreshCw,
   Save,
@@ -21,6 +22,7 @@ import {
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { EnableNotifications } from "@/components/b2b/EnableNotifications";
+import { PulseAdminTab } from "@/components/b2b/Pulse";
 import { notifyB2B, playNotificationBeep } from "@/lib/push";
 import {
   B2B_AGENT_STATUS_LABELS,
@@ -46,6 +48,14 @@ import type {
   B2BRequestStatus,
   B2BRequestWithAgent,
 } from "@/lib/b2b";
+
+/* ------------------------------------------------------------------ */
+/* Layout fix: see B2BPortal.tsx — styles.css defines `.b2b-section`   */
+/* for the homepage promo band as a 2-column grid and the portal rule  */
+/* never resets `display`, so admin sections inherited that grid and   */
+/* squeezed content into one column. Force stacked block layout.       */
+/* ------------------------------------------------------------------ */
+const B2B_SECTION_STYLE = { display: "block" } as const;
 
 /* ------------------------------------------------------------------ */
 /* Small shared pieces                                                 */
@@ -1203,7 +1213,7 @@ function RequestsTab({
 /* Admin root                                                          */
 /* ------------------------------------------------------------------ */
 
-type AdminTab = "agents" | "rates" | "requests" | "vouchers";
+type AdminTab = "agents" | "rates" | "requests" | "pulse" | "vouchers";
 
 // Lazy so the self-contained studio app only downloads when an admin opens
 // the Voucher Studio tab.
@@ -1367,7 +1377,7 @@ export function B2BAdmin() {
   if (authLoading || (user && agentLoading && !agent)) {
     return (
       <div className="b2b-wrap">
-        <section className="b2b-section">
+        <section className="b2b-section" style={B2B_SECTION_STYLE}>
           <Spinner label="Loading B2B Admin Panel…" />
         </section>
       </div>
@@ -1465,7 +1475,7 @@ export function B2BAdmin() {
         </div>
       </section>
 
-      <section className="b2b-section b2b-section-tight">
+      <section className="b2b-section b2b-section-tight" style={B2B_SECTION_STYLE}>
         <div className="b2b-stat-grid">
           {stats.map((stat) => (
             <div key={stat.label} className="b2b-stat-card">
@@ -1517,6 +1527,15 @@ export function B2BAdmin() {
           <button
             type="button"
             role="tab"
+            aria-selected={tab === "pulse"}
+            className={tab === "pulse" ? "b2b-tab b2b-tab-active" : "b2b-tab"}
+            onClick={() => setTab("pulse")}
+          >
+            <Radio size={15} aria-hidden="true" /> Pulse
+          </button>
+          <button
+            type="button"
+            role="tab"
             aria-selected={tab === "vouchers"}
             className={tab === "vouchers" ? "b2b-tab b2b-tab-active" : "b2b-tab"}
             onClick={() => setTab("vouchers")}
@@ -1554,6 +1573,7 @@ export function B2BAdmin() {
             setNotice={setNotice}
           />
         ) : null}
+        {tab === "pulse" ? <PulseAdminTab createdBy={user.id} /> : null}
         {tab === "vouchers" ? (
           <Suspense fallback={<Spinner label="Loading Voucher Studio…" />}>
             <VoucherStudio />

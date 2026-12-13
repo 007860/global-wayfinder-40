@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { TopUtilityStrip } from "@/components/TopUtilityStrip";
 import { BurgerMenu } from "@/components/BurgerMenu";
 import { SiteFooter } from "@/components/SiteFooter";
 import { WHATSAPP_BASE, MEDICAL_EMAIL } from "@/lib/countries";
@@ -77,35 +78,40 @@ function MedicalPage() {
   const msg = encodeURIComponent("Assalam o Alaikum, I need a GAMCA / Wafid medical appointment.");
   return (
     <div className="min-h-screen bg-background">
+      <TopUtilityStrip />
       <BurgerMenu />
-      <main className="mx-auto max-w-5xl px-4 py-12 space-y-10">
-        <header>
-          <h1 className="font-serif text-3xl md:text-5xl text-foreground">GAMCA / Wafid Medical Appointments</h1>
-          <p className="mt-3 max-w-3xl text-muted-foreground">
+      <main>
+        <section className="border-b border-border bg-mesh">
+          <div className="mx-auto max-w-[1280px] px-5 py-12 sm:px-8 sm:py-16">
+            <p className="mb-4 text-[9px] font-bold tracking-[1.6px] text-gold">GULF MEDICAL · GAMCA / WAFID</p>
+            <h1 className="max-w-4xl font-display text-[35px] font-medium leading-[1.16] text-foreground sm:text-[44px]">GAMCA / Wafid Medical Appointments</h1>
+            <p className="mt-6 max-w-3xl text-sm leading-[1.85] text-muted-foreground sm:text-base">
             Gulf medical appointment booking for workers and visitors travelling to the GCC. We book only through
-            the official system — no one can promise a medical result or visa approval.
-          </p>
-        </header>
+              the official system — no one can promise a medical result or visa approval.
+            </p>
+          </div>
+        </section>
+        <div className="mx-auto max-w-[1280px] space-y-10 px-5 py-12 sm:px-8 sm:py-[72px]">
         <section>
-          <h2 className="font-serif text-2xl text-foreground">Countries covered</h2>
+          <h2 className="font-display text-[29px] leading-tight text-foreground sm:text-[35px]">Countries covered</h2>
           <ul className="mt-3 flex flex-wrap gap-2">
             {COUNTRIES.map((c) => (
-              <li key={c} className="rounded-full border border-border px-4 py-1 text-sm text-foreground">{c}</li>
+              <li key={c} className="inline-flex min-h-10 items-center rounded-md border border-border bg-card px-4 py-2 text-sm font-semibold text-foreground shadow-sm">{c}</li>
             ))}
           </ul>
         </section>
-        <section className="grid gap-8 md:grid-cols-2">
-          <div>
-            <h2 className="font-serif text-2xl text-foreground">Documents needed</h2>
+        <section className="grid gap-5 md:grid-cols-2">
+          <div className="rounded-md border border-border bg-card p-6 shadow-sm">
+            <h2 className="font-display text-[29px] leading-tight text-foreground sm:text-[35px]">Documents needed</h2>
             <ul className="mt-3 list-disc pl-5 text-muted-foreground space-y-1">{DOCS.map((d) => <li key={d}>{d}</li>)}</ul>
           </div>
-          <div>
-            <h2 className="font-serif text-2xl text-foreground">How it works</h2>
+          <div className="rounded-md border border-border bg-card p-6 shadow-sm">
+            <h2 className="font-display text-[29px] leading-tight text-foreground sm:text-[35px]">How it works</h2>
             <ol className="mt-3 list-decimal pl-5 text-muted-foreground space-y-1">{STEPS.map((s) => <li key={s}>{s}</li>)}</ol>
           </div>
         </section>
         <section>
-          <h2 className="font-serif text-2xl text-foreground">Frequently asked questions</h2>
+          <h2 className="font-display text-[29px] leading-tight text-foreground sm:text-[35px]">Frequently asked questions</h2>
           <div className="mt-4 space-y-5">
             {MEDICAL_FAQS.map((f) => (
               <div key={f.q}>
@@ -115,18 +121,19 @@ function MedicalPage() {
             ))}
           </div>
         </section>
-        <section className="rounded-xl border border-border bg-card p-6">
-          <h2 className="font-serif text-2xl text-foreground">Fees</h2>
+        <section className="rounded-md border border-border bg-card p-6 shadow-sm sm:p-8">
+          <h2 className="font-display text-[29px] leading-tight text-foreground sm:text-[35px]">Fees</h2>
           <p className="mt-2 text-muted-foreground">Rate on request — final quote on WhatsApp before any payment.</p>
           <p className="mt-2 text-muted-foreground">
             For medical appointments you can also email{" "}
-            <a href={`mailto:${MEDICAL_EMAIL}`} className="text-foreground underline">{MEDICAL_EMAIL}</a>.
+            <a href={`mailto:${MEDICAL_EMAIL}`} className="font-semibold text-gold underline">{MEDICAL_EMAIL}</a>.
           </p>
           <a href={`${WHATSAPP_BASE}?text=${msg}`} target="_blank" rel="noopener noreferrer"
-            className="mt-4 inline-block rounded-md bg-primary px-5 py-3 font-semibold text-primary-foreground transition hover:brightness-110 hover:scale-[1.02] active:scale-[0.97]">
+            className="btn-book mt-5 inline-flex min-h-11 items-center justify-center rounded-md bg-[#25D366] px-5 py-3 font-bold text-[var(--midnight)]">
             Book on WhatsApp
           </a>
         </section>
+        </div>
       </main>
       <SiteFooter />
     </div>

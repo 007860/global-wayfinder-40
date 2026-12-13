@@ -85,10 +85,10 @@ function AboutPage() {
       <BurgerMenu />
 
       {/* Header */}
-      <section className="border-b border-white/10 bg-mesh">
-        <div className="max-w-6xl mx-auto px-6 pt-28 pb-16">
-          <p className="text-xs tracking-[0.35em] text-gold mb-4">ABOUT US · SINCE 2015</p>
-          <h1 className="font-display text-4xl sm:text-6xl leading-tight max-w-3xl">
+      <section className="border-b border-border bg-mesh">
+        <div className="mx-auto max-w-[1280px] px-5 py-12 sm:px-8 sm:py-16">
+          <p className="mb-4 text-[9px] font-bold tracking-[1.6px] text-gold">ABOUT US · SINCE 2015</p>
+          <h1 className="max-w-3xl font-display text-[35px] font-medium leading-[1.16] sm:text-[44px]">
             The people behind{" "}
             <span className="text-gold-gradient">{BRAND_NAME}</span>.
           </h1>
@@ -101,7 +101,7 @@ function AboutPage() {
       </section>
 
       {/* Executive editorial cards */}
-      <section className="max-w-6xl mx-auto px-6 py-20 space-y-24">
+      <section className="mx-auto max-w-[1280px] space-y-16 px-5 py-12 sm:px-8 sm:py-[72px]">
         {EXECUTIVES.map((exec, i) => (
           <article
             key={exec.name}
@@ -112,8 +112,8 @@ function AboutPage() {
             {/* Portrait */}
             <div className="md:col-span-5">
               <div className="relative mx-auto max-w-sm">
-                <div className="absolute -inset-2 bg-gold-gradient opacity-20 blur-2xl rounded-3xl" />
-                <div className="relative overflow-hidden rounded-3xl border border-white/10 shadow-elev bg-[var(--midnight-light)]">
+                <div className="absolute -inset-2 rounded-md bg-gold-gradient opacity-20 blur-2xl" />
+                <div className="relative overflow-hidden rounded-md border border-border bg-card shadow-elev">
                   <img
                     src={exec.photo}
                     alt={`${exec.name} — ${exec.title} at AL BAHR HORIZON TRAVELS AND CONSULTANTS`}
@@ -124,15 +124,15 @@ function AboutPage() {
                     decoding="async"
                     className="w-full h-auto aspect-square object-cover"
                   />
-                  <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-[var(--midnight)] to-transparent pointer-events-none" />
+                  <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-[rgba(11,37,69,0.45)] to-transparent" />
                 </div>
               </div>
             </div>
 
             {/* Message */}
             <div className="md:col-span-7">
-              <p className="text-[11px] tracking-[0.3em] text-gold mb-4">{exec.eyebrow}</p>
-              <h2 className="font-display text-3xl sm:text-4xl leading-tight">
+              <p className="mb-4 text-[9px] font-bold tracking-[1.6px] text-gold">{exec.eyebrow}</p>
+              <h2 className="font-display text-[29px] leading-tight sm:text-[35px]">
                 {exec.name}
               </h2>
               <p className="mt-2 text-sm text-muted-foreground tracking-wide">
@@ -148,9 +148,9 @@ function AboutPage() {
       </section>
 
       {/* Bottom actionable links */}
-      <section className="border-t border-white/10 bg-[var(--midnight-light)]/60">
-        <div className="max-w-6xl mx-auto px-6 py-16">
-          <p className="text-xs tracking-[0.3em] text-gold mb-6">CONTINUE · QUICK ACCESS</p>
+      <section className="border-t border-border bg-secondary">
+        <div className="mx-auto max-w-[1280px] px-5 py-12 sm:px-8 sm:py-[72px]">
+          <p className="mb-6 text-[9px] font-bold tracking-[1.6px] text-gold">CONTINUE · QUICK ACCESS</p>
           <div className="grid md:grid-cols-2 gap-10">
             {/* Service quick links */}
             <div>
@@ -185,7 +185,7 @@ function AboutPage() {
                   href={WHATSAPP_URL}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="group flex items-center justify-between gap-4 rounded-xl bg-gold-gradient text-[var(--midnight)] px-5 py-4 font-semibold shadow-gold hover:opacity-95 transition-opacity"
+                  className="group flex min-h-12 items-center justify-between gap-4 rounded-md bg-gold-gradient px-5 py-3.5 font-semibold text-[var(--midnight)] shadow-gold transition-opacity hover:opacity-90"
                 >
                   <span className="flex items-center gap-3">
                     <MessageCircle className="size-5" />
@@ -197,7 +197,7 @@ function AboutPage() {
                 </a>
                 <a
                   href={`mailto:${LEAD_EMAIL}`}
-                  className="group flex items-center justify-between gap-4 rounded-xl border border-gold/40 px-5 py-4 font-medium hover:bg-gold/10 transition-colors"
+                  className="group flex min-h-12 items-center justify-between gap-4 rounded-md border border-border bg-card px-5 py-3.5 font-semibold text-foreground shadow-sm transition-colors hover:border-primary hover:bg-secondary"
                 >
                   <span className="flex items-center gap-3 text-foreground">
                     <Mail className="size-5 text-gold" />
@@ -234,7 +234,7 @@ function ServiceLink({
       <Link
         to={to}
         hash={hash}
-        className="group flex items-center gap-3 rounded-lg border border-white/10 bg-[var(--midnight)]/40 px-4 py-3 text-sm hover:border-gold/50 hover:bg-gold/5 transition-all"
+        className="group flex min-h-11 items-center gap-3 rounded-md border border-border bg-card px-4 py-3 text-sm font-semibold text-foreground shadow-sm transition-all hover:border-primary hover:bg-secondary"
       >
         <span className="text-gold">{icon}</span>
         <span className="flex-1">{label}</span>

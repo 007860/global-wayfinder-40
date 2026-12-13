@@ -27,12 +27,12 @@ export function StudyAbroadService() {
   return (
     <section
       id="study-abroad"
-      className="border-t border-white/10 bg-[var(--midnight-light)]/40"
+      className="border-t border-border bg-secondary"
       aria-labelledby="study-abroad-heading"
     >
-      <div className="max-w-6xl mx-auto px-6 py-24">
-        <p className="text-xs tracking-[0.3em] text-gold mb-3">04 — STUDY ABROAD</p>
-        <h2 id="study-abroad-heading" className="font-display text-4xl sm:text-5xl max-w-3xl">
+      <div className="mx-auto max-w-[1280px] px-5 py-12 sm:px-8 sm:py-[72px]">
+        <p className="text-[9px] font-bold tracking-[1.6px] text-gold mb-3">04 — STUDY ABROAD</p>
+        <h2 id="study-abroad-heading" className="max-w-3xl font-display text-[35px] font-medium leading-[1.16] sm:text-[44px]">
           <span className="text-gold-gradient">Study Abroad</span> &amp; University Admissions
         </h2>
         <p className="mt-4 max-w-2xl text-muted-foreground">
@@ -44,7 +44,7 @@ export function StudyAbroadService() {
           {SUB_SERVICES.map(({ icon: Icon, title, detail }) => (
             <div
               key={title}
-              className="glass rounded-2xl border border-white/10 p-6 hover:border-gold/40 transition-colors"
+              className="bg-card shadow-sm rounded-md border border-border p-6 hover:border-primary transition-colors"
             >
               <Icon className="size-6 text-gold" strokeWidth={2.2} />
               <h3 className="mt-4 font-display text-xl">{title}</h3>
@@ -52,7 +52,7 @@ export function StudyAbroadService() {
             </div>
           ))}
 
-          <div className="glass rounded-2xl border border-gold/30 p-6 flex flex-col justify-between">
+          <div className="bg-card shadow-sm rounded-md border border-border p-6 flex flex-col justify-between">
             <div>
               <GraduationCap className="size-6 text-gold" strokeWidth={2.2} />
               <h3 className="mt-4 font-display text-xl">Free eligibility check</h3>
@@ -64,7 +64,7 @@ export function StudyAbroadService() {
               href={WA_LINK}
               target="_blank"
               rel="noopener noreferrer"
-              className="mt-6 inline-flex items-center justify-center gap-2 rounded-full bg-gold-gradient text-[var(--midnight)] px-6 py-3 text-sm font-bold hover:opacity-90 transition-opacity shadow-elev"
+              className="mt-6 inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-primary px-6 py-3 text-sm font-bold text-[var(--midnight)] shadow-gold transition-opacity hover:opacity-90"
             >
               <MessageCircle className="size-4 shrink-0" />
               Get Free Assessment
@@ -77,7 +77,7 @@ export function StudyAbroadService() {
             <Link
               key={d.slug}
               to={d.route as "/study-in-italy"}
-              className="glass rounded-full px-5 py-2.5 flex items-center gap-2 text-sm font-medium hover:bg-white/10 hover:border-gold/40 transition-colors"
+              className="flex min-h-11 items-center gap-2 rounded-md border border-border bg-card px-5 py-2.5 text-sm font-semibold text-foreground shadow-sm transition-colors hover:border-primary hover:bg-background"
             >
               <span className="text-base leading-none">{d.flag}</span>
               {d.title}

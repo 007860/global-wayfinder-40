@@ -164,24 +164,24 @@ export function UmrahPackages() {
     <section
       id="umrah-packages"
       aria-labelledby="umrah-heading"
-      className="relative border-y border-gold/20 bg-[#0A192F]"
+      className="relative border-y border-border bg-secondary"
     >
       <div
         aria-hidden
         className="absolute inset-0 opacity-40 pointer-events-none"
         style={{
           background:
-            "radial-gradient(1200px 400px at 20% 0%, rgba(245,194,107,0.10), transparent 60%), radial-gradient(1000px 500px at 100% 100%, rgba(30,58,95,0.6), transparent 60%)",
+            "radial-gradient(1200px 400px at 20% 0%, rgba(212,175,55,0.14), transparent 60%), radial-gradient(1000px 500px at 100% 100%, rgba(237,241,245,0.9), transparent 60%)",
         }}
       />
-      <div className="relative max-w-6xl mx-auto px-6 py-20">
+      <div className="relative mx-auto max-w-[1280px] px-5 py-12 sm:px-8 sm:py-[72px]">
         <div className="text-center mb-10">
-          <p className="text-xs tracking-[0.35em] text-gold mb-3">
+          <p className="mb-3 text-[9px] font-bold tracking-[1.6px] text-gold">
             LIMITED · UMRAH SEASON 2026
           </p>
           <h2
             id="umrah-heading"
-            className="font-display text-4xl sm:text-5xl"
+            className="font-display text-[35px] font-medium leading-[1.16] sm:text-[44px]"
           >
             <span className="text-gold-gradient">Umrah Packages</span> &amp; Flight Groups
           </h2>
@@ -193,7 +193,7 @@ export function UmrahPackages() {
 
         {/* Tabs */}
         <div className="flex justify-center mb-8">
-          <div className="inline-flex glass rounded-full p-1 border border-gold/30">
+          <div className="inline-flex max-w-full rounded-md border border-border bg-card p-1 shadow-sm">
             <TabButton
               active={tab === "saudia"}
               onClick={() => setTab("saudia")}
@@ -210,9 +210,9 @@ export function UmrahPackages() {
         {tab === "saudia" ? <SaudiaTab /> : <AirSialTab />}
 
         {/* Persistent action footer */}
-        <div className="mt-12 rounded-2xl border border-gold/30 bg-[#112240]/80 p-6 sm:p-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
+        <div className="mt-12 rounded-md border border-border bg-card p-6 sm:p-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
           <div className="min-w-0">
-            <p className="text-xs tracking-[0.3em] text-gold mb-2">BOOK IN PERSON</p>
+            <p className="text-[9px] font-bold tracking-[1.6px] text-gold mb-2">BOOK IN PERSON</p>
             <p className="flex items-start gap-2 text-sm text-foreground">
               <MapPin className="size-4 text-gold shrink-0 mt-0.5" />
               <span>{ADDRESS}</span>
@@ -222,7 +222,7 @@ export function UmrahPackages() {
             href={WHATSAPP}
             target="_blank"
             rel="noopener noreferrer"
-            className="btn-book shrink-0 inline-flex items-center gap-2 rounded-full bg-[#25D366] text-white font-semibold px-6 py-3 shadow-elev whitespace-nowrap"
+            className="btn-book inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-md bg-[#25D366] px-6 py-3 font-bold text-[var(--midnight)] shadow-elev"
           >
             <MessageCircle className="size-5" />
             Book on WhatsApp
@@ -246,7 +246,7 @@ function TabButton({
     <button
       type="button"
       onClick={onClick}
-      className={`px-5 sm:px-6 py-2.5 text-xs sm:text-sm font-semibold rounded-full transition-colors ${
+      className={`min-h-11 rounded-md px-5 py-2.5 text-xs font-semibold transition-colors sm:px-6 sm:text-sm ${
         active
           ? "bg-gold-gradient text-[var(--midnight)] shadow-gold"
           : "text-muted-foreground hover:text-gold"
@@ -261,14 +261,14 @@ function SaudiaTab() {
   return (
     <div>
       <div className="text-center mb-6">
-        <p className="text-xs tracking-[0.3em] text-gold">
+        <p className="text-[9px] font-bold tracking-[1.6px] text-gold">
           LHE ✈ JED ✈ LHE · SAUDI AIRLINES
         </p>
       </div>
 
       {/* Universal inclusions */}
-      <div className="mb-8 rounded-2xl border border-gold/25 bg-[#112240]/60 p-5">
-        <p className="text-[11px] tracking-[0.3em] text-gold mb-4 text-center">
+      <div className="mb-8 rounded-md border border-border bg-card p-5">
+        <p className="mb-4 text-center text-[9px] font-bold tracking-[1.6px] text-gold">
           UNIVERSAL INCLUSIONS
         </p>
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
@@ -277,7 +277,7 @@ function SaudiaTab() {
               key={label}
               className="flex flex-col items-center text-center gap-2"
             >
-              <div className="size-10 rounded-full bg-gold/10 border border-gold/30 grid place-items-center">
+              <div className="size-10 rounded-full bg-accent border border-border grid place-items-center">
                 <Icon className="size-5 text-gold" strokeWidth={2.2} />
               </div>
               <span className="text-xs text-foreground">{label}</span>
@@ -295,7 +295,7 @@ function SaudiaTab() {
 
       {/* Fixed dates */}
       <div className="mt-10">
-        <p className="text-xs tracking-[0.3em] text-gold text-center mb-5">
+        <p className="text-[9px] font-bold tracking-[1.6px] text-gold text-center mb-5">
           FIXED DATE SLOTS
         </p>
         <div className="grid md:grid-cols-2 gap-6">
@@ -329,7 +329,7 @@ function PackageCard({
   rows: Row[];
 }) {
   return (
-    <div className="relative rounded-2xl border border-gold/30 bg-gradient-to-b from-[#112240]/90 to-[#0A192F] p-6 shadow-elev">
+    <div className="relative rounded-md border border-border bg-card p-6 shadow-sm">
       <div className="flex items-start justify-between gap-3 mb-4">
         <div className="min-w-0">
           <h3 className="font-display text-xl text-gold-gradient truncate">
@@ -362,7 +362,7 @@ function PackageCard({
         </p>
       </div>
 
-      <div className="border-t border-white/10 pt-4">
+      <div className="border-t border-border pt-4">
         <div className="grid grid-cols-2 gap-2">
           {rows.map((r) => (
             <button
@@ -377,7 +377,7 @@ function PackageCard({
                   `Price: ${r.value}`,
                 ].filter(Boolean))
               }
-              className="text-left rounded-lg bg-[#0A192F] border border-white/5 px-3 py-2.5 hover:border-gold/60 hover:bg-[#0d2140] transition-colors cursor-pointer group"
+              className="text-left rounded-md bg-secondary border border-border px-3 py-2.5 hover:border-primary hover:bg-secondary transition-colors cursor-pointer group"
             >
               <div className="text-[10px] tracking-[0.2em] text-muted-foreground uppercase flex items-center gap-1">
                 <Users className="size-3 text-gold" /> {r.label}
@@ -404,14 +404,14 @@ function AirSialTab() {
   return (
     <div>
       <div className="text-center mb-6">
-        <p className="text-xs tracking-[0.3em] text-gold">
+        <p className="text-[9px] font-bold tracking-[1.6px] text-gold">
           AIRSIAL · LOWEST GROUP RATES
         </p>
       </div>
 
       {/* Amenities */}
-      <div className="mb-8 rounded-2xl border border-gold/25 bg-[#112240]/60 p-5">
-        <p className="text-[11px] tracking-[0.3em] text-gold mb-4 text-center">
+      <div className="mb-8 rounded-md border border-border bg-card p-5">
+        <p className="mb-4 text-center text-[9px] font-bold tracking-[1.6px] text-gold">
           FLIGHT AMENITIES
         </p>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
@@ -420,7 +420,7 @@ function AirSialTab() {
               key={label}
               className="flex flex-col items-center text-center gap-2"
             >
-              <div className="size-10 rounded-full bg-gold/10 border border-gold/30 grid place-items-center">
+              <div className="size-10 rounded-full bg-accent border border-border grid place-items-center">
                 <Icon className="size-5 text-gold" strokeWidth={2.2} />
               </div>
               <span className="text-xs text-foreground">{label}</span>
@@ -434,10 +434,10 @@ function AirSialTab() {
         {AIRSIAL_GROUPS.map((g, i) => (
           <div
             key={i}
-            className="relative rounded-2xl border border-gold/25 bg-[#112240]/80 p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 hover:border-gold/60 transition-colors"
+            className="relative rounded-md border border-border bg-card p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 hover:border-primary transition-colors"
           >
             {g.badge && (
-              <span className="absolute -top-2 right-4 text-[10px] tracking-widest font-bold px-2.5 py-1 rounded-full bg-red-500 text-white shadow-elev">
+              <span className="absolute -top-2 right-4 text-[10px] tracking-widest font-bold px-2.5 py-1 rounded-full bg-[#b3261e] text-white shadow-elev">
                 {g.badge.toUpperCase()}
               </span>
             )}
@@ -478,7 +478,7 @@ function AirSialTab() {
                     `Price: ${g.price}`,
                   ])
                 }
-                className="btn-book inline-flex items-center gap-1.5 rounded-full bg-[#25D366] text-white text-xs font-semibold px-3.5 py-2 whitespace-nowrap"
+                className="btn-book inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-md bg-[#25D366] px-3.5 py-2 text-xs font-bold text-[var(--midnight)]"
               >
                 <MessageCircle className="size-3.5" />
                 Book Now

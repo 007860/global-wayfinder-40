@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { TopUtilityStrip } from "@/components/TopUtilityStrip";
 import { BurgerMenu } from "@/components/BurgerMenu";
 import { SiteFooter } from "@/components/SiteFooter";
+import { JobOfferCards } from "@/components/CountryJobsPage";
 import { SITE_URL, LOGO_URL, faqLd } from "@/lib/seo";
 
 export const Route = createFileRoute("/jobs")({
@@ -67,29 +68,29 @@ export const Route = createFileRoute("/jobs")({
 
 function JobsPage() {
   return (
-    <main className="min-h-screen">
+    <main className="min-h-screen bg-background text-foreground">
       <TopUtilityStrip />
       <BurgerMenu />
-      <section className="bg-[#0F172A] text-white px-4 sm:px-8 pt-24 pb-6 text-center">
-        <p className="text-[11px] tracking-[0.35em] text-[#D4AF37]">
+      <section className="border-b border-border bg-mesh px-5 py-12 text-center text-foreground sm:px-8 sm:py-16">
+        <p className="text-[9px] font-bold tracking-[1.6px] text-gold">
           OVERSEAS JOBS · WORK PERMITS · 2026
         </p>
-        <h1 className="font-display text-3xl sm:text-5xl mt-3 max-w-4xl mx-auto">
-          Jobs Abroad for Pakistanis — <span className="text-[#D4AF37]">Work Permits</span> in
+        <h1 className="mx-auto mt-3 max-w-4xl font-display text-[35px] font-medium leading-[1.16] sm:text-[44px]">
+          Jobs Abroad for Pakistanis — <span className="text-gold-gradient">Work Permits</span> in
           Turkey, Poland &amp; Albania
         </h1>
-        <p className="text-sm text-white/65 mt-4 max-w-2xl mx-auto">
+        <p className="mx-auto mt-4 max-w-2xl text-sm leading-[1.85] text-muted-foreground">
           We arrange legal work permits for Pakistani workers in Turkey, Poland and Albania —
           documents, work permit and visa, guided step by step from our Lahore office. Current
           openings, salary and fees are confirmed on WhatsApp before any payment.
         </p>
       </section>
-      <section className="bg-[#0F172A] text-white px-4 sm:px-8 pb-8">
-        <div className="max-w-3xl mx-auto rounded-2xl border border-[#D4AF37]/40 bg-[#D4AF37]/10 p-5 text-center">
-          <p className="font-semibold text-sm text-[#D4AF37]">
+      <section className="px-5 pb-12 pt-8 text-foreground sm:px-8">
+        <div className="mx-auto max-w-3xl rounded-md border border-[#ecdc9f] bg-[#fdf8e7] p-6 text-center shadow-sm">
+          <p className="text-sm font-bold text-[#5c4a08]">
             October 2026 openings are now closed
           </p>
-          <p className="text-sm text-white/70 mt-2">
+          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
             The job openings advertised in October 2026 are no longer available. New openings are
             announced on WhatsApp — message us with your preferred country and role and we will
             confirm the current openings, salary and fees before any payment.
@@ -97,11 +98,29 @@ function JobsPage() {
           <div className="mt-4">
             <a
               href="https://wa.me/923434762264?text=Assalam-o-Alaikum%2C%20I%20want%20to%20ask%20about%20current%20job%20openings%20abroad."
-              className="btn-book inline-flex rounded-full bg-[#25D366] text-[#0F172A] px-5 py-2.5 text-sm font-semibold"
+              className="btn-book inline-flex min-h-11 items-center justify-center rounded-md bg-[#25D366] px-5 py-2.5 text-sm font-bold text-[var(--midnight)]"
             >
               Ask About Current Openings on WhatsApp
             </a>
           </div>
+        </div>
+      </section>
+      <section className="px-5 pb-12 text-foreground sm:px-8">
+        <div className="mx-auto max-w-5xl">
+          <div className="mb-6 text-center">
+            <p className="text-[9px] font-bold tracking-[1.6px] text-gold">
+              TURKEY · POLAND · ALBANIA — OCTOBER 2026 FLYERS
+            </p>
+            <h2 className="mt-2 font-display text-[29px] leading-tight text-foreground sm:text-[35px]">
+              Job Openings — <span className="text-gold-gradient">October 2026 (Closed)</span>
+            </h2>
+            <p className="mx-auto mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">
+              These are the openings we advertised in October 2026, with the salary and benefits
+              from each official flyer. They are now closed — tap Ask on WhatsApp on any card and
+              we will confirm the current openings, salary and fees before any payment.
+            </p>
+          </div>
+          <JobOfferCards />
         </div>
       </section>
       <JobsContent />
@@ -154,40 +173,40 @@ const FAQS = [
 
 function JobsContent() {
   return (
-    <section className="bg-[#0F172A] text-white px-4 sm:px-8 pb-16">
-      <div className="max-w-3xl mx-auto space-y-10">
+    <section className="px-5 pb-12 text-foreground sm:px-8 sm:pb-[72px]">
+      <div className="mx-auto max-w-3xl space-y-10">
         <div>
-          <h2 className="font-display text-2xl text-[#D4AF37]">
+          <h2 className="font-display text-[29px] leading-tight text-foreground sm:text-[35px]">
             How to Apply for Jobs Abroad from Pakistan
           </h2>
           <div className="mt-4 space-y-3">
             {APPLY_STEPS.map((s) => (
               <div key={s.title}>
                 <p className="font-semibold text-sm">{s.title}</p>
-                <p className="text-sm text-white/65 mt-0.5">{s.text}</p>
+                <p className="mt-0.5 text-sm leading-relaxed text-muted-foreground">{s.text}</p>
               </div>
             ))}
           </div>
         </div>
 
         <div>
-          <h2 className="font-display text-2xl text-[#D4AF37]">Turkey Jobs for Pakistani Workers</h2>
-          <p className="text-sm text-white/65 mt-3">
+          <h2 className="font-display text-[29px] leading-tight text-foreground sm:text-[35px]">Turkey Jobs for Pakistani Workers</h2>
+          <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
             Turkey work permits for Pakistani workers — garments factory, packing and general
             worker roles on a legal work permit, arranged from Pakistan. The current openings,
             salary, benefits and contract are confirmed on WhatsApp before any payment.
           </p>
           <Link
             to="/jobs/turkey"
-            className="mt-3 inline-flex text-sm font-semibold text-[#D4AF37] hover:underline"
+            className="mt-3 inline-flex min-h-10 items-center text-sm font-semibold text-gold hover:underline"
           >
             See the Turkey work permit process →
           </Link>
         </div>
 
         <div>
-          <h2 className="font-display text-2xl text-[#D4AF37]">Poland Work Permit for Pakistanis</h2>
-          <p className="text-sm text-white/65 mt-3">
+          <h2 className="font-display text-[29px] leading-tight text-foreground sm:text-[35px]">Poland Work Permit for Pakistanis</h2>
+          <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
             Our Poland work permit covers agriculture, restaurant work, warehouse packing and
             construction — plus a professional track for engineers, IT persons and bankers. The
             current openings, salary, benefits and payment plan are confirmed on WhatsApp before
@@ -195,15 +214,15 @@ function JobsContent() {
           </p>
           <Link
             to="/jobs/poland"
-            className="mt-3 inline-flex text-sm font-semibold text-[#D4AF37] hover:underline"
+            className="mt-3 inline-flex min-h-10 items-center text-sm font-semibold text-gold hover:underline"
           >
             See the Poland work permit process →
           </Link>
         </div>
 
         <div>
-          <h2 className="font-display text-2xl text-[#D4AF37]">Albania Jobs for Pakistani Workers</h2>
-          <p className="text-sm text-white/65 mt-3">
+          <h2 className="font-display text-[29px] leading-tight text-foreground sm:text-[35px]">Albania Jobs for Pakistani Workers</h2>
+          <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
             Albania work permits for Pakistani workers — parlor and hair camp, cleaner, helper,
             restaurant, bar and coffee attendant and general worker roles on a legal work permit.
             The current openings, salary and benefits are confirmed on WhatsApp before any
@@ -211,44 +230,44 @@ function JobsContent() {
           </p>
           <Link
             to="/jobs/albania"
-            className="mt-3 inline-flex text-sm font-semibold text-[#D4AF37] hover:underline"
+            className="mt-3 inline-flex min-h-10 items-center text-sm font-semibold text-gold hover:underline"
           >
             See the Albania work permit process →
           </Link>
         </div>
 
         <div>
-          <h2 className="font-display text-2xl text-[#D4AF37]">
+          <h2 className="font-display text-[29px] leading-tight text-foreground sm:text-[35px]">
             Frequently Asked Questions — Jobs Abroad for Pakistanis
           </h2>
           <div className="mt-4 space-y-5">
             {FAQS.map((f) => (
               <div key={f.q}>
                 <p className="font-semibold text-sm">{f.q}</p>
-                <p className="text-sm text-white/65 mt-1">{f.a}</p>
+                <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{f.a}</p>
               </div>
             ))}
           </div>
         </div>
 
-        <div className="rounded-2xl border border-[#D4AF37]/40 bg-[#D4AF37]/10 p-5 text-center">
+        <div className="rounded-md border border-border bg-card p-6 text-center shadow-sm">
           <h2 className="font-display text-xl">
             Ready to apply for a job abroad? Talk to us on WhatsApp.
           </h2>
-          <p className="text-sm text-white/70 mt-2">
+          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
             Office 03434762264 · CEO 03257938125 · 78 E Block, Architect Engineering Housing
             Society, Lahore, Pakistan
           </p>
           <div className="mt-4 flex flex-wrap gap-3 justify-center">
             <a
               href="https://wa.me/923434762264"
-              className="btn-book rounded-full bg-[#25D366] text-[#0F172A] px-5 py-2.5 text-sm font-semibold"
+              className="btn-book inline-flex min-h-11 items-center justify-center rounded-md bg-[#25D366] px-5 py-2.5 text-sm font-bold text-[var(--midnight)]"
             >
               WhatsApp Office
             </a>
             <Link
               to="/contact"
-              className="rounded-full border border-[#D4AF37] text-[#D4AF37] px-5 py-2.5 text-sm font-semibold"
+              className="inline-flex min-h-11 items-center justify-center rounded-md border border-border bg-card px-5 py-2.5 text-sm font-semibold text-foreground shadow-sm transition-colors hover:border-primary hover:bg-secondary"
             >
               Visit Our Lahore Office
             </Link>

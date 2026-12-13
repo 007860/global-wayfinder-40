@@ -116,18 +116,18 @@ async function sendLeadEmail(lead: Lead) {
   const fileText = buildLeadFile(lead);
 
   const row = (label: string, value: string) =>
-    `<tr><td style="padding:6px 0;color:#94a3b8;width:42%">${escapeHtml(label)}</td><td>${escapeHtml(value)}</td></tr>`;
+    `<tr><td style="padding:6px 0;color:#647184;width:42%">${escapeHtml(label)}</td><td>${escapeHtml(value)}</td></tr>`;
 
   const extraRows = lead.extras.map((e) => row(e.label, dash(e.value))).join("");
 
-  const html = `<!doctype html><html><body style="font-family:Arial,sans-serif;background:#0A192F;color:#fff;padding:24px">
-    <div style="max-width:640px;margin:auto;background:#112240;border-radius:12px;padding:28px">
-      <p style="color:#F5C26B;letter-spacing:3px;font-size:11px;margin:0 0 4px">AL-BAHR TRAVELS — NEW LEAD</p>
-      <h2 style="color:#fff;margin:0 0 16px">${escapeHtml(svc)}</h2>
-      <p style="color:#cbd5e1;margin:0 0 16px">Full details attached as <b>${escapeHtml(fileName)}</b>.</p>
+  const html = `<!doctype html><html><body style="font-family:Arial,sans-serif;background:#f7f8fa;color:#0b2545;padding:24px">
+    <div style="max-width:640px;margin:auto;background:#ffffff;border:1px solid #dfe5eb;border-top:3px solid #d4af37;border-radius:6px;padding:28px">
+      <p style="color:#876715;letter-spacing:3px;font-size:11px;margin:0 0 4px">AL-BAHR TRAVELS — NEW LEAD</p>
+      <h2 style="color:#0b2545;margin:0 0 16px">${escapeHtml(svc)}</h2>
+      <p style="color:#647184;margin:0 0 16px">Full details attached as <b>${escapeHtml(fileName)}</b>.</p>
 
-      <h3 style="color:#F5C26B;font-size:13px;letter-spacing:2px;margin:18px 0 8px;text-transform:uppercase">Client</h3>
-      <table style="width:100%;border-collapse:collapse;color:#fff;font-size:14px">
+      <h3 style="color:#876715;font-size:13px;letter-spacing:2px;margin:18px 0 8px;text-transform:uppercase">Client</h3>
+      <table style="width:100%;border-collapse:collapse;color:#0b2545;font-size:14px">
         ${row("Client Name", `${lead.first_name} ${lead.last_name}`)}
         ${row("Client Email", lead.email)}
         ${row("Phone Number", lead.phone)}
@@ -135,8 +135,8 @@ async function sendLeadEmail(lead: Lead) {
         ${row("Booking Target", lead.target_country)}
       </table>
 
-      <h3 style="color:#F5C26B;font-size:13px;letter-spacing:2px;margin:18px 0 8px;text-transform:uppercase">Travel Documents</h3>
-      <table style="width:100%;border-collapse:collapse;color:#fff;font-size:14px">
+      <h3 style="color:#876715;font-size:13px;letter-spacing:2px;margin:18px 0 8px;text-transform:uppercase">Travel Documents</h3>
+      <table style="width:100%;border-collapse:collapse;color:#0b2545;font-size:14px">
         ${row("Passport Number", dash(lead.passport_number))}
         ${row("Passport Expiry", dash(lead.passport_expiry))}
         ${row("Visa Number", dash(lead.visa_number))}
@@ -144,14 +144,14 @@ async function sendLeadEmail(lead: Lead) {
       </table>
 
       ${extraRows ? `
-      <h3 style="color:#F5C26B;font-size:13px;letter-spacing:2px;margin:18px 0 8px;text-transform:uppercase">${escapeHtml(svc)} — Specifics</h3>
-      <table style="width:100%;border-collapse:collapse;color:#fff;font-size:14px">${extraRows}</table>
+      <h3 style="color:#876715;font-size:13px;letter-spacing:2px;margin:18px 0 8px;text-transform:uppercase">${escapeHtml(svc)} — Specifics</h3>
+      <table style="width:100%;border-collapse:collapse;color:#0b2545;font-size:14px">${extraRows}</table>
       ` : ""}
 
-      <h3 style="color:#F5C26B;font-size:13px;letter-spacing:2px;margin:18px 0 8px;text-transform:uppercase">Message</h3>
-      <div style="padding:14px;background:#0A192F;border-radius:8px;border:1px solid #1e3a5f;white-space:pre-wrap;color:#fff;font-size:14px">${escapeHtml(dash(lead.message))}</div>
+      <h3 style="color:#876715;font-size:13px;letter-spacing:2px;margin:18px 0 8px;text-transform:uppercase">Message</h3>
+      <div style="padding:14px;background:#edf1f5;border-radius:6px;border:1px solid #dfe5eb;white-space:pre-wrap;color:#0b2545;font-size:14px">${escapeHtml(dash(lead.message))}</div>
 
-      <p style="color:#64748b;font-size:11px;margin-top:18px">Source: ${escapeHtml(lead.source_type)} · Submitted: ${new Date().toUTCString()}</p>
+      <p style="color:#647184;font-size:11px;margin-top:18px">Source: ${escapeHtml(lead.source_type)} · Submitted: ${new Date().toUTCString()}</p>
     </div></body></html>`;
 
   const boundary = `=_albahr_${Date.now().toString(36)}`;
