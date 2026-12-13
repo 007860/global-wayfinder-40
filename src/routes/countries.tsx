@@ -73,8 +73,7 @@ function CountriesPage() {
       <TopUtilityStrip />
       <BurgerMenu />
 
-      <section className="bg-mesh">
-        <div className="max-w-7xl mx-auto px-6 pt-12 pb-16">
+      <section className="max-w-6xl mx-auto px-6 pt-28 pb-16">
         <Link to="/" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-gold mb-6">
           <ArrowLeft className="size-4" /> Back to home
         </Link>
@@ -102,7 +101,6 @@ function CountriesPage() {
               <div className="text-xs text-muted-foreground mt-1">View services →</div>
             </button>
           ))}
-        </div>
         </div>
       </section>
 
@@ -157,7 +155,7 @@ function Overlay({ children, onClose }: { children: React.ReactNode; onClose: ()
   return (
     <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/70 backdrop-blur-md" onClick={onClose} />
-      <div className="relative w-full max-w-3xl glass rounded-2xl shadow-elev p-6 sm:p-10 max-h-[90vh] overflow-y-auto bg-midnight-light/95">
+      <div className="relative w-full max-w-3xl glass rounded-2xl shadow-elev p-6 sm:p-10 max-h-[90vh] overflow-y-auto bg-[var(--midnight-light)]/95">
         <button
           aria-label="Close"
           onClick={onClose}

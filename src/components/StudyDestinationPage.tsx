@@ -29,8 +29,8 @@ export function StudyDestinationPage({ destination: d }: { destination: StudyDes
 
       {/* Hero */}
       <section className="relative overflow-hidden bg-mesh border-b border-white/10">
-        <div className="relative max-w-7xl mx-auto px-6 pt-12 pb-16 sm:pt-14 text-center">
-          <div className="inline-flex max-w-full flex-wrap items-center justify-center gap-x-2 gap-y-1 glass rounded-full px-4 py-2 text-center text-xs tracking-wider mb-8">
+        <div className="relative max-w-6xl mx-auto px-6 pt-20 pb-20 sm:pt-24 text-center">
+          <div className="inline-flex items-center gap-2 glass rounded-full px-4 py-2 text-xs tracking-wider mb-8">
             <span className="text-lg leading-none">{d.flag}</span>
             <span className="text-foreground/90">STUDY ABROAD — {d.country.toUpperCase()}</span>
             <span className="text-muted-foreground">•</span>
@@ -47,7 +47,7 @@ export function StudyDestinationPage({ destination: d }: { destination: StudyDes
               href={waLink(d)}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 btn-book rounded-full bg-[#25D366] text-midnight px-7 py-4 text-sm sm:text-base font-bold shadow-elev"
+              className="inline-flex items-center gap-2 rounded-full bg-gold-gradient text-[var(--midnight)] px-7 py-4 text-sm sm:text-base font-bold hover:opacity-90 transition-opacity shadow-elev"
             >
               <MessageCircle className="size-5" />
               Get Free Eligibility Assessment
@@ -63,7 +63,7 @@ export function StudyDestinationPage({ destination: d }: { destination: StudyDes
       </section>
 
       {/* Benefits */}
-      <section className="max-w-7xl mx-auto px-6 py-20" aria-labelledby="benefits-heading">
+      <section className="max-w-6xl mx-auto px-6 py-20" aria-labelledby="benefits-heading">
         <p className="text-xs tracking-[0.3em] text-gold mb-3">01 — KEY BENEFITS</p>
         <h2 id="benefits-heading" className="font-display text-3xl sm:text-4xl">
           Why <span className="text-gold-gradient">{d.title.replace("Study in ", "")}</span> is worth your application
@@ -81,10 +81,10 @@ export function StudyDestinationPage({ destination: d }: { destination: StudyDes
 
       {/* Requirements */}
       <section
-        className="border-y border-white/10 bg-midnight-light/40"
+        className="border-y border-white/10 bg-[var(--midnight-light)]/40"
         aria-labelledby="requirements-heading"
       >
-        <div className="max-w-7xl mx-auto px-6 py-20">
+        <div className="max-w-6xl mx-auto px-6 py-20">
           <p className="text-xs tracking-[0.3em] text-gold mb-3">02 — ADMISSION &amp; VISA REQUIREMENTS</p>
           <h2 id="requirements-heading" className="font-display text-3xl sm:text-4xl">
             Eligibility <span className="text-gold-gradient">checklist</span>
@@ -101,7 +101,7 @@ export function StudyDestinationPage({ destination: d }: { destination: StudyDes
       </section>
 
       {/* Process */}
-      <section className="max-w-7xl mx-auto px-6 py-20" aria-labelledby="process-heading">
+      <section className="max-w-6xl mx-auto px-6 py-20" aria-labelledby="process-heading">
         <p className="text-xs tracking-[0.3em] text-gold mb-3">03 — STEP-BY-STEP APPLICATION PROCESS</p>
         <h2 id="process-heading" className="font-display text-3xl sm:text-4xl">
           Your <span className="text-gold-gradient">{d.country}</span> roadmap
@@ -109,7 +109,7 @@ export function StudyDestinationPage({ destination: d }: { destination: StudyDes
         <ol className="mt-10 space-y-4">
           {d.process.map((step, i) => (
             <li key={step} className="flex items-start gap-5 rounded-2xl border border-white/10 p-5 hover:border-gold/40 transition-colors">
-              <span className="size-10 shrink-0 rounded-full bg-gold-gradient text-midnight font-bold flex items-center justify-center">
+              <span className="size-10 shrink-0 rounded-full bg-gold-gradient text-[var(--midnight)] font-bold flex items-center justify-center">
                 {i + 1}
               </span>
               <div>
@@ -127,10 +127,10 @@ export function StudyDestinationPage({ destination: d }: { destination: StudyDes
       {docs.length > 0 && (
         <section
           id="documents"
-          className="border-y border-white/10 bg-midnight-light/40"
+          className="border-y border-white/10 bg-[var(--midnight-light)]/40"
           aria-labelledby="documents-heading"
         >
-          <div className="max-w-7xl mx-auto px-6 py-20">
+          <div className="max-w-6xl mx-auto px-6 py-20">
             <p className="text-xs tracking-[0.3em] text-gold mb-3">04 — REQUIRED DOCUMENTS CHECKLIST</p>
             <h2 id="documents-heading" className="font-display text-3xl sm:text-4xl">
               {d.country} <span className="text-gold-gradient">document &amp; visa file</span> checklist
@@ -164,7 +164,7 @@ export function StudyDestinationPage({ destination: d }: { destination: StudyDes
                 href={docsWaLink(d)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 btn-book rounded-full bg-[#25D366] text-midnight px-7 py-4 text-sm sm:text-base font-bold text-center shadow-elev"
+                className="inline-flex items-center gap-2 rounded-full bg-gold-gradient text-[var(--midnight)] px-7 py-4 text-sm sm:text-base font-bold text-center hover:opacity-90 transition-opacity shadow-elev"
               >
                 <MessageCircle className="size-5 shrink-0" />
                 Check Your Document Eligibility on WhatsApp
@@ -177,7 +177,7 @@ export function StudyDestinationPage({ destination: d }: { destination: StudyDes
 
 
       {/* Inquiry + WhatsApp CTA */}
-      <section id="inquiry" className="border-t border-white/10 bg-midnight-light/40" aria-labelledby="inquiry-heading">
+      <section id="inquiry" className="border-t border-white/10 bg-[var(--midnight-light)]/40" aria-labelledby="inquiry-heading">
         <div className="max-w-5xl mx-auto px-6 py-20 grid lg:grid-cols-[1fr_1.1fr] gap-12">
           <div>
             <p className="text-xs tracking-[0.3em] text-gold mb-3">05 — GET STARTED</p>
@@ -192,7 +192,7 @@ export function StudyDestinationPage({ destination: d }: { destination: StudyDes
               href={waLink(d)}
               target="_blank"
               rel="noopener noreferrer"
-              className="btn-book mt-8 inline-flex items-center gap-2 rounded-full bg-[#25D366] text-midnight px-7 py-4 font-bold shadow-elev"
+              className="mt-8 inline-flex items-center gap-2 rounded-full bg-gold-gradient text-[var(--midnight)] px-7 py-4 font-bold hover:opacity-90 transition-opacity shadow-elev"
             >
               <MessageCircle className="size-5" />
               WhatsApp: Get Free Eligibility Assessment

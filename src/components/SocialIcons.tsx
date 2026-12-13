@@ -51,7 +51,7 @@ export function SocialIcons({
           rel="noopener noreferrer"
           aria-label={name}
           className={cn(
-            "inline-flex min-h-10 min-w-10 items-center justify-center rounded-full border border-white/10 bg-white/5 p-2 text-gold transition-colors hover:border-gold/50 hover:bg-white/10 hover:text-gold",
+            "inline-flex items-center justify-center rounded-full p-2 text-gold transition-colors hover:text-gold-deep hover:bg-white/5",
             iconClassName
           )}
         >

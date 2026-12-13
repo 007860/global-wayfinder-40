@@ -86,7 +86,7 @@ function AboutPage() {
 
       {/* Header */}
       <section className="border-b border-white/10 bg-mesh">
-        <div className="max-w-7xl mx-auto px-6 pt-12 pb-16">
+        <div className="max-w-6xl mx-auto px-6 pt-28 pb-16">
           <p className="text-xs tracking-[0.35em] text-gold mb-4">ABOUT US · SINCE 2015</p>
           <h1 className="font-display text-4xl sm:text-6xl leading-tight max-w-3xl">
             The people behind{" "}
@@ -101,7 +101,7 @@ function AboutPage() {
       </section>
 
       {/* Executive editorial cards */}
-      <section className="max-w-7xl mx-auto px-6 py-20 space-y-24">
+      <section className="max-w-6xl mx-auto px-6 py-20 space-y-24">
         {EXECUTIVES.map((exec, i) => (
           <article
             key={exec.name}
@@ -113,7 +113,7 @@ function AboutPage() {
             <div className="md:col-span-5">
               <div className="relative mx-auto max-w-sm">
                 <div className="absolute -inset-2 bg-gold-gradient opacity-20 blur-2xl rounded-3xl" />
-                <div className="relative overflow-hidden rounded-3xl border border-white/10 shadow-elev bg-midnight-light">
+                <div className="relative overflow-hidden rounded-3xl border border-white/10 shadow-elev bg-[var(--midnight-light)]">
                   <img
                     src={exec.photo}
                     alt={`${exec.name} — ${exec.title} at AL BAHR HORIZON TRAVELS AND CONSULTANTS`}
@@ -124,7 +124,7 @@ function AboutPage() {
                     decoding="async"
                     className="w-full h-auto aspect-square object-cover"
                   />
-                  <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-midnight to-transparent pointer-events-none" />
+                  <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-[var(--midnight)] to-transparent pointer-events-none" />
                 </div>
               </div>
             </div>
@@ -148,8 +148,8 @@ function AboutPage() {
       </section>
 
       {/* Bottom actionable links */}
-      <section className="border-t border-white/10 bg-midnight-light/60">
-        <div className="max-w-7xl mx-auto px-6 py-16">
+      <section className="border-t border-white/10 bg-[var(--midnight-light)]/60">
+        <div className="max-w-6xl mx-auto px-6 py-16">
           <p className="text-xs tracking-[0.3em] text-gold mb-6">CONTINUE · QUICK ACCESS</p>
           <div className="grid md:grid-cols-2 gap-10">
             {/* Service quick links */}
@@ -185,7 +185,7 @@ function AboutPage() {
                   href={WHATSAPP_URL}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="btn-book group flex items-center justify-between gap-4 rounded-2xl bg-[#25D366] text-midnight px-5 py-4 font-semibold shadow-elev"
+                  className="group flex items-center justify-between gap-4 rounded-xl bg-gold-gradient text-[var(--midnight)] px-5 py-4 font-semibold shadow-gold hover:opacity-95 transition-opacity"
                 >
                   <span className="flex items-center gap-3">
                     <MessageCircle className="size-5" />
@@ -234,7 +234,7 @@ function ServiceLink({
       <Link
         to={to}
         hash={hash}
-        className="group flex items-center gap-3 rounded-lg border border-white/10 bg-midnight/40 px-4 py-3 text-sm hover:border-gold/50 hover:bg-gold/5 transition-all"
+        className="group flex items-center gap-3 rounded-lg border border-white/10 bg-[var(--midnight)]/40 px-4 py-3 text-sm hover:border-gold/50 hover:bg-gold/5 transition-all"
       >
         <span className="text-gold">{icon}</span>
         <span className="flex-1">{label}</span>

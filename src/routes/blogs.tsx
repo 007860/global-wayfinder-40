@@ -106,8 +106,7 @@ function BlogsPage() {
       <TopUtilityStrip />
       <BurgerMenu />
 
-      <section className="bg-mesh border-b border-white/10">
-        <div className="max-w-7xl mx-auto px-6 pt-12 pb-12">
+      <section className="max-w-7xl mx-auto px-6 pt-16 pb-12">
         <Link
           to="/"
           className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-gold mb-8"
@@ -115,16 +114,15 @@ function BlogsPage() {
           <ArrowLeft className="size-4" /> Back to home
         </Link>
         <p className="text-xs tracking-[0.3em] text-gold mb-3">INTELLIGENCE LIBRARY</p>
-        <h1 className="font-display text-4xl sm:text-6xl leading-tight">
+        <h1 className="font-display text-5xl sm:text-6xl">
           Recent <span className="text-gold-gradient">Global Travel</span> Intelligence Blogs
         </h1>
         <p className="mt-4 max-w-2xl text-muted-foreground">
           Live-generated visa & travel briefs. Click any card to read.
         </p>
-        </div>
       </section>
 
-      <section className="max-w-7xl mx-auto px-6 py-14 pb-20">
+      <section className="max-w-7xl mx-auto px-6 pb-24">
         {loading ? (
           <p className="text-muted-foreground">Loading…</p>
         ) : blogs.length === 0 ? (
@@ -164,7 +162,7 @@ function BlogsPage() {
                       {new Date(b.created_at).toLocaleDateString()}
                     </span>
                   </div>
-                  <h2 className="font-display text-xl group-hover:text-gold transition-colors">
+                  <h2 className="font-display text-xl group-hover:text-gold-gradient">
                     {b.title}
                   </h2>
                 </div>

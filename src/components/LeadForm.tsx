@@ -19,7 +19,7 @@ type Props = {
 };
 
 const inputClass =
-  "mt-2 w-full min-h-12 bg-white/5 border border-white/12 rounded-xl px-4 py-3 text-base text-foreground placeholder:text-muted-foreground outline-none focus:border-gold/70 focus:bg-white/10 focus:ring-2 focus:ring-gold/30 transition-colors [color-scheme:dark]";
+  "mt-2 w-full bg-white/5 border border-white/10 rounded-lg px-4 py-3 outline-none focus:border-gold/60 focus:bg-white/10 transition-colors text-base";
 
 const selectClass = `${inputClass} appearance-none`;
 
@@ -104,7 +104,7 @@ export function LeadForm({
         <button
           type="button"
           onClick={onBack}
-          className="flex items-center gap-2 min-h-11 text-sm font-semibold text-muted-foreground hover:text-gold mb-4"
+          className="flex items-center gap-2 text-sm text-muted-foreground hover:text-gold mb-4"
         >
           <ArrowLeft className="size-4" /> {backLabel}
         </button>
@@ -136,7 +136,7 @@ export function LeadForm({
           <select required value={core.residence_country} onChange={updateCore("residence_country")} className={selectClass}>
             <option value="" disabled>Select your country</option>
             {WORLD_COUNTRIES.map((c) => (
-              <option key={c.code} value={c.name} className="bg-[var(--midnight-light)] text-foreground">
+              <option key={c.code} value={c.name} className="bg-[var(--midnight-light)]">
                 {c.flag}  {c.name}
               </option>
             ))}
@@ -193,7 +193,7 @@ export function LeadForm({
       <button
         type="submit"
         disabled={loading}
-        className="mt-8 w-full min-h-[52px] bg-gold-gradient text-[var(--midnight)] text-base font-bold py-4 rounded-full shadow-gold hover:opacity-95 disabled:opacity-60 flex items-center justify-center gap-2"
+        className="mt-8 w-full bg-gold-gradient text-[var(--midnight)] font-semibold py-4 rounded-xl shadow-gold hover:opacity-95 disabled:opacity-60 flex items-center justify-center gap-2"
       >
         {loading && <Loader2 className="size-4 animate-spin" />}
         {loading ? "Submitting..." : "Submit Request"}
@@ -219,7 +219,7 @@ function Labeled({
 }) {
   return (
     <label className={className}>
-      <span className="text-[13px] font-semibold uppercase tracking-wider text-muted-foreground">{label}</span>
+      <span className="text-xs uppercase tracking-wider text-muted-foreground">{label}</span>
       {children}
     </label>
   );
@@ -314,14 +314,14 @@ function ServiceFields({
         <Labeled label="Ticket Type">
           <select value={values.ticket_type} onChange={onChange("ticket_type")} className={selectClass}>
             {["Oneway", "Round Trip", "Multi-City"].map((o) => (
-              <option key={o} className="bg-[var(--midnight-light)] text-foreground">{o}</option>
+              <option key={o} className="bg-[var(--midnight-light)]">{o}</option>
             ))}
           </select>
         </Labeled>
         <Labeled label="Class Type">
           <select value={values.class_type} onChange={onChange("class_type")} className={selectClass}>
             {["Economy", "Premium Economy", "Business", "First Class"].map((o) => (
-              <option key={o} className="bg-[var(--midnight-light)] text-foreground">{o}</option>
+              <option key={o} className="bg-[var(--midnight-light)]">{o}</option>
             ))}
           </select>
         </Labeled>
@@ -345,7 +345,7 @@ function ServiceFields({
         <Labeled label="Baggage Allowance">
           <select value={values.baggage} onChange={onChange("baggage")} className={selectClass}>
             {["Standard Allowance", "Extra Baggage Needed"].map((o) => (
-              <option key={o} className="bg-[var(--midnight-light)] text-foreground">{o}</option>
+              <option key={o} className="bg-[var(--midnight-light)]">{o}</option>
             ))}
           </select>
         </Labeled>
@@ -374,14 +374,14 @@ function ServiceFields({
         <Labeled label="Preferred Star Rating">
           <select value={values.star_rating} onChange={onChange("star_rating")} className={selectClass}>
             {["Any", "1 Star", "2 Star", "3 Star", "4 Star", "5 Star"].map((o) => (
-              <option key={o} className="bg-[var(--midnight-light)] text-foreground">{o}</option>
+              <option key={o} className="bg-[var(--midnight-light)]">{o}</option>
             ))}
           </select>
         </Labeled>
         <Labeled label="Meal Plan">
           <select value={values.meal_plan} onChange={onChange("meal_plan")} className={selectClass}>
             {["Room Only", "Breakfast Included", "Half Board", "Full Board / All-Inclusive"].map((o) => (
-              <option key={o} className="bg-[var(--midnight-light)] text-foreground">{o}</option>
+              <option key={o} className="bg-[var(--midnight-light)]">{o}</option>
             ))}
           </select>
         </Labeled>
@@ -395,7 +395,7 @@ function ServiceFields({
         <Labeled label="Visa Type Applied For" className="block sm:col-span-2">
           <select value={values.visa_type} onChange={onChange("visa_type")} className={selectClass}>
             {["Tourist / Visit Visa", "Work Visa", "Student Visa", "Business Visa", "Family Reunion"].map((o) => (
-              <option key={o} className="bg-[var(--midnight-light)] text-foreground">{o}</option>
+              <option key={o} className="bg-[var(--midnight-light)]">{o}</option>
             ))}
           </select>
         </Labeled>
@@ -408,7 +408,7 @@ function ServiceFields({
         <Labeled label="Document Readiness" className="block sm:col-span-2">
           <select value={values.document_status} onChange={onChange("document_status")} className={selectClass}>
             {["All documents ready", "Bank statement pending", "Job letter pending", "Just starting"].map((o) => (
-              <option key={o} className="bg-[var(--midnight-light)] text-foreground">{o}</option>
+              <option key={o} className="bg-[var(--midnight-light)]">{o}</option>
             ))}
           </select>
         </Labeled>
@@ -428,7 +428,7 @@ function ServiceFields({
       <Labeled label="Medical Type / Purpose" className="block sm:col-span-2">
         <select value={values.medical_type} onChange={onChange("medical_type")} className={selectClass}>
           {["New Employment Visa Medical", "Visa Renewal Medical", "Family Residency Medical"].map((o) => (
-            <option key={o} className="bg-[var(--midnight-light)] text-foreground">{o}</option>
+            <option key={o} className="bg-[var(--midnight-light)]">{o}</option>
           ))}
         </select>
       </Labeled>

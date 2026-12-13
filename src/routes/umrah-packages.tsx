@@ -1,7 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { UmrahEngine } from "@/components/UmrahEngine";
 import { BurgerMenu } from "@/components/BurgerMenu";
-import { TopUtilityStrip } from "@/components/TopUtilityStrip";
 import { SiteFooter } from "@/components/SiteFooter";
 import { getUmrahPackages } from "@/lib/listings.functions";
 import { toUmrahPkg } from "@/lib/listings";
@@ -74,12 +73,9 @@ function UmrahPage() {
   const { packages } = Route.useLoaderData();
   return (
     <div className="min-h-screen bg-background">
-      <TopUtilityStrip />
       <BurgerMenu />
-      <main>
-        <section className="bg-mesh border-b border-white/10">
-          <div className="mx-auto max-w-7xl px-6 pt-12 pb-14">
-        <h1 className="font-display text-4xl sm:text-6xl leading-tight text-foreground">Umrah Packages from <span className="text-gold-gradient">Lahore &amp; Karachi</span></h1>
+      <main className="mx-auto max-w-6xl px-4 py-12">
+        <h1 className="font-serif text-3xl md:text-5xl text-foreground">Umrah Packages from Lahore &amp; Karachi</h1>
         <p className="mt-3 max-w-3xl text-muted-foreground">
           December 2026 groups depart from Lahore (31 groups) and Karachi (4 groups), 1\u201331 December 2026, on Saudi Arabian Airlines and Fly Jinnah \u2014 with named hotels, distance from the Haram and full PKR prices per person.
           Every booking is confirmed with a written quotation on WhatsApp before any payment.
@@ -102,9 +98,9 @@ function UmrahPage() {
           {" \u00b7 "}
           <Link to="/umrah-from-pakpattan" className="text-gold hover:underline">Umrah from Pakpattan</Link>
         </p>
-          </div>
-        </section>
-        <UmrahEngine packages={packages} />
+        <div className="mt-8">
+          <UmrahEngine packages={packages} />
+        </div>
       </main>
       <SiteFooter />
     </div>

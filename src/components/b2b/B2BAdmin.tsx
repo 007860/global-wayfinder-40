@@ -112,9 +112,9 @@ function AdminLogin() {
   return (
     <div className="b2b-wrap">
       <section className="b2b-status-screen b2b-admin-login">
-        <div className="b2b-logo-plate b2b-logo-plate-sm" style={{ background: "transparent", boxShadow: "none", padding: 0 }}>
+        <div className="b2b-logo-plate b2b-logo-plate-sm">
           <img
-            src="/images/al-bahr-logo-gold.svg"
+            src="/images/al-bahr-logo.svg"
             alt="AL BAHR HORIZON TRAVELS AND CONSULTANTS"
             width={260}
             height={58}

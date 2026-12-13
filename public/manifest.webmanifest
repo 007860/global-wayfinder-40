@@ -1,5 +1,5 @@
 {
-    "background_color": "#0A192F",
+    "background_color": "#0F172A",
     "description": "Al Bahr Horizon Travels & Consultants \u2014 B2B Partner Portal",
     "display": "standalone",
     "icons": [
@@ -20,5 +20,5 @@
     "scope": "/",
     "short_name": "Al Bahr",
     "start_url": "/b2b",
-    "theme_color": "#0A192F"
+    "theme_color": "#0F172A"
 }
