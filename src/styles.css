@@ -378,6 +378,8 @@ html {scroll-behavior:smooth} html,body {background:var(--background)}
 .b2b-quote-box p{margin:0;font-size:13px;line-height:1.75;white-space:pre-line}
 .b2b-quote-label{display:flex;align-items:center;gap:7px;font-weight:800;color:#5c4a08}
 .b2b-quote-amount{font-size:22px;font-weight:800;color:var(--midnight)}
+.b2b-quote-confirm{align-self:flex-start;margin-top:6px}
+@media(max-width:560px){.b2b-quote-confirm{align-self:stretch}}
 
 /* Admin: stats, tables, rate editor */
 .b2b-stat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:24px}

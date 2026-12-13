@@ -23,6 +23,7 @@ import {
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { BrandLogo } from "@/components/BrandLogo";
+import { WhatsAppIcon } from "@/components/SocialIcons";
 import { EnableNotifications } from "@/components/b2b/EnableNotifications";
 import { PulseFeed, fetchActivePulsePosts } from "@/components/b2b/Pulse";
 import type { B2BPulsePost } from "@/components/b2b/Pulse";
@@ -42,6 +43,7 @@ import {
   formatDate,
   formatPrice,
   isB2BAdmin,
+  quoteConfirmWhatsAppLink,
   requestSummaryLines,
 } from "@/lib/b2b";
 import type {
@@ -868,7 +870,7 @@ function Dashboard({
           />
         ) : null}
         {!loading && tab === "requests" ? (
-          <MyRequests requests={requests} onNew={() => setTab("new")} />
+          <MyRequests agent={agent} requests={requests} onNew={() => setTab("new")} />
         ) : null}
       </section>
     </div>
@@ -1333,9 +1335,11 @@ function NewRequirementForm({
 }
 
 function MyRequests({
+  agent,
   requests,
   onNew,
 }: {
+  agent: B2BAgent;
   requests: B2BRequest[];
   onNew: () => void;
 }) {
@@ -1392,8 +1396,19 @@ function MyRequests({
                 </p>
               ) : null}
               {request.quote_text ? <p>{request.quote_text}</p> : null}
+              <a
+                className="b2b-btn b2b-btn-whatsapp b2b-quote-confirm"
+                href={quoteConfirmWhatsAppLink(request, agent)}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`Confirm booking on WhatsApp: ${request.title}`}
+              >
+                <WhatsAppIcon className="size-[18px] shrink-0" />
+                Confirm Booking on WhatsApp
+              </a>
               <p className="b2b-small b2b-muted">
-                To confirm this booking, message us on WhatsApp {B2B_WHATSAPP_DISPLAY}.
+                Button dabate hi WhatsApp par is booking ki mukammal details ke saath confirm
+                message tayyar mil jayega — bas send kar dein.
               </p>
             </div>
           ) : request.status === "pending" ? (
