@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { TopUtilityStrip } from "@/components/TopUtilityStrip";
 import { BurgerMenu } from "@/components/BurgerMenu";
 import { SiteFooter } from "@/components/SiteFooter";
+import { JobOfferCards } from "@/components/CountryJobsPage";
 import { SITE_URL, LOGO_URL, faqLd } from "@/lib/seo";
 
 export const Route = createFileRoute("/jobs")({
@@ -67,7 +68,7 @@ export const Route = createFileRoute("/jobs")({
 
 function JobsPage() {
   return (
-    <main className="min-h-screen">
+    <main className="min-h-screen bg-background text-foreground">
       <TopUtilityStrip />
       <BurgerMenu />
       <section className="border-b border-border bg-mesh px-5 py-12 text-center text-foreground sm:px-8 sm:py-16">
@@ -102,6 +103,24 @@ function JobsPage() {
               Ask About Current Openings on WhatsApp
             </a>
           </div>
+        </div>
+      </section>
+      <section className="px-5 pb-12 text-foreground sm:px-8">
+        <div className="mx-auto max-w-5xl">
+          <div className="mb-6 text-center">
+            <p className="text-[9px] font-bold tracking-[1.6px] text-gold">
+              TURKEY · POLAND · ALBANIA — OCTOBER 2026 FLYERS
+            </p>
+            <h2 className="mt-2 font-display text-[29px] leading-tight text-foreground sm:text-[35px]">
+              Job Openings — <span className="text-gold-gradient">October 2026 (Closed)</span>
+            </h2>
+            <p className="mx-auto mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">
+              These are the openings we advertised in October 2026, with the salary and benefits
+              from each official flyer. They are now closed — tap Ask on WhatsApp on any card and
+              we will confirm the current openings, salary and fees before any payment.
+            </p>
+          </div>
+          <JobOfferCards />
         </div>
       </section>
       <JobsContent />

@@ -1,15 +1,126 @@
 // Dedicated per-country jobs landing pages (/jobs/turkey, /jobs/poland,
 // /jobs/albania) — exact-match SEO pages for "Turkey/Poland/Albania jobs for
-// Pakistani workers". These pages describe the work-permit service and
-// process only. They carry NO live job listings and NO JobPosting schema:
-// the October 2026 flyer offers are closed, and current openings, salary
-// and fees are confirmed on WhatsApp before any payment.
+// Pakistani workers". The October 2026 flyer offers are shown as poster-style
+// cards (same look as the Umrah package cards) but clearly badged CLOSED,
+// with an "Ask on WhatsApp" button instead of a booking button. There is NO
+// JobPosting schema: current openings, salary and fees are confirmed on
+// WhatsApp before any payment.
 import { Link } from "@tanstack/react-router";
+import { BadgeCheck, Briefcase, Image as ImageIcon, MessageCircle } from "lucide-react";
 import { TopUtilityStrip } from "@/components/TopUtilityStrip";
 import { BurgerMenu } from "@/components/BurgerMenu";
 import { SiteFooter } from "@/components/SiteFooter";
-import { type JobCountry } from "@/lib/job-offers";
+import { JOB_OFFERS, type JobCountry, type JobOffer } from "@/lib/job-offers";
 import { SITE_URL, LOGO_URL, breadcrumbLd, faqLd } from "@/lib/seo";
+
+/**
+ * Poster-style job card mirroring the Umrah package cards
+ * (white card, border #dfe5eb, navy text, gold accents). Every detail comes
+ * verbatim from the October 2026 flyer data in src/lib/job-offers.ts.
+ * Status is honest: these openings are CLOSED, so the button asks about
+ * current openings on WhatsApp rather than booking a closed offer.
+ */
+export function JobOfferCard({ offer }: { offer: JobOffer }) {
+  const waText = encodeURIComponent(
+    `Assalam-o-Alaikum, I saw the October 2026 opening "${offer.title}" (${offer.country}) on your website. I know that opening is closed — please tell me about current ${offer.country} job openings, salary and fees.`,
+  );
+  return (
+    <article className="flex flex-col rounded-md border border-border bg-card p-5 text-left shadow-sm transition-all hover:-translate-y-1 hover:border-primary">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <span className="text-sm font-semibold tracking-wide text-foreground">
+          {offer.flag} {offer.country.toUpperCase()}
+        </span>
+        <span className="rounded-md bg-accent px-2.5 py-1 text-[10px] font-bold tracking-widest text-gold-deep">
+          WORK PERMIT
+        </span>
+      </div>
+      <h3 className="font-display text-[22px] leading-snug text-foreground">{offer.title}</h3>
+      <p className="mt-2">
+        <span className="inline-flex items-center rounded-md border border-[#ecdc9f] bg-[#fdf8e7] px-2.5 py-1 text-[10px] font-bold tracking-widest text-[#5c4a08]">
+          OCTOBER 2026 OPENINGS CLOSED
+        </span>
+      </p>
+
+      <div className="mt-4 space-y-1.5">
+        {offer.roles.map((r) => (
+          <p key={r} className="flex items-start gap-2 text-sm text-foreground">
+            <Briefcase className="mt-0.5 size-4 shrink-0 text-gold" />
+            {r}
+          </p>
+        ))}
+      </div>
+
+      <div className="mt-4 rounded-md bg-secondary px-3 py-2.5">
+        <p className="text-[10px] font-bold tracking-widest text-muted-foreground">
+          SALARY (OCTOBER 2026 FLYER)
+        </p>
+        <p className="font-display text-xl tabular-nums text-gold-deep">{offer.salary}</p>
+        <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
+          Current openings, salary and fees are confirmed on WhatsApp before any payment.
+        </p>
+      </div>
+
+      {(offer.gender || offer.age) && (
+        <p className="mt-3 text-xs text-muted-foreground">
+          {[offer.gender, offer.age].filter(Boolean).join(" · ")}
+        </p>
+      )}
+      {offer.paymentPlan && (
+        <p className="mt-1.5 text-xs text-muted-foreground">
+          Payment plan (flyer): {offer.paymentPlan}
+        </p>
+      )}
+
+      <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1.5 border-t border-border pt-3">
+        {offer.benefits.map((b) => (
+          <span key={b} className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+            <BadgeCheck className="size-3.5 shrink-0 text-gold" />
+            {b}
+          </span>
+        ))}
+      </div>
+
+      {offer.note && (
+        <p className="mt-3 rounded-md border border-[#ecdc9f] bg-[#fdf8e7] p-2.5 text-[11px] leading-relaxed text-muted-foreground">
+          {offer.note}
+        </p>
+      )}
+
+      <div className="mt-auto flex flex-col gap-2 pt-4 sm:flex-row">
+        <a
+          href={`https://wa.me/923434762264?text=${waText}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="btn-book inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-md bg-[#25D366] px-4 py-2.5 text-sm font-bold text-[var(--midnight)]"
+        >
+          <MessageCircle className="size-4 shrink-0" />
+          Ask on WhatsApp
+        </a>
+        <a
+          href={offer.flyer}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md border border-border bg-card px-4 py-2.5 text-sm font-semibold text-foreground shadow-sm transition-colors hover:border-primary hover:bg-secondary"
+        >
+          <ImageIcon className="size-4 shrink-0" />
+          View Flyer
+        </a>
+      </div>
+    </article>
+  );
+}
+
+/** Grid of closed October 2026 offer cards; all countries, or one country. */
+export function JobOfferCards({ country }: { country?: JobCountry }) {
+  const list = country ? JOB_OFFERS.filter((o) => o.country === country) : JOB_OFFERS;
+  return (
+    <div className="grid gap-4 sm:grid-cols-2">
+      {list.map((o) => (
+        <JobOfferCard key={o.id} offer={o} />
+      ))}
+    </div>
+  );
+}
 
 type Step = { t: string; x: string };
 type Faq = { q: string; a: string };
@@ -257,7 +368,7 @@ export function CountryJobsPage({ country }: { country: JobCountry }) {
   const third = (Object.keys(COUNTRY_PAGES) as JobCountry[]).find((k) => k !== country && k !== sibling)!;
   const t = COUNTRY_PAGES[third];
   return (
-    <main className="min-h-screen">
+    <main className="min-h-screen bg-background text-foreground">
       <TopUtilityStrip />
       <BurgerMenu />
       <section className="border-b border-border bg-mesh px-5 py-12 text-center text-foreground sm:px-8 sm:py-16">
@@ -283,6 +394,24 @@ export function CountryJobsPage({ country }: { country: JobCountry }) {
               Ask About Current Openings on WhatsApp
             </a>
           </div>
+        </div>
+      </section>
+      <section className="px-5 pb-12 text-foreground sm:px-8">
+        <div className="mx-auto max-w-5xl">
+          <div className="mb-6 text-center">
+            <p className="text-[9px] font-bold tracking-[1.6px] text-gold">
+              {country.toUpperCase()} WORK PERMITS · OCTOBER 2026 FLYERS
+            </p>
+            <h2 className="mt-2 font-display text-[29px] leading-tight text-foreground sm:text-[35px]">
+              {country} Job Openings — <span className="text-gold-gradient">October 2026 (Closed)</span>
+            </h2>
+            <p className="mx-auto mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">
+              These are the {country} openings we advertised in October 2026. They are now closed —
+              tap Ask on WhatsApp on any card and we will confirm the current openings, salary and
+              fees before any payment.
+            </p>
+          </div>
+          <JobOfferCards country={country} />
         </div>
       </section>
       <section className="px-5 pb-12 text-foreground sm:px-8 sm:pb-[72px]">

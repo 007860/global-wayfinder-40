@@ -10,7 +10,7 @@ import { SITE_URL, LOGO_URL, breadcrumbLd, faqLd, jsonScript } from "@/lib/seo";
 const URL = `${SITE_URL}/umrah-packages`;
 const TITLE = "Umrah Packages from Lahore & Karachi | December 2026 | AL BAHR HORIZON";
 const DESC =
-  "December 2026 Umrah groups from Lahore & Karachi with named Makkah & Madinah hotels, distance from Haram and PKR prices for sharing, quad, triple and double rooms. Sharing from PKR 248,999 \u2014 book on WhatsApp.";
+  "December 2026 Umrah groups from Lahore & Karachi with named Makkah & Madinah hotels, distance from Haram and PKR prices for sharing, quad, triple and double rooms. Sharing from PKR 248,999 — book on WhatsApp.";
 
 const UMRAH_FAQS = [
   {
@@ -23,7 +23,7 @@ const UMRAH_FAQS = [
   },
   {
     q: "How long are the Umrah packages?",
-    a: "December 2026 groups are 14, 19, 20 or 21 nights, with 8\u201312 nights in Makkah and 6\u20139 nights in Madinah. A custom package builder also lets you choose your hotels, duration and room type.",
+    a: "December 2026 groups are 14, 19, 20 or 21 nights, with 8–12 nights in Makkah and 6–9 nights in Madinah. A custom package builder also lets you choose your hotels, duration and room type.",
   },
   {
     q: "What is included in an Umrah package?",
@@ -35,14 +35,14 @@ const UMRAH_FAQS = [
   },
   {
     q: "Are the departure dates on this page fixed?",
-    a: "Only upcoming departures are listed \u2014 past departures are removed automatically. New dates are added regularly; ask on WhatsApp for the latest departures.",
+    a: "Only upcoming departures are listed — past departures are removed automatically. New dates are added regularly; ask on WhatsApp for the latest departures.",
   },
 ];
 
 export const Route = createFileRoute("/umrah-packages")({
   // Server-side load so the verified packages are in the HTML crawlers see
   // (previously the engine fetched them client-side and search engines saw
-  // the empty "Loading packages\u2026" state). Same pattern as /blogs.
+  // the empty "Loading packages…" state). Same pattern as /blogs.
   loader: async () => ({ packages: (await getUmrahPackages()).map(toUmrahPkg) }),
   head: () => ({
     meta: [
@@ -77,30 +77,30 @@ function UmrahPage() {
       <TopUtilityStrip />
       <BurgerMenu />
       <main>
-        <section className="border-b border-border bg-mesh">
+        <section className="border-b border-control bg-mesh">
           <div className="mx-auto max-w-[1280px] px-5 py-12 sm:px-8 sm:py-16">
             <p className="mb-4 text-[9px] font-bold tracking-[1.6px] text-gold">UMRAH PACKAGES · PAKISTAN</p>
             <h1 className="max-w-4xl font-display text-[35px] font-medium leading-[1.16] text-foreground sm:text-[44px]">Umrah Packages from Lahore &amp; Karachi</h1>
         <p className="mt-6 max-w-3xl text-sm leading-[1.85] text-muted-foreground sm:text-base">
-          December 2026 groups depart from Lahore (31 groups) and Karachi (4 groups), 1\u201331 December 2026, on Saudi Arabian Airlines and Fly Jinnah \u2014 with named hotels, distance from the Haram and full PKR prices per person.
+          December 2026 groups depart from Lahore (31 groups) and Karachi (4 groups), 1–31 December 2026, on Saudi Arabian Airlines and Fly Jinnah — with named hotels, distance from the Haram and full PKR prices per person.
           Every booking is confirmed with a written quotation on WhatsApp before any payment.
         </p>
         <p className="mt-3 max-w-3xl text-sm text-muted-foreground">
-          Only upcoming departures are listed \u2014 past departures are removed automatically.
+          Only upcoming departures are listed — past departures are removed automatically.
           New dates are added regularly; message us on WhatsApp for the latest departures.
         </p>
         <p className="mt-4 max-w-3xl text-sm text-muted-foreground">
           Travelling from another city?{" "}
           <Link to="/umrah-from-lahore" className="font-semibold text-gold hover:underline">Umrah from Lahore</Link>
-          {" \u00b7 "}
+          {" · "}
           <Link to="/umrah-from-islamabad" className="font-semibold text-gold hover:underline">Umrah from Islamabad</Link>
-          {" \u00b7 "}
+          {" · "}
           <Link to="/umrah-from-bahawalnagar" className="font-semibold text-gold hover:underline">Umrah from Bahawalnagar</Link>
-          {" \u00b7 "}
+          {" · "}
           <Link to="/umrah-from-marla-chowk" className="font-semibold text-gold hover:underline">Umrah from Marla Chowk</Link>
-          {" \u00b7 "}
+          {" · "}
           <Link to="/umrah-from-sahiwal" className="font-semibold text-gold hover:underline">Umrah from Sahiwal</Link>
-          {" \u00b7 "}
+          {" · "}
           <Link to="/umrah-from-pakpattan" className="font-semibold text-gold hover:underline">Umrah from Pakpattan</Link>
             </p>
           </div>

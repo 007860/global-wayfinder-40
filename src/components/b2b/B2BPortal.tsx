@@ -13,6 +13,7 @@ import {
   MessageCircle,
   MoonStar,
   Plane,
+  Radio,
   RefreshCw,
   Search,
   Send,
@@ -22,6 +23,8 @@ import {
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { EnableNotifications } from "@/components/b2b/EnableNotifications";
+import { PulseFeed, fetchActivePulsePosts } from "@/components/b2b/Pulse";
+import type { B2BPulsePost } from "@/components/b2b/Pulse";
 import { notifyB2B, playNotificationBeep } from "@/lib/push";
 import {
   B2B_AGENT_STATUS_LABELS,
@@ -47,6 +50,17 @@ import type {
   B2BRequest,
   B2BServiceType,
 } from "@/lib/b2b";
+
+/* ------------------------------------------------------------------ */
+/* Layout fix: styles.css also defines `.b2b-section` for the homepage  */
+/* B2B promo band as a 2-column grid (display:grid; 1fr 1fr; gap:70px) */
+/* and the later portal rule only sets max-width/padding, so portal    */
+/* sections inherited that grid — dashboard children were auto-placed  */
+/* into two columns (tab bar left, rates squeezed into the right       */
+/* column, vertically centred). Portal sections are plain stacked     */
+/* containers; force block layout until styles.css is de-duplicated.   */
+/* ------------------------------------------------------------------ */
+const B2B_SECTION_STYLE = { display: "block" } as const;
 
 /* ------------------------------------------------------------------ */
 /* Small shared pieces                                                 */
@@ -465,7 +479,7 @@ function Landing() {
         </div>
       </section>
 
-      <section className="b2b-section" aria-labelledby="b2b-benefits-heading">
+      <section className="b2b-section" style={B2B_SECTION_STYLE} aria-labelledby="b2b-benefits-heading">
         <h2 id="b2b-benefits-heading" className="b2b-section-title">
           What approved partners get
         </h2>
@@ -609,7 +623,7 @@ function StatusScreen({ agent, onSignOut }: { agent: B2BAgent; onSignOut: () => 
 /* Approved-agent dashboard                                            */
 /* ------------------------------------------------------------------ */
 
-type DashboardTab = "rates" | "new" | "requests";
+type DashboardTab = "pulse" | "rates" | "new" | "requests";
 
 function Dashboard({
   agent,
@@ -620,6 +634,8 @@ function Dashboard({
 }) {
   const [tab, setTab] = useState<DashboardTab>("rates");
   const [rates, setRates] = useState<B2BRate[]>([]);
+  const [pulsePosts, setPulsePosts] = useState<B2BPulsePost[]>([]);
+  const [pulseUnavailable, setPulseUnavailable] = useState(false);
   const [requests, setRequests] = useState<B2BRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -628,7 +644,7 @@ function Dashboard({
   const loadAll = useCallback(async () => {
     setLoading(true);
     setError(null);
-    const [ratesResult, requestsResult] = await Promise.all([
+    const [ratesResult, requestsResult, pulseResult] = await Promise.all([
       b2bDb
         .from("b2b_rates")
         .select("*")
@@ -641,7 +657,12 @@ function Dashboard({
         .select("*")
         .eq("agent_id", agent.id)
         .order("created_at", { ascending: false }),
+      // Pulse never blocks/fails the dashboard: it resolves to an
+      // empty/unavailable result until its DB migration is applied.
+      fetchActivePulsePosts(),
     ]);
+    setPulsePosts(pulseResult.posts);
+    setPulseUnavailable(pulseResult.unavailable);
     setLoading(false);
     if (ratesResult.error) {
       setError(ratesResult.error.message);
@@ -761,8 +782,44 @@ function Dashboard({
         </div>
       </section>
 
-      <section className="b2b-section b2b-section-tight">
+      <section className="b2b-section b2b-section-tight" style={B2B_SECTION_STYLE}>
+        {pulsePosts.length > 0 && tab !== "pulse" ? (
+          <button
+            type="button"
+            className="b2b-alert b2b-alert-info"
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+              width: "100%",
+              textAlign: "left",
+              cursor: "pointer",
+              font: "inherit",
+            }}
+            onClick={() => setTab("pulse")}
+          >
+            <Radio size={16} aria-hidden="true" />
+            <span>
+              <strong>
+                {pulsePosts.length} Pulse update{pulsePosts.length === 1 ? "" : "s"}
+              </strong>{" "}
+              from Al-Bahr desk — tap to view before it expires.
+            </span>
+          </button>
+        ) : null}
         <div className="b2b-tabs b2b-tabs-dash" role="tablist" aria-label="Partner dashboard">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "pulse"}
+            className={tab === "pulse" ? "b2b-tab b2b-tab-active" : "b2b-tab"}
+            onClick={() => setTab("pulse")}
+          >
+            <Radio size={15} aria-hidden="true" /> Pulse
+            {pulsePosts.length > 0 ? (
+              <span className="b2b-tab-count b2b-tab-count-alert">{pulsePosts.length}</span>
+            ) : null}
+          </button>
           <button
             type="button"
             role="tab"
@@ -803,6 +860,9 @@ function Dashboard({
         {notice ? <Alert kind="success">{notice}</Alert> : null}
         {loading ? <Spinner label="Loading your partner dashboard…" /> : null}
 
+        {!loading && tab === "pulse" ? (
+          <PulseFeed posts={pulsePosts} unavailable={pulseUnavailable} />
+        ) : null}
         {!loading && tab === "rates" ? <RatesBoard rates={rates} /> : null}
         {!loading && tab === "new" ? (
           <NewRequirementForm
@@ -1430,7 +1490,7 @@ export function B2BPortal() {
   if (authLoading) {
     return (
       <div className="b2b-wrap">
-        <section className="b2b-section">
+        <section className="b2b-section" style={B2B_SECTION_STYLE}>
           <Spinner label="Loading B2B Partner Portal…" />
         </section>
       </div>
@@ -1442,7 +1502,7 @@ export function B2BPortal() {
   if (agentLoading && !agent) {
     return (
       <div className="b2b-wrap">
-        <section className="b2b-section">
+        <section className="b2b-section" style={B2B_SECTION_STYLE}>
           <Spinner label="Loading your partner account…" />
         </section>
       </div>
