@@ -1407,8 +1407,8 @@ function MyRequests({
                 Confirm Booking on WhatsApp
               </a>
               <p className="b2b-small b2b-muted">
-                Button dabate hi WhatsApp par is booking ki mukammal details ke saath confirm
-                message tayyar mil jayega — bas send kar dein.
+                Tap to confirm this booking on WhatsApp — your request details will be included
+                automatically.
               </p>
             </div>
           ) : request.status === "pending" ? (
