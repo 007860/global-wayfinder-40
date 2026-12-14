@@ -5,7 +5,7 @@ import { getBlogs } from "@/lib/listings.functions";
 import { TopUtilityStrip } from "@/components/TopUtilityStrip";
 import { BurgerMenu } from "@/components/BurgerMenu";
 import { SiteFooter } from "@/components/SiteFooter";
-import { breadcrumbLd, SITE_URL, LOGO_URL } from "@/lib/seo";
+import { breadcrumbLd, graphLd, jsonScript, SITE_URL, LOGO_URL } from "@/lib/seo";
 import { ArrowLeft, Calendar, MapPin } from "lucide-react";
 
 export const Route = createFileRoute("/blogs")({
@@ -13,8 +13,20 @@ export const Route = createFileRoute("/blogs")({
   // Server-side load so the briefs are in the HTML crawlers see. Previously
   // the page fetched them client-side only and search engines saw an empty
   // list ("No briefs yet").
-  loader: async () => ({ blogs: (await getBlogs()) as unknown as BlogRow[] }),
-  head: () => ({
+  loader: async () => {
+    try {
+      return { blogs: (await getBlogs()) as unknown as BlogRow[] };
+    } catch {
+      return { blogs: [] as BlogRow[] };
+    }
+  },
+  // On /blogs/$id the article route sets its own title/canonical; returning
+  // the listing head there too would emit a second canonical pointing at
+  // /blogs and tell Google every article is a duplicate of the listing.
+  head: ({ match }) =>
+    match?.pathname && match.pathname !== "/blogs"
+      ? {}
+      : {
     meta: [
       { title: "Travel Intelligence Blogs for Pakistani Travellers | AL BAHR HORIZON" },
       {
@@ -41,28 +53,24 @@ export const Route = createFileRoute("/blogs")({
       { name: "twitter:image", content: LOGO_URL },
     ],
     links: [{ rel: "canonical", href: `${SITE_URL}/blogs` }],
-    scripts: [
-      {
-        type: "application/ld+json",
-        children: JSON.stringify({
-          "@context": "https://schema.org",
-          "@graph": [
-            {
-              "@type": "CollectionPage",
-              name: "Travel Intelligence Blogs",
-              description:
-                "Visa, embassy and travel intelligence briefs by AL BAHR HORIZON TRAVELS AND CONSULTANTS.",
-              url: `${SITE_URL}/blogs`,
-            },
-            breadcrumbLd([
-              { name: "Home", path: "/" },
-              { name: "Travel Briefs", path: "/blogs" },
-            ]),
-          ],
-        }),
+    // jsonScript escapes <, >, & so DB-driven strings can never break
+    // out of the JSON-LD <script> element (audit C1).
+    scripts: jsonScript(
+      graphLd(
+        {
+          "@type": "CollectionPage",
+          name: "Travel Intelligence Blogs",
+          description:
+            "Visa, embassy and travel intelligence briefs by AL BAHR HORIZON TRAVELS AND CONSULTANTS.",
+          url: `${SITE_URL}/blogs`,
+        },
+        breadcrumbLd([
+          { name: "Home", path: "/" },
+          { name: "Travel Briefs", path: "/blogs" },
+        ]),
+      ),
+    ),
       },
-    ],
-  }),
 });
 
 type BlogRow = {
@@ -71,7 +79,8 @@ type BlogRow = {
   query: string;
   country: string | null;
   cover_image: string | null;
-  sections: { heading: string; body: string; image?: string | null }[];
+  // Raw JSONB; the list page never renders it (detail page validates).
+  sections: unknown;
   created_at: string;
 };
 
@@ -84,18 +93,27 @@ function BlogsPage() {
   const { blogs: initialBlogs } = Route.useLoaderData();
   const [blogs, setBlogs] = useState<BlogRow[]>(initialBlogs ?? []);
   const [loading, setLoading] = useState(!(initialBlogs && initialBlogs.length > 0));
+  const [loadError, setLoadError] = useState(false);
 
   // Fallback: if the server load returned nothing, fetch client-side as before.
   useEffect(() => {
     if (initialBlogs && initialBlogs.length > 0) return;
     (async () => {
-      const { data } = await supabase
-        .from("blogs")
-        .select("*")
-        .order("created_at", { ascending: false })
-        .limit(60);
-      setBlogs((data as unknown as BlogRow[]) ?? []);
-      setLoading(false);
+      try {
+        const { data, error } = await supabase
+          .from("blogs")
+          .select("id,title,query,country,cover_image,sections,created_at")
+          .order("created_at", { ascending: false })
+          .limit(500);
+        if (error) throw error;
+        setBlogs((data as unknown as BlogRow[]) ?? []);
+      } catch {
+        // Env missing / network failure: error state instead of spinning
+        // on "Loading…" or falsely claiming there are no briefs.
+        setLoadError(true);
+      } finally {
+        setLoading(false);
+      }
     })();
   }, [initialBlogs]);
 
@@ -124,7 +142,20 @@ function BlogsPage() {
 
       <section className="mx-auto max-w-[1280px] px-5 pb-12 sm:px-8 sm:pb-[72px]">
         {loading ? (
-          <p className="text-muted-foreground">Loading…</p>
+          <p className="text-muted-foreground" role="status">Loading…</p>
+        ) : loadError && blogs.length === 0 ? (
+          <div className="rounded-md border border-border bg-card p-12 text-center shadow-sm" role="alert">
+            <p className="text-muted-foreground">
+              Travel briefs could not be loaded right now. Please check your connection and try again.
+            </p>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="mt-5 inline-flex min-h-11 items-center justify-center rounded-md border border-border bg-card px-5 py-2.5 text-sm font-semibold text-foreground shadow-sm transition-colors hover:border-primary hover:bg-secondary"
+            >
+              Try again
+            </button>
+          </div>
         ) : blogs.length === 0 ? (
           <div className="rounded-md border border-border bg-card p-12 text-center shadow-sm">
             <p className="text-muted-foreground">
@@ -147,6 +178,9 @@ function BlogsPage() {
                       alt={b.title}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
                       loading="lazy"
+                      decoding="async"
+                      width={1600}
+                      height={1000}
                     />
                   </div>
                 )}
@@ -159,7 +193,7 @@ function BlogsPage() {
                     )}
                     <span className="flex items-center gap-1">
                       <Calendar className="size-3" />
-                      {new Date(b.created_at).toLocaleDateString()}
+                      {new Date(b.created_at).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}
                     </span>
                   </div>
                   <h2 className="font-display text-xl group-hover:text-gold-gradient">

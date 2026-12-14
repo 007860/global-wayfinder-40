@@ -11,12 +11,14 @@
 // can show the Add-to-Home-Screen steps instead of a dead button.
 
 import { supabase } from "@/integrations/supabase/client";
-import { b2bDb } from "@/lib/b2b";
+import { b2bDb, friendlyB2BError } from "@/lib/b2b";
+import { VAPID_PUBLIC_KEY } from "@/lib/vapid";
 
-// Public half of the VAPID keypair — safe to ship in client code. The
-// private half lives only in the Vercel env var VAPID_PRIVATE_KEY.
-export const VAPID_PUBLIC_KEY =
-  "BEkYOTB7l7MQTdQjdbWFtRMSCvd2OrSu4EmSM5HvhfXL1hGvxpKyRi7RMJExiUWik2esypldNBuDHC1nTHEi-Qo";
+// Re-exported for existing importers. The key itself lives in
+// src/lib/vapid.ts — the single source of truth (audit minor 6); the
+// Vercel VAPID_PUBLIC_KEY env var used by the server sender must match
+// it exactly.
+export { VAPID_PUBLIC_KEY };
 
 export type PushState =
   | "unsupported"
@@ -69,9 +71,25 @@ export async function getPushState(): Promise<PushState> {
     const registration = await getRegistration();
     const subscription = await registration.pushManager.getSubscription();
     if (subscription && Notification.permission === "granted") {
-      return "subscribed";
+      // The device subscription only counts as ON if its saved row belongs
+      // to the currently signed-in user (M12) — on a shared device the row
+      // may still point at the previous user. RLS hides other users' rows,
+      // so a missing row also means "not subscribed for this user".
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) return "default";
+      const { data: row, error } = await b2bDb
+        .from("push_subscriptions")
+        .select("id")
+        .eq("endpoint", subscription.endpoint)
+        .eq("user_id", user.id)
+        .maybeSingle();
+      if (error) console.error("[b2b-push] subscription ownership check failed", error);
+      return row ? "subscribed" : "default";
     }
-  } catch {
+  } catch (err) {
+    console.error("[b2b-push] getPushState failed", err);
     // Registration can fail in odd contexts; fall through to "default".
   }
   return "default";
@@ -143,21 +161,50 @@ export async function enablePush(agentId?: string | null): Promise<PushState> {
     },
     { onConflict: "endpoint" },
   );
-  if (error) throw new Error(error.message);
+  if (error) {
+    throw new Error(
+      friendlyB2BError(error, "Notifications could not be enabled. Please try again."),
+    );
+  }
   return "subscribed";
 }
 
-/** Unsubscribe this device and delete its saved subscription row. */
+/** Unsubscribe this device and delete its saved subscription row.
+ *  The row is deleted first, while the user is still signed in and RLS
+ *  allows it; errors are logged, never silently swallowed (M7/M12). */
 export async function disablePush(): Promise<PushState> {
   if (!pushSupported()) return "unsupported";
-  const registration = await getRegistration();
-  const subscription = await registration.pushManager.getSubscription();
-  if (subscription) {
-    const { endpoint } = subscription;
-    await subscription.unsubscribe().catch(() => undefined);
-    await b2bDb.from("push_subscriptions").delete().eq("endpoint", endpoint);
+  try {
+    const registration = await getRegistration();
+    const subscription = await registration.pushManager.getSubscription();
+    if (subscription) {
+      const { endpoint } = subscription;
+      const { error } = await b2bDb
+        .from("push_subscriptions")
+        .delete()
+        .eq("endpoint", endpoint);
+      if (error) console.error("[b2b-push] subscription row delete failed", error);
+      await subscription.unsubscribe().catch((err) => {
+        console.error("[b2b-push] unsubscribe failed", err);
+      });
+    }
+  } catch (err) {
+    console.error("[b2b-push] disablePush failed", err);
   }
   return getPushState();
+}
+
+/**
+ * Sign out of the B2B portal: remove this device's push subscription
+ * first so a shared/sold device stops receiving B2B pushes with agency
+ * names on the lock screen (M12), then end the Supabase session.
+ */
+export async function signOutB2B(): Promise<void> {
+  await disablePush().catch((err) => {
+    console.error("[b2b-push] push cleanup on sign-out failed", err);
+  });
+  const { error } = await supabase.auth.signOut();
+  if (error) console.error("[b2b] sign-out failed", error);
 }
 
 /**
@@ -174,7 +221,7 @@ export function notifyB2B(
       const {
         data: { session },
       } = await supabase.auth.getSession();
-      await fetch("/api/b2b-notify", {
+      const response = await fetch("/api/b2b-notify", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -185,8 +232,17 @@ export function notifyB2B(
         body: JSON.stringify({ type, requestId }),
         keepalive: true,
       });
-    } catch {
-      // Notification delivery is best-effort from the client.
+      if (!response.ok) {
+        const detail = await response.text().catch(() => "");
+        console.error(
+          `[b2b-push] notify ${type} failed: HTTP ${response.status}`,
+          detail.slice(0, 300),
+        );
+      }
+    } catch (err) {
+      // Notification delivery is best-effort from the client, but failures
+      // are logged so they are diagnosable instead of silent (M7).
+      console.error(`[b2b-push] notify ${type} failed`, err);
     }
   })();
 }

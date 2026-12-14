@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import type { User } from "@supabase/supabase-js";
 import {
@@ -24,7 +24,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { BrandLogo } from "@/components/BrandLogo";
 import { EnableNotifications } from "@/components/b2b/EnableNotifications";
 import { PulseAdminTab } from "@/components/b2b/Pulse";
-import { notifyB2B, playNotificationBeep } from "@/lib/push";
+import { notifyB2B, playNotificationBeep, signOutB2B } from "@/lib/push";
 import {
   B2B_AGENT_STATUS_LABELS,
   B2B_RATE_CATEGORIES,
@@ -32,9 +32,17 @@ import {
   B2B_REQUEST_STATUS_LABELS,
   B2B_SERVICE_LABELS,
   B2B_WHATSAPP_DISPLAY,
+  B2B_AGENT_SELECT,
+  B2B_LIST_LIMIT,
+  B2B_RATE_SELECT,
   B2B_WHATSAPP_LINK,
   b2bDb,
   ensureAgentProfile,
+  fetchCurrentAgent,
+  friendlyB2BError,
+  readTabParam,
+  scrollActiveTabIntoView,
+  writeTabParam,
   formatDate,
   formatPrice,
   isB2BAdmin,
@@ -107,17 +115,44 @@ function AdminLogin() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
     setError(null);
+    setNotice(null);
     const { error: signInError } = await supabase.auth.signInWithPassword({
       email: email.trim(),
       password,
     });
     setBusy(false);
-    if (signInError) setError(signInError.message);
+    if (signInError) {
+      setError(friendlyB2BError(signInError, "Sign-in failed. Please check your email and password and try again."));
+    }
+  }
+
+  async function handleForgotPassword() {
+    if (!email.trim()) {
+      setError("Enter your admin email above first, then tap “Forgot password”.");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    // Recovery links land on /b2b, which now has the set-new-password
+    // form (M5); after saving, sign in here again.
+    const { error: resetError } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+      redirectTo: `${window.location.origin}/b2b`,
+    });
+    setBusy(false);
+    if (resetError) {
+      setError(friendlyB2BError(resetError, "Password reset email could not be sent. Please try again."));
+    } else {
+      setNotice(
+        "Password reset email sent. Open the link, set a new password on the partner portal page, then sign in here.",
+      );
+    }
   }
 
   return (
@@ -159,9 +194,15 @@ function AdminLogin() {
             />
           </Field>
           {error ? <Alert kind="error">{error}</Alert> : null}
+          {notice ? <Alert kind="success">{notice}</Alert> : null}
           <button type="submit" className="b2b-btn b2b-btn-gold b2b-btn-block" disabled={busy}>
             {busy ? "Signing in…" : "Sign in to Admin Panel"}
           </button>
+          <div className="b2b-form-links">
+            <button type="button" className="b2b-text-link" onClick={handleForgotPassword} disabled={busy}>
+              Forgot password?
+            </button>
+          </div>
         </form>
         <p className="b2b-small b2b-muted">
           Admin access is granted in the database only (role = admin,
@@ -205,11 +246,13 @@ function AccessDenied({ agent, onSignOut }: { agent: B2BAgent; onSignOut: () => 
 
 function AgentsTab({
   agents,
+  currentAdminId,
   onChanged,
   setError,
   setNotice,
 }: {
   agents: B2BAgent[];
+  currentAdminId: string;
   onChanged: () => Promise<void>;
   setError: (msg: string | null) => void;
   setNotice: (msg: string | null) => void;
@@ -232,15 +275,52 @@ function AgentsTab({
   }, [agents, statusFilter, search]);
 
   async function setStatus(agent: B2BAgent, status: B2BAgentStatus) {
+    // Never let an admin suspend/reject their own account (M10) — one
+    // mobile mis-tap would lock them out with SQL-only recovery.
+    if (agent.id === currentAdminId) {
+      setError("You cannot change the status of your own admin account.");
+      return;
+    }
+    const verb =
+      status === "approved"
+        ? agent.status === "suspended"
+          ? "Reactivate"
+          : "Approve"
+        : status === "suspended"
+          ? "Suspend"
+          : "Reject";
+    if (
+      !window.confirm(
+        `${verb} ${agent.agency_name || agent.email || "this agent"}?` +
+          (status === "suspended"
+            ? " They will immediately lose access to rates and the requirement desk."
+            : status === "approved"
+              ? " They will immediately get access to daily rates and the requirement desk."
+              : ""),
+      )
+    ) {
+      return;
+    }
     setBusyId(agent.id);
     setError(null);
     setNotice(null);
     const patch: Record<string, unknown> = { status };
-    if (status === "approved") patch.approved_at = new Date().toISOString();
-    const { error } = await b2bDb.from("b2b_agents").update(patch).eq("id", agent.id);
+    if (status === "approved") {
+      patch.approved_at = new Date().toISOString();
+      patch.approved_by = currentAdminId;
+    }
+    const { data: updated, error } = await b2bDb
+      .from("b2b_agents")
+      .update(patch)
+      .eq("id", agent.id)
+      .select("id");
     setBusyId(null);
     if (error) {
-      setError(error.message);
+      setError(friendlyB2BError(error, "Agent status could not be changed. Please try again."));
+      return;
+    }
+    if (!updated || updated.length === 0) {
+      setError("Agent status was not saved — the database did not accept the change. Please refresh and try again.");
       return;
     }
     setNotice(
@@ -283,7 +363,11 @@ function AgentsTab({
           <p>No partner accounts match this filter yet.</p>
         </div>
       ) : (
-        <div className="b2b-table-wrap">
+        <>
+          <p className="b2b-hint">
+            Tip: swipe the table sideways on mobile to see Status and Actions.
+          </p>
+          <div className="b2b-table-wrap">
           <table className="b2b-table">
             <thead>
               <tr>
@@ -332,6 +416,9 @@ function AgentsTab({
                   </td>
                   <td>{formatDate(agent.created_at)}</td>
                   <td>
+                    {agent.id === currentAdminId ? (
+                      <span className="b2b-pill b2b-pill-approved">You (admin)</span>
+                    ) : (
                     <div className="b2b-row-actions">
                       {agent.status !== "approved" ? (
                         <button
@@ -364,12 +451,14 @@ function AgentsTab({
                         </button>
                       ) : null}
                     </div>
+                    )}
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
-        </div>
+          </div>
+        </>
       )}
     </div>
   );
@@ -461,12 +550,21 @@ function RatesTab({
     is_published: true,
   });
 
-  // Re-sync editable drafts whenever fresh rates arrive from the database,
-  // unless the admin has unsaved edits in progress.
+  // Merge fresh rates into drafts without destroying unsaved edits (M9):
+  // dirty rows keep the admin's typing, clean rows take server values,
+  // new rates appear, deleted clean rows disappear.
   useEffect(() => {
     setDrafts((prev) => {
-      if (prev.some((d) => d.dirty)) return prev;
-      return rates.map(rateToDraft);
+      const prevById = new Map(prev.map((d) => [d.id, d]));
+      const merged = rates.map((rate) => {
+        const existing = prevById.get(rate.id);
+        return existing?.dirty ? existing : rateToDraft(rate);
+      });
+      const serverIds = new Set(rates.map((r) => r.id));
+      for (const draft of prev) {
+        if (draft.dirty && !serverIds.has(draft.id)) merged.push(draft);
+      }
+      return merged;
     });
   }, [rates]);
 
@@ -490,13 +588,42 @@ function RatesTab({
     );
   }
 
+  function validateRateFields(fields: {
+    title: string;
+    price: string;
+    valid_from: string;
+    valid_until: string;
+  }): string | null {
+    if (!fields.title.trim()) return "Rate title is required.";
+    if (fields.price.trim() !== "") {
+      const price = Number(fields.price);
+      if (Number.isNaN(price) || price < 0) {
+        return `Price for “${fields.title.trim()}” must be 0 or more, or left blank for “on request”.`;
+      }
+    }
+    if (fields.valid_from && fields.valid_until && fields.valid_until < fields.valid_from) {
+      return `“${fields.title.trim()}”: valid-until date cannot be before valid-from date.`;
+    }
+    return null;
+  }
+
   async function saveDraft(draft: RateDraft): Promise<boolean> {
-    const { error } = await b2bDb
+    const validationError = validateRateFields(draft);
+    if (validationError) {
+      setError(validationError);
+      return false;
+    }
+    const { data: updated, error } = await b2bDb
       .from("b2b_rates")
       .update(draftToPatch(draft))
-      .eq("id", draft.id);
+      .eq("id", draft.id)
+      .select("id");
     if (error) {
-      setError(error.message);
+      setError(friendlyB2BError(error, `Rate “${draft.title}” could not be saved. Please try again.`));
+      return false;
+    }
+    if (!updated || updated.length === 0) {
+      setError(`Rate “${draft.title}” was not saved — the database did not accept the change. Please refresh and try again.`);
       return false;
     }
     return true;
@@ -520,32 +647,48 @@ function RatesTab({
     setError(null);
     setNotice(null);
     const dirty = drafts.filter((d) => d.dirty);
-    let saved = 0;
+    const savedIds: string[] = [];
+    const failedTitles: string[] = [];
     for (const draft of dirty) {
-      // Sequential saves keep error reporting simple and ordered.
+      // Attempt every row; only rows that actually saved lose their
+      // dirty flag, failures stay editable and are reported (M9).
       const ok = await saveDraft(draft);
-      if (!ok) break;
-      saved += 1;
+      if (ok) savedIds.push(draft.id);
+      else failedTitles.push(draft.title.trim() || "(untitled)");
     }
     setBusy(false);
-    if (saved > 0) {
-      setNotice(`Saved ${saved} rate${saved === 1 ? "" : "s"}.`);
-      setDrafts((prev) => prev.map((d) => ({ ...d, dirty: false })));
-      await onChanged();
+    if (savedIds.length > 0) {
+      setDrafts((prev) =>
+        prev.map((d) => (savedIds.includes(d.id) ? { ...d, dirty: false } : d)),
+      );
     }
+    if (failedTitles.length > 0) {
+      setError(
+        `Could not save: ${failedTitles.join(", ")}. Those edits are still here — fix and save again.` +
+          (savedIds.length > 0 ? ` (${savedIds.length} other rate(s) saved.)` : ""),
+      );
+    } else if (savedIds.length > 0) {
+      setNotice(`Saved ${savedIds.length} rate${savedIds.length === 1 ? "" : "s"}.`);
+    }
+    if (savedIds.length > 0) await onChanged();
   }
 
   async function handleTogglePublish(draft: RateDraft) {
     setBusy(true);
     setError(null);
     setNotice(null);
-    const { error } = await b2bDb
+    const { data: updated, error } = await b2bDb
       .from("b2b_rates")
       .update({ is_published: !draft.is_published })
-      .eq("id", draft.id);
+      .eq("id", draft.id)
+      .select("id");
     setBusy(false);
     if (error) {
-      setError(error.message);
+      setError(friendlyB2BError(error, "Publish state could not be changed. Please try again."));
+      return;
+    }
+    if (!updated || updated.length === 0) {
+      setError("Publish state was not saved — the database did not accept the change. Please refresh and try again.");
       return;
     }
     setDrafts((prev) =>
@@ -566,10 +709,18 @@ function RatesTab({
     setBusy(true);
     setError(null);
     setNotice(null);
-    const { error } = await b2bDb.from("b2b_rates").delete().eq("id", draft.id);
+    const { data: deleted, error } = await b2bDb
+      .from("b2b_rates")
+      .delete()
+      .eq("id", draft.id)
+      .select("id");
     setBusy(false);
     if (error) {
-      setError(error.message);
+      setError(friendlyB2BError(error, "Rate could not be deleted. Please try again."));
+      return;
+    }
+    if (!deleted || deleted.length === 0) {
+      setError("Rate was not deleted — the database did not accept the change. Please refresh and try again.");
       return;
     }
     setDrafts((prev) => prev.filter((d) => d.id !== draft.id));
@@ -579,12 +730,17 @@ function RatesTab({
 
   async function handleAddRate(event: FormEvent) {
     event.preventDefault();
+    const validationError = validateRateFields(newRate);
+    if (validationError) {
+      setError(validationError);
+      return;
+    }
     setBusy(true);
     setError(null);
     setNotice(null);
     const price = newRate.price.trim() === "" ? null : Number(newRate.price);
     const sortOrder = Number.parseInt(newRate.sort_order, 10);
-    const { error } = await b2bDb.from("b2b_rates").insert({
+    const { data: inserted, error } = await b2bDb.from("b2b_rates").insert({
       category: newRate.category,
       title: newRate.title.trim(),
       subtitle: newRate.subtitle.trim() || null,
@@ -597,10 +753,14 @@ function RatesTab({
       sort_order: Number.isNaN(sortOrder) ? 0 : sortOrder,
       is_published: newRate.is_published,
       created_by: adminId,
-    });
+    }).select("id");
     setBusy(false);
     if (error) {
-      setError(error.message);
+      setError(friendlyB2BError(error, "Rate could not be added. Please check the details and try again."));
+      return;
+    }
+    if (!inserted || inserted.length === 0) {
+      setError("Rate was not added — the database did not accept it. Please refresh and try again.");
       return;
     }
     setNotice(
@@ -952,6 +1112,7 @@ interface QuoteDraft {
   quote_amount: string;
   quote_currency: string;
   quote_text: string;
+  dirty?: boolean;
 }
 
 function RequestsTab({
@@ -971,20 +1132,22 @@ function RequestsTab({
   const [drafts, setDrafts] = useState<Record<string, QuoteDraft>>({});
 
   function draftFor(request: B2BRequestWithAgent): QuoteDraft {
-    return (
-      drafts[request.id] ?? {
-        status: request.status,
-        quote_amount: request.quote_amount === null ? "" : String(request.quote_amount),
-        quote_currency: request.quote_currency ?? "PKR",
-        quote_text: request.quote_text ?? "",
-      }
-    );
+    const draft = drafts[request.id];
+    // Only an actually-edited draft overrides server values; otherwise the
+    // form always shows the latest saved quote (no stale drafts).
+    if (draft?.dirty) return draft;
+    return {
+      status: request.status,
+      quote_amount: request.quote_amount === null ? "" : String(request.quote_amount),
+      quote_currency: request.quote_currency ?? "PKR",
+      quote_text: request.quote_text ?? "",
+    };
   }
 
   function updateDraft(request: B2BRequestWithAgent, patch: Partial<QuoteDraft>) {
     setDrafts((prev) => ({
       ...prev,
-      [request.id]: { ...draftFor(request), ...patch },
+      [request.id]: { ...draftFor(request), ...patch, dirty: true },
     }));
   }
 
@@ -1008,11 +1171,21 @@ function RequestsTab({
 
   async function handleSave(request: B2BRequestWithAgent) {
     const draft = draftFor(request);
+    const amount =
+      draft.quote_amount.trim() === "" ? null : Number(draft.quote_amount);
+    // Quote validation (M11): no negative/zero amounts, and "Quoted"
+    // requires an amount or a message — never an empty quote.
+    if (amount !== null && (Number.isNaN(amount) || amount <= 0)) {
+      setError("Quote amount must be more than 0, or left blank if you are only sending a message.");
+      return;
+    }
+    if (draft.status === "quoted" && amount === null && !draft.quote_text.trim()) {
+      setError("Enter a quote amount or a quote message before marking this request Quoted.");
+      return;
+    }
     setBusyId(request.id);
     setError(null);
     setNotice(null);
-    const amount =
-      draft.quote_amount.trim() === "" ? null : Number(draft.quote_amount);
     const patch: Record<string, unknown> = {
       status: draft.status,
       quote_amount: amount === null || Number.isNaN(amount) ? null : amount,
@@ -1026,17 +1199,31 @@ function RequestsTab({
     if (draft.status === "quoted" && (request.status !== "quoted" || quoteChanged)) {
       patch.quoted_at = new Date().toISOString();
       // A fresh/updated quote is unseen again — badge + reminders restart.
+      // (Immediate notify sends never reset the count; only a genuinely
+      // new quote does, here.)
       patch.agent_seen_at = null;
+      patch.agent_reminder_count = 0;
+      patch.agent_last_notified_at = null;
     }
-    const { error } = await b2bDb
+    const { data: updated, error } = await b2bDb
       .from("b2b_requests")
       .update(patch)
-      .eq("id", request.id);
+      .eq("id", request.id)
+      .select("id");
     setBusyId(null);
     if (error) {
-      setError(error.message);
+      setError(friendlyB2BError(error, "Quote could not be saved. Please try again."));
       return;
     }
+    if (!updated || updated.length === 0) {
+      setError("Quote was not saved — the database did not accept the change. Please refresh and try again.");
+      return;
+    }
+    setDrafts((prev) => {
+      const next = { ...prev };
+      delete next[request.id];
+      return next;
+    });
     // Push-notify the agent right away (fire-and-forget).
     if (draft.status === "quoted" && hasQuote && (request.status !== "quoted" || quoteChanged)) {
       notifyB2B("quote", request.id);
@@ -1161,7 +1348,7 @@ function RequestsTab({
                       id={`b2b-req-amount-${request.id}`}
                       className="b2b-input"
                       type="number"
-                      min={0}
+                      min={1}
                       step="any"
                       value={draft.quote_amount}
                       onChange={(e) => updateDraft(request, { quote_amount: e.target.value })}
@@ -1222,11 +1409,42 @@ export function B2BAdmin() {
   const [agentLoading, setAgentLoading] = useState(false);
   const [agentError, setAgentError] = useState<string | null>(null);
 
-  const [tab, setTab] = useState<AdminTab>("agents");
+  const ADMIN_TABS = ["agents", "rates", "requests", "pulse", "vouchers"] as const;
+  const [tab, setTabState] = useState<AdminTab>(() => readTabParam(ADMIN_TABS, "agents"));
+  const [visitedTabs, setVisitedTabs] = useState<ReadonlySet<AdminTab>>(
+    () => new Set([readTabParam(ADMIN_TABS, "agents")]),
+  );
   const [agents, setAgents] = useState<B2BAgent[]>([]);
+  const [agentsTotal, setAgentsTotal] = useState(0);
   const [rates, setRates] = useState<B2BRate[]>([]);
+  const [ratesTotal, setRatesTotal] = useState(0);
   const [requests, setRequests] = useState<B2BRequestWithAgent[]>([]);
+  const [requestsTotal, setRequestsTotal] = useState(0);
   const [dataLoading, setDataLoading] = useState(false);
+  const [noProfile, setNoProfile] = useState(false);
+  const hasLoadedRef = useRef(false);
+  const tabsRef = useRef<HTMLDivElement | null>(null);
+
+  // Tab in URL (M25) + clear stale banners on tab change (minor 12).
+  const setTab = useCallback((next: AdminTab) => {
+    setTabState(next);
+    setVisitedTabs((prev) => new Set(prev).add(next));
+    setError(null);
+    writeTabParam(next);
+  }, []);
+  useEffect(() => {
+    const onPopState = () => {
+      const next = readTabParam(ADMIN_TABS, "agents");
+      setTabState(next);
+      setVisitedTabs((prev) => new Set(prev).add(next));
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    scrollActiveTabIntoView(tabsRef.current);
+  }, [tab]);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -1236,10 +1454,12 @@ export function B2BAdmin() {
     try {
       const profile = await ensureAgentProfile(currentUser);
       setAgent(profile);
+      setNoProfile(profile === null);
     } catch (err) {
       setAgent(null);
+      setNoProfile(false);
       setAgentError(
-        err instanceof Error ? err.message : "Your account profile could not be loaded.",
+        friendlyB2BError(err, "Your account profile could not be loaded."),
       );
     } finally {
       setAgentLoading(false);
@@ -1267,6 +1487,7 @@ export function B2BAdmin() {
         }, 0);
       } else {
         setAgent(null);
+        setNoProfile(false);
       }
     });
     return () => {
@@ -1275,30 +1496,81 @@ export function B2BAdmin() {
     };
   }, [loadAgent]);
 
+  // Admin status re-check (M8): if this admin is suspended/demoted while
+  // signed in, the panel closes promptly instead of on reload.
+  useEffect(() => {
+    if (!user || !agent) return;
+    let cancelled = false;
+    const recheck = async () => {
+      try {
+        const fresh = await fetchCurrentAgent(user.id);
+        if (!cancelled && fresh) setAgent(fresh);
+      } catch (err) {
+        console.error("[b2b] admin status recheck failed", err);
+      }
+    };
+    const channel = supabase
+      .channel(`b2b-admin-status-${agent.id}`)
+      .on(
+        "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "b2b_agents", filter: `id=eq.${agent.id}` },
+        () => void recheck(),
+      )
+      .subscribe();
+    const onFocus = () => void recheck();
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") void recheck();
+    };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisibility);
+    const interval = window.setInterval(() => void recheck(), 60_000);
+    return () => {
+      cancelled = true;
+      void supabase.removeChannel(channel);
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.clearInterval(interval);
+    };
+  }, [user?.id, agent?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const loadData = useCallback(async () => {
-    setDataLoading(true);
+    // Silent after first load so refresh/realtime never unmounts forms (M9).
+    if (!hasLoadedRef.current) setDataLoading(true);
     const [agentsResult, ratesResult, requestsResult] = await Promise.all([
-      b2bDb.from("b2b_agents").select("*").order("created_at", { ascending: false }),
+      b2bDb
+        .from("b2b_agents")
+        .select(B2B_AGENT_SELECT, { count: "exact" })
+        .order("created_at", { ascending: false })
+        .limit(B2B_LIST_LIMIT),
       b2bDb
         .from("b2b_rates")
-        .select("*")
+        .select(`${B2B_RATE_SELECT}, seed_key, created_by`, { count: "exact" })
         .order("category", { ascending: true })
         .order("sort_order", { ascending: true })
-        .order("title", { ascending: true }),
+        .order("title", { ascending: true })
+        .limit(B2B_LIST_LIMIT),
       b2bDb
         .from("b2b_requests")
-        .select("*, agent:b2b_agents(agency_name, owner_name, city, whatsapp, email)")
-        .order("created_at", { ascending: false }),
+        .select("*, agent:b2b_agents(agency_name, owner_name, city, whatsapp, email)", {
+          count: "exact",
+        })
+        .order("created_at", { ascending: false })
+        .limit(B2B_LIST_LIMIT),
     ]);
     setDataLoading(false);
+    hasLoadedRef.current = true;
     const firstError = agentsResult.error ?? ratesResult.error ?? requestsResult.error;
     if (firstError) {
-      setError(firstError.message);
+      setError(friendlyB2BError(firstError, "Admin data could not be loaded. Please tap Refresh."));
       return;
     }
+    setError(null);
     setAgents((agentsResult.data ?? []) as B2BAgent[]);
+    setAgentsTotal(agentsResult.count ?? (agentsResult.data ?? []).length);
     setRates((ratesResult.data ?? []) as B2BRate[]);
+    setRatesTotal(ratesResult.count ?? (ratesResult.data ?? []).length);
     setRequests((requestsResult.data ?? []) as B2BRequestWithAgent[]);
+    setRequestsTotal(requestsResult.count ?? (requestsResult.data ?? []).length);
   }, []);
 
   const admin = isB2BAdmin(agent);
@@ -1356,18 +1628,31 @@ export function B2BAdmin() {
           : request,
       ),
     );
-    void b2bDb
-      .from("b2b_requests")
-      .update({ admin_seen_at: seenAt })
-      .in("id", ids)
-      .is("admin_seen_at", null);
+    void (async () => {
+      const { error: seenError } = await b2bDb
+        .from("b2b_requests")
+        .update({ admin_seen_at: seenAt })
+        .in("id", ids)
+        .is("admin_seen_at", null)
+        .select("id");
+      if (seenError) {
+        console.error("[b2b] mark admin seen failed", seenError);
+        setRequests((prev) =>
+          prev.map((request) =>
+            ids.includes(request.id) ? { ...request, admin_seen_at: null } : request,
+          ),
+        );
+        toast.error("Could not mark requests as seen — reminders may repeat. Please tap Refresh.");
+      }
+    })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab, requests]);
 
   async function handleSignOut() {
-    await supabase.auth.signOut();
+    await signOutB2B();
     setUser(null);
     setAgent(null);
+    setNoProfile(false);
   }
 
   if (authLoading || (user && agentLoading && !agent)) {
@@ -1381,6 +1666,29 @@ export function B2BAdmin() {
   }
 
   if (!user) return <AdminLogin />;
+
+  if (!agent && noProfile) {
+    return (
+      <div className="b2b-wrap">
+        <section className="b2b-status-screen">
+          <h1>No B2B profile for this account</h1>
+          <p>
+            This sign-in ({user.email}) has no partner/admin profile. Admin
+            access is granted in the database only — registering on the
+            partner portal never creates an admin account.
+          </p>
+          <div className="b2b-status-actions">
+            <a className="b2b-btn b2b-btn-gold" href="/b2b">
+              Go to Partner Portal
+            </a>
+            <button type="button" className="b2b-btn b2b-btn-ghost" onClick={handleSignOut}>
+              <LogOut size={15} aria-hidden="true" /> Sign out
+            </button>
+          </div>
+        </section>
+      </div>
+    );
+  }
 
   if (!agent) {
     return (
@@ -1484,7 +1792,7 @@ export function B2BAdmin() {
           ))}
         </div>
 
-        <div className="b2b-tabs b2b-tabs-dash" role="tablist" aria-label="Admin sections">
+        <div ref={tabsRef} className="b2b-tabs b2b-tabs-dash" role="tablist" aria-label="Admin sections">
           <button
             type="button"
             role="tab"
@@ -1543,16 +1851,29 @@ export function B2BAdmin() {
         {error ? <Alert kind="error">{error}</Alert> : null}
         {notice ? <Alert kind="success">{notice}</Alert> : null}
         {dataLoading ? <Spinner label="Loading admin data…" /> : null}
+        {agentsTotal > agents.length || ratesTotal > rates.length || requestsTotal > requests.length ? (
+          <Alert kind="info">
+            Showing the latest {B2B_LIST_LIMIT} records per list
+            {agentsTotal > agents.length ? ` · agents ${agents.length}/${agentsTotal}` : ""}
+            {ratesTotal > rates.length ? ` · rates ${rates.length}/${ratesTotal}` : ""}
+            {requestsTotal > requests.length ? ` · requests ${requests.length}/${requestsTotal}` : ""}.
+            Counts above cover the loaded records only.
+          </Alert>
+        ) : null}
 
-        {!dataLoading && tab === "agents" ? (
+        {/* Panels stay mounted (hidden) so quote drafts / rate edits
+            survive tab switches and silent refreshes (M9). Pulse and
+            Voucher Studio mount on first visit, then stay mounted. */}
+        <div hidden={tab !== "agents"} style={tab !== "agents" ? { display: "none" } : undefined}>
           <AgentsTab
             agents={agents}
+            currentAdminId={agent.id}
             onChanged={loadData}
             setError={setError}
             setNotice={setNotice}
           />
-        ) : null}
-        {!dataLoading && tab === "rates" ? (
+        </div>
+        <div hidden={tab !== "rates"} style={tab !== "rates" ? { display: "none" } : undefined}>
           <RatesTab
             rates={rates}
             adminId={agent.id}
@@ -1560,20 +1881,26 @@ export function B2BAdmin() {
             setError={setError}
             setNotice={setNotice}
           />
-        ) : null}
-        {!dataLoading && tab === "requests" ? (
+        </div>
+        <div hidden={tab !== "requests"} style={tab !== "requests" ? { display: "none" } : undefined}>
           <RequestsTab
             requests={requests}
             onChanged={loadData}
             setError={setError}
             setNotice={setNotice}
           />
+        </div>
+        {visitedTabs.has("pulse") ? (
+          <div hidden={tab !== "pulse"} style={tab !== "pulse" ? { display: "none" } : undefined}>
+            <PulseAdminTab createdBy={user.id} />
+          </div>
         ) : null}
-        {tab === "pulse" ? <PulseAdminTab createdBy={user.id} /> : null}
-        {tab === "vouchers" ? (
-          <Suspense fallback={<Spinner label="Loading Voucher Studio…" />}>
-            <VoucherStudio />
-          </Suspense>
+        {visitedTabs.has("vouchers") ? (
+          <div hidden={tab !== "vouchers"} style={tab !== "vouchers" ? { display: "none" } : undefined}>
+            <Suspense fallback={<Spinner label="Loading Voucher Studio…" />}>
+              <VoucherStudio />
+            </Suspense>
+          </div>
         ) : null}
       </section>
     </div>

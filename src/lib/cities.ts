@@ -1,7 +1,8 @@
 // Focus-city landing pages — one data entry per Pakistan city the company
 // serves. Every fact is grounded in the site’s own copy and the live
-// December 2026 Umrah groups (35 groups, 1–31 Dec 2026, Lahore + Karachi
-// departures, Saudi Arabian Airlines + Fly Jinnah, 14/19/20/21 nights).
+// Umrah groups depart Lahore + Karachi (Saudi Arabian Airlines + Fly Jinnah).
+// Counts/prices change as groups expire, so copy here stays evergreen and
+// points to the live package list / WhatsApp for the latest departures.
 // Never invent prices, dates, offers or distances for a city.
 
 export type FocusCity = {
@@ -84,22 +85,22 @@ export const CITIES: FocusCity[] = [
     city: "Lahore",
     metaTitle: "Umrah from Lahore | December 2026 Groups | AL BAHR HORIZON",
     metaDescription:
-      "December 2026 Umrah groups from Lahore on Saudia & Fly Jinnah, named Makkah & Madinah hotels, sharing from PKR 272,999. Book on WhatsApp +92 343 4762264.",
+      "December 2026 Umrah groups from Lahore on Saudia & Fly Jinnah, named Makkah & Madinah hotels, latest departures and prices on WhatsApp +92 343 4762264.",
     heroHeadline: "Umrah from Lahore — December 2026 Groups",
     heroSub:
-      "31 group departures from Lahore, 1–31 December 2026, on Saudi Arabian Airlines and Fly Jinnah — named Makkah & Madinah hotels, distances from the Haram and full PKR prices.",
+      "December 2026 group departures from Lahore on Saudi Arabian Airlines and Fly Jinnah — named Makkah & Madinah hotels, distances from the Haram and full PKR prices. Latest departures and prices on WhatsApp.",
     intro: [
       "AL BAHR HORIZON TRAVELS AND CONSULTANTS is based in Lahore — our office is at 78 E Block, Architect Engineering Housing Society, Lahore 54600 — and Lahore is the departure city for our December 2026 Umrah groups. Travellers from Lahore can visit the office in person or book entirely on WhatsApp.",
       "Every December group shows the airline, flight times, Makkah and Madinah hotels with distances from the Haram, and sharing, quad, triple and double prices in PKR. Every booking is confirmed with a written quotation on WhatsApp before any payment.",
     ],
     decemberNote:
-      "December 2026 from Lahore: 31 groups depart 1–31 December 2026 — 14, 19, 20 and 21 nights, with 8–12 nights in Makkah and 6–9 nights in Madinah. Sharing from PKR 272,999; double up to PKR 489,999.",
+      "December 2026 groups depart from Lahore with named Makkah & Madinah hotels and sharing, quad, triple and double prices in PKR. Groups fill and expire through the month — see the live package list for current departures, or message us on WhatsApp for the latest prices.",
     services: SERVICES,
     steps: STEPS,
     faqs: [
       {
         q: "How much does a December 2026 Umrah package from Lahore cost?",
-        a: "Lahore departures in December 2026 start at PKR 272,999 sharing, with quad, triple and double rates on every group. The exact quote is confirmed on WhatsApp before any payment.",
+        a: "Every December 2026 group shows sharing, quad, triple and double rates in PKR on our Umrah Packages page. Prices depend on departure date, hotels and room type, and the exact quote is confirmed on WhatsApp before any payment.",
       },
       {
         q: "How do I book an Umrah package from Lahore?",
@@ -130,7 +131,7 @@ export const CITIES: FocusCity[] = [
       "December 2026 Umrah groups depart from Lahore and Karachi. Travellers from Islamabad book the same packages, and we arrange their travel from Islamabad — message us on WhatsApp for the latest departures and prices.",
     ],
     decemberNote:
-      "December 2026 Umrah groups depart from Lahore (31 groups, 1–31 December 2026) and Karachi (4 groups) on Saudi Arabian Airlines and Fly Jinnah, 14–21 nights, sharing from PKR 248,999. Travellers from Islamabad book the same packages — ask on WhatsApp.",
+      "December 2026 Umrah groups depart from Lahore and Karachi on Saudi Arabian Airlines and Fly Jinnah, with named Makkah & Madinah hotels and full PKR prices. Travellers from Islamabad book the same packages — message us on WhatsApp for the latest departures and prices.",
     services: SERVICES,
     steps: STEPS,
     faqs: [
@@ -140,7 +141,7 @@ export const CITIES: FocusCity[] = [
       },
       {
         q: "How much does a December 2026 Umrah package cost?",
-        a: "December 2026 groups are priced from PKR 248,999 sharing, depending on departure city, hotel and room type. The exact quote for travel from Islamabad is confirmed on WhatsApp before any payment.",
+        a: "December 2026 group prices depend on departure city, departure date, hotels and room type — every group on our Umrah Packages page shows sharing, quad, triple and double rates in PKR. The exact quote for travel from Islamabad is confirmed on WhatsApp before any payment.",
       },
       {
         q: "What services does AL BAHR HORIZON offer in Islamabad?",
@@ -167,7 +168,7 @@ export const CITIES: FocusCity[] = [
       "Families and groups from Bahawalnagar can book together — tell us the number of travellers on WhatsApp and we will quote sharing, quad, triple and double rates for your group. December 2026 Umrah groups depart from Lahore and Karachi.",
     ],
     decemberNote:
-      "December 2026 Umrah groups depart from Lahore (31 groups, 1–31 December 2026) and Karachi (4 groups) on Saudi Arabian Airlines and Fly Jinnah, 14–21 nights, sharing from PKR 248,999. Travellers from Bahawalnagar book the same packages — ask on WhatsApp.",
+      "December 2026 Umrah groups depart from Lahore and Karachi on Saudi Arabian Airlines and Fly Jinnah, with named Makkah & Madinah hotels and full PKR prices. Travellers from Bahawalnagar book the same packages — message us on WhatsApp for the latest departures and prices.",
     services: SERVICES,
     steps: STEPS,
     faqs: [
@@ -177,7 +178,7 @@ export const CITIES: FocusCity[] = [
       },
       {
         q: "How much does a December 2026 Umrah package cost?",
-        a: "December 2026 groups are priced from PKR 248,999 sharing, depending on departure city, hotel and room type. The exact quote for travel from Bahawalnagar is confirmed on WhatsApp before any payment.",
+        a: "December 2026 group prices depend on departure city, departure date, hotels and room type — every group on our Umrah Packages page shows sharing, quad, triple and double rates in PKR. The exact quote for travel from Bahawalnagar is confirmed on WhatsApp before any payment.",
       },
       {
         q: "What services does AL BAHR HORIZON offer in Bahawalnagar?",
@@ -204,7 +205,7 @@ export const CITIES: FocusCity[] = [
       "Travellers from Marla Chowk who are going to the Gulf for work can also book GAMCA/Wafid medical appointments with us at approved centres. December 2026 Umrah groups depart from Lahore and Karachi.",
     ],
     decemberNote:
-      "December 2026 Umrah groups depart from Lahore (31 groups, 1–31 December 2026) and Karachi (4 groups) on Saudi Arabian Airlines and Fly Jinnah, 14–21 nights, sharing from PKR 248,999. Travellers from Marla Chowk book the same packages — ask on WhatsApp.",
+      "December 2026 Umrah groups depart from Lahore and Karachi on Saudi Arabian Airlines and Fly Jinnah, with named Makkah & Madinah hotels and full PKR prices. Travellers from Marla Chowk book the same packages — message us on WhatsApp for the latest departures and prices.",
     services: SERVICES,
     steps: STEPS,
     faqs: [
@@ -214,7 +215,7 @@ export const CITIES: FocusCity[] = [
       },
       {
         q: "How much does a December 2026 Umrah package cost?",
-        a: "December 2026 groups are priced from PKR 248,999 sharing, depending on departure city, hotel and room type. The exact quote for travel from Marla Chowk is confirmed on WhatsApp before any payment.",
+        a: "December 2026 group prices depend on departure city, departure date, hotels and room type — every group on our Umrah Packages page shows sharing, quad, triple and double rates in PKR. The exact quote for travel from Marla Chowk is confirmed on WhatsApp before any payment.",
       },
       {
         q: "What services does AL BAHR HORIZON offer in Marla Chowk?",
@@ -241,7 +242,7 @@ export const CITIES: FocusCity[] = [
       "Travellers from Sahiwal can also ask about work-permit jobs in Turkey, Poland and Albania, and about study in Germany, Italy, China, Hungary, South Korea and Turkey. December 2026 Umrah groups depart from Lahore and Karachi.",
     ],
     decemberNote:
-      "December 2026 Umrah groups depart from Lahore (31 groups, 1–31 December 2026) and Karachi (4 groups) on Saudi Arabian Airlines and Fly Jinnah, 14–21 nights, sharing from PKR 248,999. Travellers from Sahiwal book the same packages — ask on WhatsApp.",
+      "December 2026 Umrah groups depart from Lahore and Karachi on Saudi Arabian Airlines and Fly Jinnah, with named Makkah & Madinah hotels and full PKR prices. Travellers from Sahiwal book the same packages — message us on WhatsApp for the latest departures and prices.",
     services: SERVICES,
     steps: STEPS,
     faqs: [
@@ -251,7 +252,7 @@ export const CITIES: FocusCity[] = [
       },
       {
         q: "How much does a December 2026 Umrah package cost?",
-        a: "December 2026 groups are priced from PKR 248,999 sharing, depending on departure city, hotel and room type. The exact quote for travel from Sahiwal is confirmed on WhatsApp before any payment.",
+        a: "December 2026 group prices depend on departure city, departure date, hotels and room type — every group on our Umrah Packages page shows sharing, quad, triple and double rates in PKR. The exact quote for travel from Sahiwal is confirmed on WhatsApp before any payment.",
       },
       {
         q: "What services does AL BAHR HORIZON offer in Sahiwal?",
@@ -278,7 +279,7 @@ export const CITIES: FocusCity[] = [
       "Students from Pakpattan can ask about study in Germany, Italy, China, Hungary, South Korea and Turkey, with a free eligibility assessment. December 2026 Umrah groups depart from Lahore and Karachi.",
     ],
     decemberNote:
-      "December 2026 Umrah groups depart from Lahore (31 groups, 1–31 December 2026) and Karachi (4 groups) on Saudi Arabian Airlines and Fly Jinnah, 14–21 nights, sharing from PKR 248,999. Travellers from Pakpattan book the same packages — ask on WhatsApp.",
+      "December 2026 Umrah groups depart from Lahore and Karachi on Saudi Arabian Airlines and Fly Jinnah, with named Makkah & Madinah hotels and full PKR prices. Travellers from Pakpattan book the same packages — message us on WhatsApp for the latest departures and prices.",
     services: SERVICES,
     steps: STEPS,
     faqs: [
@@ -288,7 +289,7 @@ export const CITIES: FocusCity[] = [
       },
       {
         q: "How much does a December 2026 Umrah package cost?",
-        a: "December 2026 groups are priced from PKR 248,999 sharing, depending on departure city, hotel and room type. The exact quote for travel from Pakpattan is confirmed on WhatsApp before any payment.",
+        a: "December 2026 group prices depend on departure city, departure date, hotels and room type — every group on our Umrah Packages page shows sharing, quad, triple and double rates in PKR. The exact quote for travel from Pakpattan is confirmed on WhatsApp before any payment.",
       },
       {
         q: "What services does AL BAHR HORIZON offer in Pakpattan?",

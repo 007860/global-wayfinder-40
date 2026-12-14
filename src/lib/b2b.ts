@@ -185,6 +185,134 @@ export const B2B_REQUEST_STATUS_LABELS: Record<B2BRequestStatus, string> = {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const b2bDb = supabase as unknown as SupabaseClient<any, "public", any>;
 
+/** Max rows loaded per B2B list; totals are fetched with exact counts so
+ *  truncation is surfaced in the UI instead of silently vanishing (M14). */
+export const B2B_LIST_LIMIT = 500;
+
+/** Explicit column lists (no select("*")) so internal fields such as rate
+ *  seed_key/created_by and request reminder internals are not shipped to
+ *  agents (audit minor 10, applied while touching these queries). */
+export const B2B_RATE_SELECT =
+  "id, category, title, subtitle, price, currency, unit_label, notes, " +
+  "is_published, sort_order, valid_from, valid_until, created_at, updated_at";
+export const B2B_REQUEST_SELECT_AGENT =
+  "id, agent_id, service_type, title, route_from, route_to, " +
+  "destination_country, travel_date, return_date, travellers_count, details, " +
+  "notes, status, quote_text, quote_amount, quote_currency, quoted_at, " +
+  "agent_seen_at, created_at, updated_at";
+export const B2B_AGENT_SELECT =
+  "id, user_id, agency_name, owner_name, cnic, ntn, dts_licence_no, city, " +
+  "whatsapp, email, status, role, approved_at, approved_by, created_at, updated_at";
+
+/**
+ * Map a raw Supabase/Postgres/Auth error to a friendly message for the UI
+ * (audit minor 9). The original error is logged to the console for
+ * debugging; constraint/policy names never reach the user.
+ */
+export function friendlyB2BError(error: unknown, fallback: string): string {
+  console.error("[b2b]", fallback, error);
+  const e = (error ?? {}) as { code?: string; message?: string; status?: number };
+  const msg = (e.message ?? "").toLowerCase();
+  if (e.code === "23505" || msg.includes("duplicate key") || msg.includes("already registered")) {
+    return "This record already exists. If you already registered, please sign in instead.";
+  }
+  if (e.code === "42501" || msg.includes("row-level security") || msg.includes("permission denied")) {
+    return "You do not have permission to do that. Please sign in again, or contact our B2B desk on WhatsApp.";
+  }
+  if (e.code === "23514" || e.code === "22P02" || msg.includes("check constraint") || msg.includes("invalid input syntax")) {
+    return "Some details were not accepted. Please check the form values and try again.";
+  }
+  if (msg.includes("invalid login credentials")) {
+    return "Email or password is incorrect. Please check and try again, or use “Forgot password”.";
+  }
+  if (msg.includes("email not confirmed")) {
+    return "Your email is not confirmed yet. Open the confirmation link in your inbox, then sign in.";
+  }
+  if (msg.includes("password should be") || msg.includes("weak password") || msg.includes("password is too")) {
+    return "That password is too weak. Use at least 12 characters with letters and numbers.";
+  }
+  if (msg.includes("rate limit") || msg.includes("too many requests") || e.status === 429) {
+    return "Too many attempts. Please wait a few minutes and try again.";
+  }
+  if (msg.includes("failed to fetch") || msg.includes("network") || msg.includes("load failed")) {
+    return "Network problem — please check your internet connection and try again.";
+  }
+  if (msg.includes("jwt") || msg.includes("session") || msg.includes("refresh token")) {
+    return "Your session has expired. Please sign in again.";
+  }
+  return fallback;
+}
+
+/** Normalise a CNIC to 35202-1234567-1, or null if not 13 digits. */
+export function normalizeCnic(raw: string): string | null {
+  const digits = raw.replace(/\D/g, "");
+  if (digits.length !== 13) return null;
+  return `${digits.slice(0, 5)}-${digits.slice(5, 12)}-${digits.slice(12)}`;
+}
+
+/** Normalise a WhatsApp number to +92… form, or null if implausible. */
+export function normalizeWhatsapp(raw: string): string | null {
+  const trimmed = raw.trim();
+  let digits = trimmed.replace(/\D/g, "");
+  if (digits.startsWith("00")) digits = digits.slice(2);
+  if (digits.startsWith("0") && digits.length === 11) digits = `92${digits.slice(1)}`;
+  if (digits.length === 10 && digits.startsWith("3")) digits = `92${digits}`;
+  if (digits.length < 10 || digits.length > 15) return null;
+  // Pakistani mobile numbers are +92 3XX XXXXXXX.
+  if (digits.startsWith("92") && !/^923\d{9}$/.test(digits)) return null;
+  return `+${digits}`;
+}
+
+/**
+ * Validate registration fields (M13): whitespace-only values are rejected
+ * and CNIC/WhatsApp must be well-formed. Returns an error message or null.
+ */
+export function validateRegistrationFields(fields: {
+  agency_name: string;
+  owner_name: string;
+  cnic: string;
+  city: string;
+  whatsapp: string;
+}): string | null {
+  if (!fields.agency_name.trim()) return "Please enter your agency name.";
+  if (!fields.owner_name.trim()) return "Please enter the owner name.";
+  if (!normalizeCnic(fields.cnic)) {
+    return "Please enter a valid 13-digit CNIC (with or without dashes).";
+  }
+  if (!fields.city.trim()) return "Please enter your city.";
+  if (!normalizeWhatsapp(fields.whatsapp)) {
+    return "Please enter a valid WhatsApp number, e.g. +92 3XX XXXXXXX.";
+  }
+  return null;
+}
+
+/* ------------------------------------------------------------------ */
+/* Tab-in-URL helpers (M25) — refresh keeps the tab, Back returns to   */
+/* the previous tab, and push notifications can deep-link a tab.       */
+/* ------------------------------------------------------------------ */
+
+export function readTabParam<T extends string>(valid: readonly T[], fallback: T): T {
+  if (typeof window === "undefined") return fallback;
+  const tab = new URLSearchParams(window.location.search).get("tab");
+  return tab && (valid as readonly string[]).includes(tab) ? (tab as T) : fallback;
+}
+
+export function writeTabParam(tab: string): void {
+  if (typeof window === "undefined") return;
+  const url = new URL(window.location.href);
+  if (url.searchParams.get("tab") === tab) return;
+  url.searchParams.set("tab", tab);
+  window.history.pushState(null, "", url.toString());
+}
+
+/** Scroll the active tab into view inside its (possibly overflowing) tab
+ *  bar so it never starts off-screen on phones (M24). */
+export function scrollActiveTabIntoView(container: HTMLElement | null): void {
+  const active = container?.querySelector<HTMLElement>('[aria-selected="true"]');
+  active?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
+}
+
+
 /* ------------------------------------------------------------------ */
 /* Formatting helpers                                                  */
 /* ------------------------------------------------------------------ */
@@ -300,10 +428,14 @@ export function quoteConfirmWhatsAppLink(
 export async function fetchCurrentAgent(userId: string): Promise<B2BAgent | null> {
   const { data, error } = await b2bDb
     .from("b2b_agents")
-    .select("*")
+    .select(B2B_AGENT_SELECT)
     .eq("user_id", userId)
     .maybeSingle();
-  if (error) throw new Error(error.message);
+  if (error) {
+    throw new Error(
+      friendlyB2BError(error, "Your partner profile could not be loaded. Please try again."),
+    );
+  }
   return (data as B2BAgent | null) ?? null;
 }
 
@@ -316,28 +448,45 @@ function metaString(
 }
 
 /**
- * Return the agent profile for a signed-in user, creating a pending one
- * from the sign-up metadata if it is missing. Normally the database
- * trigger creates the row at sign-up; this is a safety net for accounts
- * created before the trigger existed or via email confirmation links.
+ * Return the agent profile for a signed-in user, or null if none exists.
+ *
+ * A profile is created ONLY on explicit registration intent (M13): either
+ * the registration form passes `allowCreate`, or the sign-up metadata
+ * carries complete, valid registration fields (the email-confirmation
+ * path, where the DB trigger normally created the row already). Any other
+ * signed-in user gets null — never an empty auto-created agent profile.
  */
 export async function ensureAgentProfile(
   user: User,
   metadata?: Record<string, unknown>,
-): Promise<B2BAgent> {
+  options?: { allowCreate?: boolean },
+): Promise<B2BAgent | null> {
   const existing = await fetchCurrentAgent(user.id);
   if (existing) return existing;
 
   const meta = metadata ?? (user.user_metadata as Record<string, unknown> | undefined);
-  const insert = {
-    user_id: user.id,
+  const fields = {
     agency_name: metaString(meta, "agency_name"),
     owner_name: metaString(meta, "owner_name"),
-    cnic: metaString(meta, "cnic") || null,
+    cnic: metaString(meta, "cnic"),
+    city: metaString(meta, "city"),
+    whatsapp: metaString(meta, "whatsapp"),
+  };
+  const hasRegistrationIntent =
+    options?.allowCreate === true || validateRegistrationFields(fields) === null;
+  if (!hasRegistrationIntent) return null;
+  const validationError = validateRegistrationFields(fields);
+  if (validationError) throw new Error(validationError);
+
+  const insert = {
+    user_id: user.id,
+    agency_name: fields.agency_name,
+    owner_name: fields.owner_name,
+    cnic: normalizeCnic(fields.cnic),
     ntn: metaString(meta, "ntn") || null,
     dts_licence_no: metaString(meta, "dts_licence_no") || null,
-    city: metaString(meta, "city") || null,
-    whatsapp: metaString(meta, "whatsapp") || null,
+    city: fields.city,
+    whatsapp: normalizeWhatsapp(fields.whatsapp),
     email: user.email ?? null,
     status: "pending" as B2BAgentStatus,
     role: "agent" as B2BAgentRole,
@@ -346,7 +495,7 @@ export async function ensureAgentProfile(
   const { data, error } = await b2bDb
     .from("b2b_agents")
     .insert(insert)
-    .select("*")
+    .select(B2B_AGENT_SELECT)
     .single();
 
   if (error) {
@@ -356,7 +505,12 @@ export async function ensureAgentProfile(
       const raced = await fetchCurrentAgent(user.id);
       if (raced) return raced;
     }
-    throw new Error(error.message);
+    throw new Error(
+      friendlyB2BError(
+        error,
+        "Your partner profile could not be saved. Please try again or contact our B2B desk on WhatsApp.",
+      ),
+    );
   }
   return data as B2BAgent;
 }

@@ -8,7 +8,7 @@ export const Route = createFileRoute("/sitemap.xml")({
   server: {
     handlers: {
       GET: async () => {
-        const entries = [
+        const entries: { path: string; changefreq: string; priority: string; lastmod?: string }[] = [
           { path: "/", changefreq: "weekly", priority: "1.0" },
           { path: "/umrah-packages", changefreq: "weekly", priority: "0.9" },
           { path: "/umrah-from-lahore", changefreq: "weekly", priority: "0.8" },
@@ -20,6 +20,9 @@ export const Route = createFileRoute("/sitemap.xml")({
           { path: "/medical-appointments", changefreq: "monthly", priority: "0.9" },
           { path: "/visit-visas", changefreq: "monthly", priority: "0.9" },
           { path: "/jobs", changefreq: "weekly", priority: "0.9" },
+          { path: "/jobs/turkey", changefreq: "weekly", priority: "0.8" },
+          { path: "/jobs/poland", changefreq: "weekly", priority: "0.8" },
+          { path: "/jobs/albania", changefreq: "weekly", priority: "0.8" },
           { path: "/study-in-germany", changefreq: "monthly", priority: "0.9" },
           { path: "/b2b", changefreq: "monthly", priority: "0.6" },
           { path: "/corporate-travel", changefreq: "monthly", priority: "0.8" },
@@ -44,6 +47,8 @@ export const Route = createFileRoute("/sitemap.xml")({
               path: `/blogs/${b.id}`,
               changefreq: "weekly",
               priority: "0.7",
+              // Real publish date only — no invented lastmod for static pages.
+              lastmod: b.created_at ? new Date(b.created_at).toISOString().slice(0, 10) : undefined,
             });
           }
         } catch {
@@ -51,7 +56,7 @@ export const Route = createFileRoute("/sitemap.xml")({
         }
         const urls = entries.map(
           (e) =>
-            `  <url><loc>${BASE_URL}${e.path}</loc><changefreq>${e.changefreq}</changefreq><priority>${e.priority}</priority></url>`,
+            `  <url><loc>${BASE_URL}${e.path}</loc>${e.lastmod ? `<lastmod>${e.lastmod}</lastmod>` : ""}<changefreq>${e.changefreq}</changefreq><priority>${e.priority}</priority></url>`,
         );
         const xml = [
           `<?xml version="1.0" encoding="UTF-8"?>`,

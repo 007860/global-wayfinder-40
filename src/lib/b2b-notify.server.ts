@@ -7,25 +7,38 @@
 //    ("reply aa gaya").
 //  - { type: "reminders" } — external cron (every 5–10 min): re-push
 //    anything still unseen, at most once per 30 minutes per request,
-//    capped at 48 reminders, only within 7 days. Stops the moment the
-//    admin/agent opens the relevant tab (seen timestamps).
+//    for up to 7 days (cap 336 = 7 days × 48/day), until seen.
+//    Cancelled/completed requests and non-approved agents are skipped.
+//
+// Immediate modes are throttled per request (M2): a replay within the
+// cooldown window is skipped, the reminder count is never reset by an
+// immediate send, the agent must be approved, and quote mode verifies a
+// quote actually exists. Failures are logged and never stamp
+// last_notified / consume a reminder unless a push was actually sent (M7).
 //
 // Auth: header `x-cron-secret` (cron; may run any mode) OR a signed-in
-// user's Supabase JWT (immediate modes only, scoped: agents may trigger
-// their own new_request, only admins may trigger quote).
+// user's Supabase JWT (immediate modes only, scoped: approved agents may
+// trigger their own new_request, only admins may trigger quote).
 //
 // Required Vercel env vars: SUPABASE_URL (or VITE_SUPABASE_URL),
 // SUPABASE_SERVICE_ROLE_KEY, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY,
-// VAPID_SUBJECT, B2B_CRON_SECRET.
+// VAPID_SUBJECT, B2B_CRON_SECRET. Missing-env details are logged
+// server-side only; clients get a generic 500.
 
 import { createClient } from "@supabase/supabase-js";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { sendNotification, setVapidDetails } from "web-push";
+import { VAPID_PUBLIC_KEY as VAPID_PUBLIC_KEY_FALLBACK } from "./vapid";
 import { timingSafeEqual } from "node:crypto";
 
 const REMINDER_INTERVAL_MS = 30 * 60 * 1000;
 const REMINDER_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
-const REMINDER_CAP = 48;
+// 7 days at one reminder per 30 minutes — reminders continue until seen
+// for the whole window instead of stopping after ~24h (M6).
+const REMINDER_CAP = 336;
+// Per-request cooldown for immediate (non-reminder) sends (M2).
+const IMMEDIATE_COOLDOWN_MS = 60 * 1000;
+const REMINDER_QUERY_LIMIT = 500;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = SupabaseClient<any, "public", any>;
@@ -72,11 +85,12 @@ interface RequestRow {
   agent: AgentRow | null;
 }
 
+// !inner so reminder queries can filter on the agent's status.
 const REQUEST_SELECT =
   "id, agent_id, title, service_type, status, quote_text, quote_amount, " +
   "quoted_at, created_at, admin_seen_at, agent_seen_at, " +
   "admin_last_notified_at, agent_last_notified_at, admin_reminder_count, " +
-  "agent_reminder_count, agent:b2b_agents(id, user_id, agency_name, role, status)";
+  "agent_reminder_count, agent:b2b_agents!inner(id, user_id, agency_name, role, status)";
 
 function json(body: Record<string, unknown>, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -85,12 +99,17 @@ function json(body: Record<string, unknown>, status = 200): Response {
   });
 }
 
+function logError(context: string, error: unknown): void {
+  console.error(`[b2b-notify] ${context}`, error);
+}
+
 function getEnv(): { missing: string[]; values: Record<string, string> } {
   const values: Record<string, string> = {
     SUPABASE_URL:
       process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "",
     SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY || "",
-    VAPID_PUBLIC_KEY: process.env.VAPID_PUBLIC_KEY || "",
+    VAPID_PUBLIC_KEY:
+      process.env.VAPID_PUBLIC_KEY || VAPID_PUBLIC_KEY_FALLBACK,
     VAPID_PRIVATE_KEY: process.env.VAPID_PRIVATE_KEY || "",
     VAPID_SUBJECT:
       process.env.VAPID_SUBJECT ||
@@ -134,10 +153,15 @@ async function sendToSubscriptions(
         const statusCode = (err as { statusCode?: number })?.statusCode;
         if (statusCode === 404 || statusCode === 410) {
           // Device unsubscribed / subscription expired — remove it.
-          await db.from("push_subscriptions").delete().eq("id", sub.id);
-          pruned += 1;
+          const { error } = await db
+            .from("push_subscriptions")
+            .delete()
+            .eq("id", sub.id);
+          if (error) logError("prune subscription failed", error);
+          else pruned += 1;
         } else {
           failed += 1;
+          logError(`push send failed (status ${statusCode ?? "unknown"})`, err);
         }
       }
     }),
@@ -146,19 +170,27 @@ async function sendToSubscriptions(
 }
 
 async function adminSubscriptions(db: Db): Promise<SubscriptionRow[]> {
-  const { data: admins } = await db
+  const { data: admins, error: adminsError } = await db
     .from("b2b_agents")
     .select("user_id")
     .eq("role", "admin")
     .eq("status", "approved");
+  if (adminsError) {
+    logError("load admins failed", adminsError);
+    throw new Error("db_error");
+  }
   const userIds = ((admins ?? []) as { user_id: string }[]).map(
     (row) => row.user_id,
   );
   if (userIds.length === 0) return [];
-  const { data } = await db
+  const { data, error } = await db
     .from("push_subscriptions")
     .select("id, user_id, endpoint, p256dh, auth")
     .in("user_id", userIds);
+  if (error) {
+    logError("load admin subscriptions failed", error);
+    throw new Error("db_error");
+  }
   return (data ?? []) as SubscriptionRow[];
 }
 
@@ -166,10 +198,14 @@ async function userSubscriptions(
   db: Db,
   userId: string,
 ): Promise<SubscriptionRow[]> {
-  const { data } = await db
+  const { data, error } = await db
     .from("push_subscriptions")
     .select("id, user_id, endpoint, p256dh, auth")
     .eq("user_id", userId);
+  if (error) {
+    logError("load user subscriptions failed", error);
+    throw new Error("db_error");
+  }
   return (data ?? []) as SubscriptionRow[];
 }
 
@@ -177,11 +213,15 @@ async function loadRequest(
   db: Db,
   requestId: string,
 ): Promise<RequestRow | null> {
-  const { data } = await db
+  const { data, error } = await db
     .from("b2b_requests")
     .select(REQUEST_SELECT)
     .eq("id", requestId)
     .maybeSingle();
+  if (error) {
+    logError("load request failed", error);
+    throw new Error("db_error");
+  }
   return (data as RequestRow | null) ?? null;
 }
 
@@ -193,29 +233,77 @@ function requestLabel(request: RequestRow): string {
   return request.title?.trim() || request.service_type || "New requirement";
 }
 
+function hasQuote(request: RequestRow): boolean {
+  return Boolean(request.quote_text?.trim()) ||
+    (request.quote_amount !== null && request.quote_amount > 0);
+}
+
+function isDeadRequest(request: RequestRow): boolean {
+  return request.status === "cancelled" || request.status === "completed";
+}
+
+/**
+ * Stamp last_notified (and consume one reminder) ONLY after at least one
+ * push was actually delivered (M7). Immediate sends never reset the
+ * reminder count (M2) — a fresh quote resets it in the admin save path.
+ */
+async function stampNotified(
+  db: Db,
+  request: RequestRow,
+  side: "admin" | "agent",
+  reminder: boolean,
+  sent: number,
+): Promise<void> {
+  if (sent <= 0) return;
+  const patch: Record<string, unknown> =
+    side === "admin"
+      ? { admin_last_notified_at: new Date().toISOString() }
+      : { agent_last_notified_at: new Date().toISOString() };
+  if (reminder) {
+    if (side === "admin") {
+      patch.admin_reminder_count = request.admin_reminder_count + 1;
+    } else {
+      patch.agent_reminder_count = request.agent_reminder_count + 1;
+    }
+  }
+  const { error } = await db
+    .from("b2b_requests")
+    .update(patch)
+    .eq("id", request.id);
+  if (error) logError(`stamp ${side} notified failed`, error);
+}
+
 async function notifyAdminsNewRequest(
   db: Db,
   request: RequestRow,
   reminder: boolean,
 ): Promise<Record<string, unknown>> {
   if (request.admin_seen_at) return { skipped: "already_seen" };
+  if (isDeadRequest(request)) return { skipped: "request_closed" };
+  if (request.agent?.status !== "approved") {
+    return { skipped: "agent_not_approved" };
+  }
+  if (!reminder && request.admin_last_notified_at) {
+    const sinceLast =
+      Date.now() - new Date(request.admin_last_notified_at).getTime();
+    if (sinceLast < IMMEDIATE_COOLDOWN_MS) return { skipped: "throttled" };
+  }
   const subscriptions = await adminSubscriptions(db);
-  if (subscriptions.length === 0) return { sent: 0, no_subscriptions: true };
+  if (subscriptions.length === 0) {
+    // Explicit no-subscription outcome: do not stamp or consume a
+    // reminder, so the cron retries once a device is registered (M7).
+    logError("new_request: no admin push subscriptions", request.id);
+    return { sent: 0, no_subscriptions: true };
+  }
   const result = await sendToSubscriptions(db, subscriptions, {
     title: reminder ? "Reminder: B2B request pending" : "New B2B Request",
     body: reminder
       ? `Reminder: ${agencyLabel(request)} ki request abhi tak nahi dekhi gayi — ${requestLabel(request)}`
       : `${agencyLabel(request)} — ${requestLabel(request)}`,
-    url: "/b2b/admin",
+    url: "/b2b/admin?tab=requests",
     tag: `b2b-request-${request.id}`,
   });
-  await db
-    .from("b2b_requests")
-    .update({
-      admin_last_notified_at: new Date().toISOString(),
-      admin_reminder_count: reminder ? request.admin_reminder_count + 1 : 0,
-    })
-    .eq("id", request.id);
+  await stampNotified(db, request, "admin", reminder, result.sent);
   return { ...result };
 }
 
@@ -224,30 +312,37 @@ async function notifyAgentQuote(
   request: RequestRow,
   reminder: boolean,
 ): Promise<Record<string, unknown>> {
+  if (!hasQuote(request)) return { skipped: "no_quote" };
+  if (isDeadRequest(request)) return { skipped: "request_closed" };
+  if (request.agent?.status !== "approved") {
+    return { skipped: "agent_not_approved" };
+  }
   const seenAfterQuote =
     request.agent_seen_at &&
     request.quoted_at &&
     new Date(request.agent_seen_at).getTime() >=
       new Date(request.quoted_at).getTime();
   if (seenAfterQuote) return { skipped: "already_seen" };
+  if (!reminder && request.agent_last_notified_at) {
+    const sinceLast =
+      Date.now() - new Date(request.agent_last_notified_at).getTime();
+    if (sinceLast < IMMEDIATE_COOLDOWN_MS) return { skipped: "throttled" };
+  }
   if (!request.agent?.user_id) return { sent: 0, no_agent: true };
   const subscriptions = await userSubscriptions(db, request.agent.user_id);
-  if (subscriptions.length === 0) return { sent: 0, no_subscriptions: true };
+  if (subscriptions.length === 0) {
+    logError("quote: agent has no push subscriptions", request.id);
+    return { sent: 0, no_subscriptions: true };
+  }
   const result = await sendToSubscriptions(db, subscriptions, {
     title: reminder ? "Reminder: quote ready hai" : "Reply aa gaya",
     body: reminder
       ? "Reminder: aap ka quote portal mein para hai — dekh lein"
       : "Al Bahr ne aap ki request ka quote bhej diya hai — portal mein dekhein",
-    url: "/b2b",
+    url: "/b2b?tab=requests",
     tag: `b2b-quote-${request.id}`,
   });
-  await db
-    .from("b2b_requests")
-    .update({
-      agent_last_notified_at: new Date().toISOString(),
-      agent_reminder_count: reminder ? request.agent_reminder_count + 1 : 0,
-    })
-    .eq("id", request.id);
+  await stampNotified(db, request, "agent", reminder, result.sent);
   return { ...result };
 }
 
@@ -257,14 +352,20 @@ async function runReminders(db: Db): Promise<Record<string, unknown>> {
   let adminReminders = 0;
   let agentReminders = 0;
 
-  const { data: unseenByAdmin } = await db
+  // Newest relevant first with a high limit, so fresh requests are never
+  // starved by a backlog of old ones (M6). Dead requests and
+  // non-approved (e.g. suspended) agents are filtered out.
+  const { data: unseenByAdmin, error: adminQueryError } = await db
     .from("b2b_requests")
     .select(REQUEST_SELECT)
     .is("admin_seen_at", null)
+    .in("status", ["pending", "quoted", "confirmed"])
+    .eq("agent.status", "approved")
     .gte("created_at", windowStart)
     .lt("admin_reminder_count", REMINDER_CAP)
-    .order("created_at", { ascending: true })
-    .limit(100);
+    .order("created_at", { ascending: false })
+    .limit(REMINDER_QUERY_LIMIT);
+  if (adminQueryError) logError("admin reminders query failed", adminQueryError);
   for (const request of (unseenByAdmin ?? []) as unknown as RequestRow[]) {
     const last = request.admin_last_notified_at
       ? new Date(request.admin_last_notified_at).getTime()
@@ -276,16 +377,19 @@ async function runReminders(db: Db): Promise<Record<string, unknown>> {
     }
   }
 
-  const { data: quotedUnseen } = await db
+  const { data: quotedUnseen, error: agentQueryError } = await db
     .from("b2b_requests")
     .select(REQUEST_SELECT)
     .not("quoted_at", "is", null)
+    .in("status", ["quoted", "confirmed"])
+    .eq("agent.status", "approved")
     .gte("quoted_at", windowStart)
     .lt("agent_reminder_count", REMINDER_CAP)
-    .order("quoted_at", { ascending: true })
-    .limit(100);
+    .order("quoted_at", { ascending: false })
+    .limit(REMINDER_QUERY_LIMIT);
+  if (agentQueryError) logError("agent reminders query failed", agentQueryError);
   for (const request of (quotedUnseen ?? []) as unknown as RequestRow[]) {
-    if (!request.quote_text && request.quote_amount === null) continue;
+    if (!hasQuote(request)) continue;
     const seenAfterQuote =
       request.agent_seen_at &&
       request.quoted_at &&
@@ -306,86 +410,107 @@ async function runReminders(db: Db): Promise<Record<string, unknown>> {
 }
 
 export async function handleB2BNotify(request: Request): Promise<Response> {
-  const { missing, values } = getEnv();
-  if (missing.length > 0) {
-    return json(
-      { ok: false, error: "missing_env", missing },
-      500,
-    );
-  }
-
-  let body: { type?: string; requestId?: string };
   try {
-    body = (await request.json()) as { type?: string; requestId?: string };
-  } catch {
-    return json({ ok: false, error: "invalid_json" }, 400);
-  }
-  const type = body.type;
-  if (type !== "new_request" && type !== "quote" && type !== "reminders") {
-    return json({ ok: false, error: "unknown_type" }, 400);
-  }
+    const { missing, values } = getEnv();
+    if (missing.length > 0) {
+      // Env var names are server-side diagnostics only — never returned
+      // to (possibly unauthenticated) callers (M2).
+      logError("missing env vars", missing.join(", "));
+      return json({ ok: false, error: "server_error" }, 500);
+    }
 
-  const db = createClient(values.SUPABASE_URL, values.SUPABASE_SERVICE_ROLE_KEY, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  }) as Db;
+    let body: { type?: string; requestId?: string };
+    try {
+      body = (await request.json()) as { type?: string; requestId?: string };
+    } catch {
+      return json({ ok: false, error: "invalid_json" }, 400);
+    }
+    const type = body.type;
+    if (type !== "new_request" && type !== "quote" && type !== "reminders") {
+      return json({ ok: false, error: "unknown_type" }, 400);
+    }
 
-  const isCron = secretMatches(
-    request.headers.get("x-cron-secret"),
-    values.B2B_CRON_SECRET,
-  );
+    const db = createClient(values.SUPABASE_URL, values.SUPABASE_SERVICE_ROLE_KEY, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    }) as Db;
 
-  let caller: AgentRow | null = null;
-  if (!isCron) {
-    const authHeader = request.headers.get("authorization") || "";
-    const token = authHeader.replace(/^Bearer\s+/i, "").trim();
-    if (!token) return json({ ok: false, error: "unauthorized" }, 401);
-    const {
-      data: { user },
-      error,
-    } = await db.auth.getUser(token);
-    if (error || !user) return json({ ok: false, error: "unauthorized" }, 401);
-    const { data: agentRow } = await db
-      .from("b2b_agents")
-      .select("id, user_id, agency_name, role, status")
-      .eq("user_id", user.id)
-      .maybeSingle();
-    caller = (agentRow as AgentRow | null) ?? null;
-    if (!caller) return json({ ok: false, error: "not_a_b2b_user" }, 403);
-  }
+    const isCron = secretMatches(
+      request.headers.get("x-cron-secret"),
+      values.B2B_CRON_SECRET,
+    );
 
-  setVapidDetails(
-    values.VAPID_SUBJECT,
-    values.VAPID_PUBLIC_KEY,
-    values.VAPID_PRIVATE_KEY,
-  );
+    let caller: AgentRow | null = null;
+    if (!isCron) {
+      const authHeader = request.headers.get("authorization") || "";
+      const token = authHeader.replace(/^Bearer\s+/i, "").trim();
+      if (!token) return json({ ok: false, error: "unauthorized" }, 401);
+      const {
+        data: { user },
+        error,
+      } = await db.auth.getUser(token);
+      if (error || !user) return json({ ok: false, error: "unauthorized" }, 401);
+      const { data: agentRow, error: agentError } = await db
+        .from("b2b_agents")
+        .select("id, user_id, agency_name, role, status")
+        .eq("user_id", user.id)
+        .maybeSingle();
+      if (agentError) {
+        logError("caller lookup failed", agentError);
+        return json({ ok: false, error: "server_error" }, 500);
+      }
+      caller = (agentRow as AgentRow | null) ?? null;
+      if (!caller) return json({ ok: false, error: "not_a_b2b_user" }, 403);
+      if (caller.status !== "approved") {
+        return json({ ok: false, error: "agent_not_approved" }, 403);
+      }
+    }
 
-  if (type === "reminders") {
-    if (!isCron) return json({ ok: false, error: "cron_only" }, 403);
-    const summary = await runReminders(db);
-    return json({ ok: true, type, ...summary });
-  }
+    setVapidDetails(
+      values.VAPID_SUBJECT,
+      values.VAPID_PUBLIC_KEY,
+      values.VAPID_PRIVATE_KEY,
+    );
 
-  if (!body.requestId) {
-    return json({ ok: false, error: "missing_request_id" }, 400);
-  }
-  const b2bRequest = await loadRequest(db, body.requestId);
-  if (!b2bRequest) return json({ ok: false, error: "request_not_found" }, 404);
+    if (type === "reminders") {
+      if (!isCron) return json({ ok: false, error: "cron_only" }, 403);
+      const summary = await runReminders(db);
+      return json({ ok: true, type, ...summary });
+    }
 
-  const callerIsAdmin =
-    caller?.role === "admin" && caller?.status === "approved";
+    if (!body.requestId) {
+      return json({ ok: false, error: "missing_request_id" }, 400);
+    }
+    const b2bRequest = await loadRequest(db, body.requestId);
+    if (!b2bRequest) return json({ ok: false, error: "request_not_found" }, 404);
 
-  if (type === "new_request") {
-    if (!isCron && !callerIsAdmin && caller?.id !== b2bRequest.agent_id) {
+    const callerIsAdmin =
+      caller?.role === "admin" && caller?.status === "approved";
+
+    if (type === "new_request") {
+      if (!isCron && !callerIsAdmin && caller?.id !== b2bRequest.agent_id) {
+        return json({ ok: false, error: "forbidden" }, 403);
+      }
+      if (b2bRequest.agent?.status !== "approved") {
+        return json({ ok: false, error: "agent_not_approved" }, 403);
+      }
+      const result = await notifyAdminsNewRequest(db, b2bRequest, false);
+      return json({ ok: true, type, ...result });
+    }
+
+    // type === "quote"
+    if (!isCron && !callerIsAdmin) {
       return json({ ok: false, error: "forbidden" }, 403);
     }
-    const result = await notifyAdminsNewRequest(db, b2bRequest, false);
+    if (!hasQuote(b2bRequest)) {
+      return json({ ok: false, error: "no_quote" }, 422);
+    }
+    if (b2bRequest.agent?.status !== "approved") {
+      return json({ ok: false, error: "agent_not_approved" }, 403);
+    }
+    const result = await notifyAgentQuote(db, b2bRequest, false);
     return json({ ok: true, type, ...result });
+  } catch (err) {
+    logError("unhandled failure", err);
+    return json({ ok: false, error: "server_error" }, 500);
   }
-
-  // type === "quote"
-  if (!isCron && !callerIsAdmin) {
-    return json({ ok: false, error: "forbidden" }, 403);
-  }
-  const result = await notifyAgentQuote(db, b2bRequest, false);
-  return json({ ok: true, type, ...result });
 }

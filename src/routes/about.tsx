@@ -19,7 +19,7 @@ export const Route = createFileRoute("/about")({
         {
           name: "description",
           content:
-            "Meet the leadership of AL BAHR HORIZON TRAVELS AND CONSULTANTS — a Lahore-based premium consultancy engineering seamless global mobility since 2015.",
+            "Meet the leadership of AL BAHR HORIZON TRAVELS AND CONSULTANTS — a Lahore-based premium consultancy engineering seamless global mobility from Lahore.",
         },
         { property: "og:title", content: "About AL BAHR HORIZON TRAVELS AND CONSULTANTS" },
         {
@@ -87,15 +87,16 @@ function AboutPage() {
       {/* Header */}
       <section className="border-b border-border bg-mesh">
         <div className="mx-auto max-w-[1280px] px-5 py-12 sm:px-8 sm:py-16">
-          <p className="mb-4 text-[9px] font-bold tracking-[1.6px] text-gold">ABOUT US · SINCE 2015</p>
+          <p className="mb-4 text-[9px] font-bold tracking-[1.6px] text-gold">ABOUT US · LAHORE, PAKISTAN</p>
           <h1 className="max-w-3xl font-display text-[35px] font-medium leading-[1.16] sm:text-[44px]">
             The people behind{" "}
             <span className="text-gold-gradient">{BRAND_NAME}</span>.
           </h1>
           <p className="mt-6 text-muted-foreground max-w-2xl leading-relaxed">
-            A Lahore-based consultancy quietly engineering global mobility for Pakistan's
-            most discerning travellers, patients, and professionals — one embassy-grade
-            appointment at a time.
+            AL-BAHR HORIZON TRAVELS &amp; CONSULTANTS (PRIVATE) LIMITED is a
+            SECP-registered Private Limited Company based in Lahore, quietly engineering
+            global mobility for Pakistan&apos;s most discerning travellers, patients, and
+            professionals — one embassy-grade appointment at a time.
           </p>
         </div>
       </section>
@@ -118,8 +119,8 @@ function AboutPage() {
                     src={exec.photo}
                     alt={`${exec.name} — ${exec.title} at AL BAHR HORIZON TRAVELS AND CONSULTANTS`}
                     aria-label={`${exec.name} — ${exec.title} at AL BAHR HORIZON TRAVELS AND CONSULTANTS`}
-                    width={768}
-                    height={768}
+                    width={816}
+                    height={816}
                     loading="lazy"
                     decoding="async"
                     className="w-full h-auto aspect-square object-cover"

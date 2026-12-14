@@ -23,7 +23,7 @@ const WA_VISAS =
 export const VISIT_VISA_FAQS: Faq[] = [
   {
     q: "Which countries' visit visa prices are listed on this page?",
-    a: "Asia & Middle East: Malaysia, Indonesia, Thailand, Sri Lanka, Bahrain, Vietnam, Nepal, Bangladesh, Tajikistan and Uzbekistan. Africa: Ethiopia, Kenya, Malawi, Namibia, Tanzania, Uganda, Zimbabwe and Zambia. Every rate on this page is taken from our rate list.",
+    a: "Asia & Middle East: Malaysia, Indonesia, Thailand, Sri Lanka, Bahrain, Vietnam, Nepal, Bangladesh, Tajikistan and Uzbekistan. Africa: Ethiopia, Kenya, Malawi, Namibia, Tanzania, Uganda, Zimbabwe and Zambia. Rates on this page are taken from our rate list; a few are confirmed on WhatsApp.",
   },
   {
     q: "Are these visit visa prices final?",
@@ -57,7 +57,7 @@ const ASIA_MIDDLE_EAST: CountryRates[] = [
       { label: "Normal", price: 12500 },
       { label: "Done Base (24-48 hrs)", price: 17500 },
       { label: "Multiple (Done Base)", price: 60000 },
-      { label: "Reference Number (Clearness)", price: 10000 },
+      { label: "Reference Number (Clearance)", price: 10000 },
     ],
   },
   {
@@ -93,15 +93,14 @@ const ASIA_MIDDLE_EAST: CountryRates[] = [
       { label: "E-Visa 90 Days (Done Base) — Processing 7-10 working days", price: 33000 },
       { label: "E-Visa 1 Year Multiple (Done Base) — Processing 7-10 working days", price: 55000 },
     ],
-    note: "If applicant has an Alethashi name, then Done Base will be applicable (Rates below) 60 / 75 / 110 — as per rate list.",
+    note: "If applicant has an Alethashi name, Done Base will be applicable — rate on WhatsApp.",
   },
   {
     country: "Vietnam",
     rates: [
       { label: "Normal (Passport, Pic, ID Card, Bank Statement & Account Maintenance Letter)", price: 12500 },
-      { label: "Done Base (Passport, Pic & ID Card)", price: 420 },
+      { label: "Done Base (Passport, Pic & ID Card)", price: null },
     ],
-    note: "Done Base is printed as Rs. 420 on the rate list — as per rate list, please confirm the exact price on WhatsApp before booking.",
   },
   {
     country: "Nepal",
@@ -224,7 +223,7 @@ function CountryCard({ c }: { c: CountryRates }) {
           >
             <dt className="text-sm text-foreground/90 leading-snug">{r.label}</dt>
             <dd className="text-sm font-bold text-gold tabular-nums whitespace-nowrap">
-              {r.price != null ? fmtPKR(r.price) : "—"}
+              {r.price != null ? fmtPKR(r.price) : "Rate on WhatsApp"}
             </dd>
           </div>
         ))}
