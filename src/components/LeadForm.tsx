@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { submitLead } from "@/lib/leads.functions";
 import { WORLD_COUNTRIES } from "@/lib/countries";
 import { LaserDropzone } from "./LaserDropzone";
+import { validateMrz, isPakistanPassportNumber } from "@/lib/mrz";
 
 export type LeadServiceKey = "medical" | "visa" | "flight" | "hotel";
 
@@ -34,6 +35,7 @@ export function LeadForm({
 }: Props) {
   const submit = useServerFn(submitLead);
   const [loading, setLoading] = useState(false);
+  const [mrz, setMrz] = useState({ line1: "", line2: "" });
 
   // Derive passport/visa requirements from serviceKey when provided.
   const needsPassport = requirePassport ?? false; // Request documents later when processing requires them.
@@ -68,15 +70,30 @@ export function LeadForm({
     (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
       setExtras((f) => ({ ...f, [k]: e.target.value }));
 
+  // ICAO MRZ authenticity check (check digits) — format-genuine signal,
+  // never a government/NADRA verification. See src/lib/mrz.ts.
+  const mrzEntered = mrz.line1.trim().length > 0 || mrz.line2.trim().length > 0;
+  const mrzResult = mrzEntered ? validateMrz(mrz.line1, mrz.line2) : null;
+  const mrzNumberMismatch =
+    !!mrzResult?.passportNumber &&
+    core.passport_number.trim().length > 0 &&
+    mrzResult.passportNumber.toUpperCase() !== core.passport_number.trim().toUpperCase();
+  const passportFormatBad =
+    core.passport_number.trim().length > 0 && !isPakistanPassportNumber(core.passport_number);
+
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (loading) return;
     setLoading(true);
     try {
       const extrasList = serializeExtras(serviceKey, extras);
+      const mrzSummary = mrzResult
+        ? `\n[Passport MRZ check: ${mrzResult.ok && !mrzNumberMismatch ? "ICAO check digits verified — format genuine" : "check FAILED — " + [...mrzResult.errors, ...(mrzNumberMismatch ? ["MRZ number does not match typed passport number."] : [])].join(" ")}]`
+        : "";
       const res = await submit({
         data: {
           ...core,
+          message: (core.message + mrzSummary).slice(0, 2000),
           passport_number: needsPassport ? core.passport_number : "",
           passport_expiry: needsPassport ? core.passport_expiry : "",
           visa_number: needsVisa ? core.visa_number : "",
@@ -178,8 +195,56 @@ export function LeadForm({
             )}
           </div>
           <div className="mt-5 grid sm:grid-cols-2 gap-4">
-            <LaserDropzone label="Upload Passport Bio Page" />
-            {needsVisa && <LaserDropzone label="Upload Existing Visa" />}
+            <LaserDropzone label="Choose Passport Bio Page Photo" />
+            {needsVisa && <LaserDropzone label="Choose Existing Visa Photo" />}
+          </div>
+          <div className="mt-5">
+            <Labeled label="Passport MRZ — bottom 2 lines of bio page (optional, for authenticity check)">
+              <input
+                value={mrz.line1}
+                onChange={(e) => setMrz((m) => ({ ...m, line1: e.target.value }))}
+                className={`${inputClass} font-mono text-sm`}
+                placeholder="P<PAK… (first line)"
+                autoComplete="off"
+              />
+              <input
+                value={mrz.line2}
+                onChange={(e) => setMrz((m) => ({ ...m, line2: e.target.value }))}
+                className={`${inputClass} font-mono text-sm`}
+                placeholder="AB1234567… (second line)"
+                autoComplete="off"
+              />
+            </Labeled>
+            <p className="mt-2 text-xs text-muted-foreground">
+              We verify the MRZ check digits (ICAO 9303, the same check passport readers use) in your browser.
+              This confirms the passport format is genuine — it is not a government/NADRA database check.
+            </p>
+            {passportFormatBad && (
+              <p className="mt-2 text-sm text-red-600">
+                Passport number format looks wrong — Pakistan passports are 2 letters + 7 digits (e.g. AB1234567).
+              </p>
+            )}
+            {mrzResult && (
+              <div
+                role="status"
+                className={`mt-3 rounded-md border px-4 py-3 text-sm ${
+                  mrzResult.ok && !mrzNumberMismatch
+                    ? "border-[#16894f] bg-[#eef7f0] text-[#14532d]"
+                    : "border-red-300 bg-red-50 text-red-700"
+                }`}
+              >
+                {mrzResult.ok && !mrzNumberMismatch ? (
+                  <>✓ MRZ check digits verified — passport format genuine
+                    {mrzResult.passportNumber ? ` (${mrzResult.passportNumber})` : ""}. Our consultant will
+                    confirm the document copy on WhatsApp.</>
+                ) : (
+                  <>✗ MRZ check failed — the number/MRZ may be fake or mistyped. Please re-check both lines, or
+                    send a clear bio-page photo on WhatsApp +92 343 4762264.
+                    {mrzResult.errors.length > 0 && <> ({mrzResult.errors.join(" ")})</>}
+                    {mrzNumberMismatch && <> MRZ number does not match the passport number typed above.</>}</>
+                )}
+              </div>
+            )}
           </div>
         </>
       )}

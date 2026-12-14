@@ -44,13 +44,32 @@ function publicClient() {
   });
 }
 
+// Booking closes this many hours before departure (visa processing time).
+// Evening audit 14 Dec 2026 (E-C3): a package that departed 17:30 PKT was
+// still listed "Book Now" that evening because expiry was date-based only.
+const UMRAH_BOOKING_CUTOFF_HOURS = 48;
+
+// Departure instant (ms epoch) for a package row. departure_date is a plain
+// date; the outbound departure time (PKT, UTC+5, no DST) is the first HH:MM
+// in the first flight string, e.g. "9P 586 · Lahore → Jeddah · 17:30–21:45".
+// No parseable time → start of the departure day PKT (hides earlier, safe).
+function departureInstantMs(row: { departure_date: string | null; flights: unknown }): number | null {
+  if (!row.departure_date) return null;
+  const [y, m, d] = row.departure_date.split("-").map(Number);
+  if (!y || !m || !d) return null;
+  const first = Array.isArray(row.flights) ? row.flights[0] : null;
+  const t = typeof first === "string" ? first.match(/(\d{1,2}):(\d{2})/) : null;
+  const hh = t ? Number(t[1]) : 0;
+  const mm = t ? Number(t[2]) : 0;
+  return Date.UTC(y, m - 1, d, hh - 5, mm);
+}
+
 export const getUmrahPackages = createServerFn({ method: "GET" }).handler(async () => {
-  // Expired packages are hidden by filtering in the query itself — a public,
-  // unauthenticated GET must never run a service-role UPDATE (audit minor 2).
-  // Display behaviour is unchanged: dated packages whose departure has passed
-  // never show; undated ("departure on request") packages stay visible. Rows
-  // are left untouched in the database (status stays "active"); an admin or a
-  // scheduled job can mark them "expired" later if wanted.
+  // Expired packages are hidden by filtering, never by a service-role UPDATE
+  // from a public GET (audit minor 2). A dated package is listed only while
+  // its departure is more than UMRAH_BOOKING_CUTOFF_HOURS away; undated
+  // ("departure on request") packages stay visible. Rows are left untouched
+  // in the database (status stays "active").
   const client = publicClient();
   if (!client) return [];
   const today = new Date().toISOString().slice(0, 10);
@@ -62,7 +81,11 @@ export const getUmrahPackages = createServerFn({ method: "GET" }).handler(async 
       .or(`departure_date.is.null,departure_date.gte.${today}`)
       .order("departure_date", { ascending: true });
     if (error) return [];
-    return data ?? [];
+    const cutoffMs = Date.now() + UMRAH_BOOKING_CUTOFF_HOURS * 60 * 60 * 1000;
+    return (data ?? []).filter((row) => {
+      const dep = departureInstantMs(row);
+      return dep === null || dep > cutoffMs;
+    });
   } catch {
     return [];
   }

@@ -23,7 +23,7 @@ export type FocusCity = {
 
 const SERVICES: FocusCity["services"] = [
   {
-    title: "Umrah & Hajj Packages",
+    title: "Umrah Packages",
     detail:
       "December 2026 group departures with named Makkah & Madinah hotels, distances from the Haram and full PKR prices.",
     href: "/umrah-packages",
@@ -108,7 +108,7 @@ export const CITIES: FocusCity[] = [
       },
       {
         q: "What services does AL BAHR HORIZON offer in Lahore?",
-        a: "Umrah and Hajj packages, global visit visas, international air ticketing, GAMCA/Wafid medical appointments, jobs abroad and study abroad guidance — all from our Lahore office.",
+        a: "Umrah packages, global visit visas, international air ticketing, GAMCA/Wafid medical appointments, jobs abroad and study abroad guidance — all from our Lahore office.",
       },
       {
         q: "Where is the AL BAHR HORIZON office in Lahore?",
@@ -145,7 +145,7 @@ export const CITIES: FocusCity[] = [
       },
       {
         q: "What services does AL BAHR HORIZON offer in Islamabad?",
-        a: "Umrah and Hajj packages, global visit visas and embassy appointments, international air ticketing, GAMCA/Wafid medical appointments, jobs abroad and study abroad guidance.",
+        a: "Umrah packages, global visit visas and embassy appointments, international air ticketing, GAMCA/Wafid medical appointments, jobs abroad and study abroad guidance.",
       },
       {
         q: "Where is the AL BAHR HORIZON office?",
@@ -182,7 +182,7 @@ export const CITIES: FocusCity[] = [
       },
       {
         q: "What services does AL BAHR HORIZON offer in Bahawalnagar?",
-        a: "Umrah and Hajj packages, global visit visas, international air ticketing, GAMCA/Wafid medical appointments, jobs abroad and study abroad guidance.",
+        a: "Umrah packages, global visit visas, international air ticketing, GAMCA/Wafid medical appointments, jobs abroad and study abroad guidance.",
       },
       {
         q: "Where is the AL BAHR HORIZON office?",
@@ -219,7 +219,7 @@ export const CITIES: FocusCity[] = [
       },
       {
         q: "What services does AL BAHR HORIZON offer in Marla Chowk?",
-        a: "Umrah and Hajj packages, global visit visas, international air ticketing, GAMCA/Wafid medical appointments, jobs abroad and study abroad guidance.",
+        a: "Umrah packages, global visit visas, international air ticketing, GAMCA/Wafid medical appointments, jobs abroad and study abroad guidance.",
       },
       {
         q: "Where is the AL BAHR HORIZON office?",
@@ -256,7 +256,7 @@ export const CITIES: FocusCity[] = [
       },
       {
         q: "What services does AL BAHR HORIZON offer in Sahiwal?",
-        a: "Umrah and Hajj packages, global visit visas, international air ticketing, GAMCA/Wafid medical appointments, jobs abroad and study abroad guidance.",
+        a: "Umrah packages, global visit visas, international air ticketing, GAMCA/Wafid medical appointments, jobs abroad and study abroad guidance.",
       },
       {
         q: "Where is the AL BAHR HORIZON office?",
@@ -293,7 +293,7 @@ export const CITIES: FocusCity[] = [
       },
       {
         q: "What services does AL BAHR HORIZON offer in Pakpattan?",
-        a: "Umrah and Hajj packages, global visit visas, international air ticketing, GAMCA/Wafid medical appointments, jobs abroad and study abroad guidance.",
+        a: "Umrah packages, global visit visas, international air ticketing, GAMCA/Wafid medical appointments, jobs abroad and study abroad guidance.",
       },
       {
         q: "Where is the AL BAHR HORIZON office?",

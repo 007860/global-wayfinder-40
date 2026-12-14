@@ -14,7 +14,7 @@ const DESC =
 const HOME_FAQS = [
   {
     q: "What services does AL BAHR HORIZON TRAVELS AND CONSULTANTS offer?",
-    a: "Umrah and Hajj packages, global visit visas, international air ticketing, GAMCA/Wafid medical appointments, jobs abroad and study abroad guidance — from our Lahore office.",
+    a: "Umrah packages, global visit visas, international air ticketing, GAMCA/Wafid medical appointments, jobs abroad and study abroad guidance — from our Lahore office.",
   },
   {
     q: "Where is the AL BAHR HORIZON office located?",
