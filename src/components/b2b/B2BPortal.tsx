@@ -8,6 +8,7 @@ import {
   ClipboardList,
   Clock,
   FileCheck2,
+  LayoutGrid,
   LogOut,
   MapPin,
   MessageCircle,
@@ -145,32 +146,6 @@ function LoginForm({ onSwitchToRegister }: { onSwitchToRegister: () => void }) {
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    // Double-submit guard (audit minor 12): a second tap/Enter while the
-    // insert is in flight must not create a duplicate requirement.
-    if (busyRef.current) return;
-    const travellersCheck = Number.parseInt(form.travellers_count, 10);
-    if (
-      serviceType !== "other" &&
-      (Number.isNaN(travellersCheck) || travellersCheck < 1 || travellersCheck > 500)
-    ) {
-      setError("Number of travellers must be between 1 and 500.");
-      return;
-    }
-    if (form.travel_date && form.return_date && form.return_date < form.travel_date) {
-      setError("Return date cannot be before the departure / travel date.");
-      return;
-    }
-    const requiredMissing =
-      (serviceType === "air_ticket" && (!form.route_from.trim() || !form.route_to.trim())) ||
-      ((serviceType === "visit_visa" || serviceType === "gamca") &&
-        !form.destination_country.trim()) ||
-      (serviceType === "umrah" && !form.route_from.trim()) ||
-      (serviceType === "other" && !form.title.trim());
-    if (requiredMissing) {
-      setError("Please fill the required fields for this service (spaces alone do not count).");
-      return;
-    }
-    busyRef.current = true;
     setBusy(true);
     setError(null);
     setNotice(null);
@@ -549,8 +524,63 @@ function RecoveryForm({ onDone }: { onDone: () => void }) {
   );
 }
 
-function Landing() {
-  const [tab, setTab] = useState<"login" | "register">("login");
+function Landing({ appMode = false }: { appMode?: boolean }) {
+  // In the installed app, registration opens FIRST (new partners are the
+  // common case); on the website, sign-in stays the default.
+  const [tab, setTab] = useState<"login" | "register">(appMode ? "register" : "login");
+
+  if (appMode) {
+    return (
+      <div className="b2b-app-shell">
+        <header className="b2b-app-welcome">
+          <div className="b2b-logo-plate">
+            <BrandLogo />
+          </div>
+          <p className="b2b-eyebrow">AL BAHR HORIZON TRAVELS &amp; CONSULTANTS (PVT.) LTD.</p>
+          <h1 className="b2b-app-welcome-title">B2B Partner Portal</h1>
+          <p className="b2b-app-welcome-sub">
+            Daily B2B rates and the requirement desk for approved travel
+            agency partners across Pakistan.
+          </p>
+        </header>
+        <main className="b2b-app-scroll">
+          <div className="b2b-auth-card b2b-app-auth-card">
+            <div className="b2b-tabs" role="tablist" aria-label="Partner account">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab === "register"}
+                className={tab === "register" ? "b2b-tab b2b-tab-active" : "b2b-tab"}
+                onClick={() => setTab("register")}
+              >
+                Register Agency
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab === "login"}
+                className={tab === "login" ? "b2b-tab b2b-tab-active" : "b2b-tab"}
+                onClick={() => setTab("login")}
+              >
+                Partner Sign In
+              </button>
+            </div>
+            <div key={tab} className="b2b-app-pane-in">
+              {tab === "register" ? (
+                <RegisterForm onSwitchToLogin={() => setTab("login")} />
+              ) : (
+                <LoginForm onSwitchToRegister={() => setTab("register")} />
+              )}
+            </div>
+          </div>
+          <p className="b2b-app-footnote">
+            <ShieldCheck size={14} aria-hidden="true" /> SECP-registered Private
+            Limited Company · {B2B_OFFICE_ADDRESS}
+          </p>
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="b2b-wrap">
@@ -711,7 +741,15 @@ function Landing() {
 /* Status screen (pending / rejected / suspended)                      */
 /* ------------------------------------------------------------------ */
 
-function StatusScreen({ agent, onSignOut }: { agent: B2BAgent; onSignOut: () => void }) {
+function StatusScreen({
+  agent,
+  onSignOut,
+  appMode = false,
+}: {
+  agent: B2BAgent;
+  onSignOut: () => void;
+  appMode?: boolean;
+}) {
   const copy: Record<string, { title: string; body: string }> = {
     pending: {
       title: "Your partner account is pending approval",
@@ -728,8 +766,7 @@ function StatusScreen({ agent, onSignOut }: { agent: B2BAgent; onSignOut: () => 
   };
   const { title, body } = copy[agent.status] ?? copy.pending;
 
-  return (
-    <div className="b2b-wrap">
+  const screen = (
       <section className="b2b-status-screen">
         <div className="b2b-logo-plate b2b-logo-plate-sm">
           <BrandLogo />
@@ -750,27 +787,44 @@ function StatusScreen({ agent, onSignOut }: { agent: B2BAgent; onSignOut: () => 
           </button>
         </div>
       </section>
-    </div>
   );
+
+  if (appMode) {
+    return (
+      <div className="b2b-app-shell">
+        <main className="b2b-app-scroll b2b-app-scroll-center">
+          <div className="b2b-app-pane-in">{screen}</div>
+        </main>
+      </div>
+    );
+  }
+
+  return <div className="b2b-wrap">{screen}</div>;
 }
 
 /* ------------------------------------------------------------------ */
 /* Approved-agent dashboard                                            */
 /* ------------------------------------------------------------------ */
 
-type DashboardTab = "pulse" | "rates" | "new" | "requests";
+type DashboardTab = "pulse" | "rates" | "new" | "requests" | "more";
+
+/** Bottom-navigation order in the installed app (also drives slide direction). */
+const APP_TAB_ORDER: DashboardTab[] = ["pulse", "rates", "new", "requests", "more"];
 
 function Dashboard({
   agent,
   onSignOut,
+  appMode = false,
 }: {
   agent: B2BAgent;
   onSignOut: () => void;
+  appMode?: boolean;
 }) {
-  const DASHBOARD_TABS = ["pulse", "rates", "new", "requests"] as const;
+  const DASHBOARD_TABS = ["pulse", "rates", "new", "requests", "more"] as const;
   const [tab, setTabState] = useState<DashboardTab>(() =>
     readTabParam(DASHBOARD_TABS, "rates"),
   );
+  const [tabDirection, setTabDirection] = useState<"left" | "right">("right");
   const [rates, setRates] = useState<B2BRate[]>([]);
   const [ratesTotal, setRatesTotal] = useState(0);
   const [pulsePosts, setPulsePosts] = useState<B2BPulsePost[]>([]);
@@ -789,6 +843,34 @@ function Dashboard({
     setTabState(next);
     writeTabParam(next);
   }, []);
+
+  // App bottom-nav / web tabs: slide direction + URL-synced tab (M25).
+  const selectTab = useCallback(
+    (next: DashboardTab) => {
+      setTabDirection(
+        APP_TAB_ORDER.indexOf(next) >= APP_TAB_ORDER.indexOf(tab) ? "right" : "left",
+      );
+      setTab(next);
+    },
+    [tab, setTab],
+  );
+  const paneRef = useRef<HTMLDivElement | null>(null);
+  const firstTabRef = useRef(true);
+  // Slide/fade the pane on tab change without remounting it, so
+  // half-typed forms survive tab switches (M9) in app mode too.
+  useEffect(() => {
+    if (firstTabRef.current) {
+      firstTabRef.current = false;
+      return;
+    }
+    paneRef.current?.animate(
+      [
+        { opacity: 0, transform: `translateX(${tabDirection === "right" ? 24 : -24}px)` },
+        { opacity: 1, transform: "translateX(0)" },
+      ],
+      { duration: 260, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+    );
+  }, [tab, tabDirection]);
   useEffect(() => {
     const onPopState = () => setTabState(readTabParam(DASHBOARD_TABS, "rates"));
     window.addEventListener("popstate", onPopState);
@@ -927,6 +1009,190 @@ function Dashboard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab, requests]);
 
+  const pulseBanner =
+    pulsePosts.length > 0 && tab !== "pulse" ? (
+      <button
+        type="button"
+        className="b2b-alert b2b-alert-info"
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 8,
+          width: "100%",
+          textAlign: "left",
+          cursor: "pointer",
+          font: "inherit",
+        }}
+        onClick={() => selectTab("pulse")}
+      >
+        <Radio size={16} aria-hidden="true" />
+        <span>
+          <strong>
+            {pulsePosts.length} Pulse update{pulsePosts.length === 1 ? "" : "s"}
+          </strong>{" "}
+          from Al-Bahr desk — tap to view before it expires.
+        </span>
+      </button>
+    ) : null;
+
+  const panes = (
+    <>
+      {error ? <Alert kind="error">{error}</Alert> : null}
+      {notice ? <Alert kind="success">{notice}</Alert> : null}
+      {loading ? <Spinner label="Loading your partner dashboard…" /> : null}
+      {ratesTotal > rates.length || requestsTotal > requests.length ? (
+        <Alert kind="info">
+          Showing the latest {B2B_LIST_LIMIT} records
+          {requestsTotal > requests.length
+            ? ` (${requests.length} of ${requestsTotal} requests)`
+            : ""}
+          {ratesTotal > rates.length ? ` (${rates.length} of ${ratesTotal} rates)` : ""}.
+          Older records are still saved — contact our desk if you need them.
+        </Alert>
+      ) : null}
+
+      {/* Panels stay mounted (hidden) across tab switches and silent
+          refreshes so half-typed forms survive (M9). */}
+      <div hidden={tab !== "pulse"} style={tab !== "pulse" ? { display: "none" } : undefined}>
+        <PulseFeed posts={pulsePosts} unavailable={pulseUnavailable} />
+      </div>
+      <div hidden={tab !== "rates"} style={tab !== "rates" ? { display: "none" } : undefined}>
+        <RatesBoard rates={rates} />
+      </div>
+      <div hidden={tab !== "new"} style={tab !== "new" ? { display: "none" } : undefined}>
+        <NewRequirementForm
+          agent={agent}
+          onSubmitted={async () => {
+            setNotice(
+              "Requirement sent to our Lahore desk. We will quote here in the portal — check “My Requests”. For urgent cases, also message us on WhatsApp.",
+            );
+            await loadAll();
+            selectTab("requests");
+          }}
+        />
+      </div>
+      <div hidden={tab !== "requests"} style={tab !== "requests" ? { display: "none" } : undefined}>
+        <MyRequests agent={agent} requests={requests} onNew={() => selectTab("new")} />
+      </div>
+      <div hidden={tab !== "more"} style={tab !== "more" ? { display: "none" } : undefined}>
+        <div className="b2b-app-more">
+          <div className="b2b-card b2b-app-more-card">
+            <p className="b2b-eyebrow">APPROVED PARTNER</p>
+            <h3 className="b2b-card-title">{agent.agency_name}</h3>
+            <p className="b2b-muted b2b-small">
+              {agent.owner_name}
+              {agent.city ? ` · ${agent.city}` : ""}
+            </p>
+            <span className="b2b-pill b2b-pill-approved">
+              <BadgeCheck size={13} aria-hidden="true" /> Approved Partner
+            </span>
+          </div>
+          <div className="b2b-card b2b-app-more-card">
+            <h3 className="b2b-card-title">Notifications</h3>
+            <p className="b2b-muted b2b-small">
+              Get a phone popup the moment our desk quotes your requirement.
+            </p>
+            <EnableNotifications agentId={agent.id} />
+          </div>
+          <div className="b2b-app-more-actions">
+            {isB2BAdmin(agent) ? (
+              <a className="b2b-btn b2b-btn-gold b2b-btn-block" href="/b2b/admin">
+                <ShieldCheck size={16} aria-hidden="true" /> Admin Panel
+              </a>
+            ) : null}
+            <WhatsAppButton text={`WhatsApp B2B Desk ${B2B_WHATSAPP_DISPLAY}`} />
+            <button
+              type="button"
+              className="b2b-btn b2b-btn-ghost b2b-btn-block"
+              onClick={() => void loadAll()}
+              disabled={loading}
+            >
+              <RefreshCw size={15} aria-hidden="true" /> Refresh rates &amp; requests
+            </button>
+            <button
+              type="button"
+              className="b2b-btn b2b-btn-ghost b2b-btn-block"
+              onClick={onSignOut}
+            >
+              <LogOut size={15} aria-hidden="true" /> Sign out
+            </button>
+          </div>
+          <p className="b2b-app-footnote">
+            AL BAHR HORIZON TRAVELS &amp; CONSULTANTS (PVT.) LTD. · {B2B_OFFICE_ADDRESS}
+          </p>
+        </div>
+      </div>
+    </>
+  );
+
+  /* Installed-app shell: fixed screen, only the middle pane scrolls,
+     everything is reached from the bottom navigation bar. */
+  if (appMode) {
+    const navItems: {
+      value: DashboardTab;
+      label: string;
+      icon: ReactNode;
+      badge?: number;
+    }[] = [
+      {
+        value: "pulse",
+        label: "Pulse",
+        icon: <Radio size={21} aria-hidden="true" />,
+        badge: pulsePosts.length || undefined,
+      },
+      { value: "rates", label: "Rates", icon: <Tags size={21} aria-hidden="true" /> },
+      { value: "new", label: "New", icon: <Send size={21} aria-hidden="true" /> },
+      {
+        value: "requests",
+        label: "Requests",
+        icon: <ClipboardList size={21} aria-hidden="true" />,
+        badge: unseenQuotes.length || undefined,
+      },
+      { value: "more", label: "More", icon: <LayoutGrid size={21} aria-hidden="true" /> },
+    ];
+
+    return (
+      <div className="b2b-app-shell">
+        <header className="b2b-app-topbar">
+          <div className="b2b-app-topbar-text">
+            <p className="b2b-eyebrow">B2B PARTNER PORTAL</p>
+            <h1 className="b2b-app-topbar-title">{agent.agency_name}</h1>
+          </div>
+          <span className="b2b-pill b2b-pill-approved">
+            <BadgeCheck size={13} aria-hidden="true" /> Approved
+          </span>
+        </header>
+
+        <main className="b2b-app-scroll">
+          {pulseBanner}
+          <div ref={paneRef}>{panes}</div>
+        </main>
+
+        <nav className="b2b-app-bottomnav" aria-label="Partner dashboard">
+          {navItems.map((item) => (
+            <button
+              key={item.value}
+              type="button"
+              aria-current={tab === item.value ? "page" : undefined}
+              className={
+                tab === item.value
+                  ? "b2b-app-navitem b2b-app-navitem-active"
+                  : "b2b-app-navitem"
+              }
+              onClick={() => selectTab(item.value)}
+            >
+              <span className="b2b-app-navicon">
+                {item.icon}
+                {item.badge ? <span className="b2b-app-navbadge">{item.badge}</span> : null}
+              </span>
+              <span className="b2b-app-navlabel">{item.label}</span>
+            </button>
+          ))}
+        </nav>
+      </div>
+    );
+  }
+
   return (
     <div className="b2b-wrap">
       <section className="b2b-dash-head">
@@ -967,37 +1233,14 @@ function Dashboard({
       </section>
 
       <section className="b2b-section b2b-section-tight" style={B2B_SECTION_STYLE}>
-        {pulsePosts.length > 0 && tab !== "pulse" ? (
-          <button
-            type="button"
-            className="b2b-alert b2b-alert-info"
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 8,
-              width: "100%",
-              textAlign: "left",
-              cursor: "pointer",
-              font: "inherit",
-            }}
-            onClick={() => setTab("pulse")}
-          >
-            <Radio size={16} aria-hidden="true" />
-            <span>
-              <strong>
-                {pulsePosts.length} Pulse update{pulsePosts.length === 1 ? "" : "s"}
-              </strong>{" "}
-              from Al-Bahr desk — tap to view before it expires.
-            </span>
-          </button>
-        ) : null}
+        {pulseBanner}
         <div ref={tabsRef} className="b2b-tabs b2b-tabs-dash" role="tablist" aria-label="Partner dashboard">
           <button
             type="button"
             role="tab"
             aria-selected={tab === "pulse"}
             className={tab === "pulse" ? "b2b-tab b2b-tab-active" : "b2b-tab"}
-            onClick={() => setTab("pulse")}
+            onClick={() => selectTab("pulse")}
           >
             <Radio size={15} aria-hidden="true" /> Pulse
             {pulsePosts.length > 0 ? (
@@ -1009,7 +1252,7 @@ function Dashboard({
             role="tab"
             aria-selected={tab === "rates"}
             className={tab === "rates" ? "b2b-tab b2b-tab-active" : "b2b-tab"}
-            onClick={() => setTab("rates")}
+            onClick={() => selectTab("rates")}
           >
             <Tags size={15} aria-hidden="true" /> Daily Rates
           </button>
@@ -1018,7 +1261,7 @@ function Dashboard({
             role="tab"
             aria-selected={tab === "new"}
             className={tab === "new" ? "b2b-tab b2b-tab-active" : "b2b-tab"}
-            onClick={() => setTab("new")}
+            onClick={() => selectTab("new")}
           >
             <Send size={15} aria-hidden="true" /> New Requirement
           </button>
@@ -1027,7 +1270,7 @@ function Dashboard({
             role="tab"
             aria-selected={tab === "requests"}
             className={tab === "requests" ? "b2b-tab b2b-tab-active" : "b2b-tab"}
-            onClick={() => setTab("requests")}
+            onClick={() => selectTab("requests")}
           >
             <ClipboardList size={15} aria-hidden="true" /> My Requests
             {unseenQuotes.length > 0 ? (
@@ -1040,43 +1283,7 @@ function Dashboard({
           </button>
         </div>
 
-        {error ? <Alert kind="error">{error}</Alert> : null}
-        {notice ? <Alert kind="success">{notice}</Alert> : null}
-        {loading ? <Spinner label="Loading your partner dashboard…" /> : null}
-        {ratesTotal > rates.length || requestsTotal > requests.length ? (
-          <Alert kind="info">
-            Showing the latest {B2B_LIST_LIMIT} records
-            {requestsTotal > requests.length
-              ? ` (${requests.length} of ${requestsTotal} requests)`
-              : ""}
-            {ratesTotal > rates.length ? ` (${rates.length} of ${ratesTotal} rates)` : ""}.
-            Older records are still saved — contact our desk if you need them.
-          </Alert>
-        ) : null}
-
-        {/* Panels stay mounted (hidden) across tab switches and silent
-            refreshes so half-typed forms survive (M9). */}
-        <div hidden={tab !== "pulse"} style={tab !== "pulse" ? { display: "none" } : undefined}>
-          <PulseFeed posts={pulsePosts} unavailable={pulseUnavailable} />
-        </div>
-        <div hidden={tab !== "rates"} style={tab !== "rates" ? { display: "none" } : undefined}>
-          <RatesBoard rates={rates} />
-        </div>
-        <div hidden={tab !== "new"} style={tab !== "new" ? { display: "none" } : undefined}>
-          <NewRequirementForm
-            agent={agent}
-            onSubmitted={async () => {
-              setNotice(
-                "Requirement sent to our Lahore desk. We will quote here in the portal — check “My Requests”. For urgent cases, also message us on WhatsApp.",
-              );
-              await loadAll();
-              setTab("requests");
-            }}
-          />
-        </div>
-        <div hidden={tab !== "requests"} style={tab !== "requests" ? { display: "none" } : undefined}>
-          <MyRequests agent={agent} requests={requests} onNew={() => setTab("new")} />
-        </div>
+        {panes}
       </section>
     </div>
   );
@@ -1239,6 +1446,32 @@ function NewRequirementForm({
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
+    // Double-submit guard (audit minor 12): a second tap/Enter while the
+    // insert is in flight must not create a duplicate requirement.
+    if (busyRef.current) return;
+    const travellersCheck = Number.parseInt(form.travellers_count, 10);
+    if (
+      serviceType !== "other" &&
+      (Number.isNaN(travellersCheck) || travellersCheck < 1 || travellersCheck > 500)
+    ) {
+      setError("Number of travellers must be between 1 and 500.");
+      return;
+    }
+    if (form.travel_date && form.return_date && form.return_date < form.travel_date) {
+      setError("Return date cannot be before the departure / travel date.");
+      return;
+    }
+    const requiredMissing =
+      (serviceType === "air_ticket" && (!form.route_from.trim() || !form.route_to.trim())) ||
+      ((serviceType === "visit_visa" || serviceType === "gamca") &&
+        !form.destination_country.trim()) ||
+      (serviceType === "umrah" && !form.route_from.trim()) ||
+      (serviceType === "other" && !form.title.trim());
+    if (requiredMissing) {
+      setError("Please fill the required fields for this service (spaces alone do not count).");
+      return;
+    }
+    busyRef.current = true;
     setBusy(true);
     setError(null);
 
@@ -1634,7 +1867,21 @@ function MyRequests({
 /* Portal root                                                         */
 /* ------------------------------------------------------------------ */
 
-export function B2BPortal() {
+/** Branded splash shown while the session check runs in the installed app. */
+function AppSplash({ label }: { label: string }) {
+  return (
+    <div className="b2b-app-shell b2b-app-splash" role="status" aria-live="polite">
+      <div className="b2b-logo-plate b2b-app-splash-logo">
+        <BrandLogo />
+      </div>
+      <p className="b2b-eyebrow">B2B PARTNER PORTAL</p>
+      <span className="b2b-spinner" aria-hidden="true" />
+      <p className="b2b-app-splash-label">{label}</p>
+    </div>
+  );
+}
+
+export function B2BPortal({ appMode = false }: { appMode?: boolean }) {
   const [user, setUser] = useState<User | null>(null);
   const [agent, setAgent] = useState<B2BAgent | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
@@ -1763,6 +2010,7 @@ export function B2BPortal() {
   }
 
   if (authLoading) {
+    if (appMode) return <AppSplash label="Loading B2B Partner Portal…" />;
     return (
       <div className="b2b-wrap">
         <section className="b2b-section" style={B2B_SECTION_STYLE}>
@@ -1811,9 +2059,10 @@ export function B2BPortal() {
     );
   }
 
-  if (!user) return <Landing />;
+  if (!user) return <Landing appMode={appMode} />;
 
   if (agentLoading && !agent) {
+    if (appMode) return <AppSplash label="Loading your partner account…" />;
     return (
       <div className="b2b-wrap">
         <section className="b2b-section" style={B2B_SECTION_STYLE}>
@@ -1847,8 +2096,7 @@ export function B2BPortal() {
   }
 
   if (!agent) {
-    return (
-      <div className="b2b-wrap">
+    const errorScreen = (
         <section className="b2b-status-screen">
           <h1>We could not load your partner profile</h1>
           {agentError ? <Alert kind="error">{agentError}</Alert> : null}
@@ -1870,13 +2118,22 @@ export function B2BPortal() {
             </button>
           </div>
         </section>
-      </div>
     );
+    if (appMode) {
+      return (
+        <div className="b2b-app-shell">
+          <main className="b2b-app-scroll b2b-app-scroll-center">
+            <div className="b2b-app-pane-in">{errorScreen}</div>
+          </main>
+        </div>
+      );
+    }
+    return <div className="b2b-wrap">{errorScreen}</div>;
   }
 
   if (agent.status !== "approved") {
-    return <StatusScreen agent={agent} onSignOut={handleSignOut} />;
+    return <StatusScreen agent={agent} onSignOut={handleSignOut} appMode={appMode} />;
   }
 
-  return <Dashboard agent={agent} onSignOut={handleSignOut} />;
+  return <Dashboard agent={agent} onSignOut={handleSignOut} appMode={appMode} />;
 }

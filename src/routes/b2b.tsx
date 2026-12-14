@@ -4,6 +4,7 @@ import { TopUtilityStrip } from "@/components/TopUtilityStrip";
 import { BurgerMenu } from "@/components/BurgerMenu";
 import { SiteFooter } from "@/components/SiteFooter";
 import { B2BPortal } from "@/components/b2b/B2BPortal";
+import { useB2BAppMode } from "@/components/b2b/appMode";
 import { BrandLogo } from "@/components/BrandLogo";
 import { B2B_OFFICE_ADDRESS, B2B_WHATSAPP_DISPLAY, B2B_WHATSAPP_LINK } from "@/lib/b2b";
 import { SITE_URL, LOGO_URL, breadcrumbLd, jsonScript } from "@/lib/seo";
@@ -40,6 +41,7 @@ export const Route = createFileRoute("/b2b")({
 });
 
 function B2BPage() {
+  const appMode = useB2BAppMode();
   // M20: the portal itself is auth-driven and client-only, so SSR used to
   // ship nothing but "Loading B2B Partner Portal…". Render a meaningful
   // static shell on the server (and until hydration), then swap in the
@@ -47,12 +49,24 @@ function B2BPage() {
   // so there is no hydration mismatch.
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
+
+  // Installed-app (PWA) view: no website chrome at all — the portal
+  // renders its own fixed app shell with bottom navigation.
+  if (appMode) return <B2BPortal appMode />;
+
   return (
     <main>
-      <TopUtilityStrip />
-      <BurgerMenu />
+      {/* .b2b-site-chrome is hidden instantly by CSS in standalone
+          display-mode, so the installed app never flashes the website
+          header/footer before the app-mode hook runs. */}
+      <div className="b2b-site-chrome">
+        <TopUtilityStrip />
+        <BurgerMenu />
+      </div>
       {mounted ? <B2BPortal /> : <B2BShell />}
-      <SiteFooter />
+      <div className="b2b-site-chrome">
+        <SiteFooter />
+      </div>
     </main>
   );
 }
