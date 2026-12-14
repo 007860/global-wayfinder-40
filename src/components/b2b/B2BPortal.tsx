@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import type { User } from "@supabase/supabase-js";
 import {
@@ -27,7 +27,7 @@ import { WhatsAppIcon } from "@/components/SocialIcons";
 import { EnableNotifications } from "@/components/b2b/EnableNotifications";
 import { PulseFeed, fetchActivePulsePosts } from "@/components/b2b/Pulse";
 import type { B2BPulsePost } from "@/components/b2b/Pulse";
-import { notifyB2B, playNotificationBeep } from "@/lib/push";
+import { notifyB2B, playNotificationBeep, signOutB2B } from "@/lib/push";
 import {
   B2B_AGENT_STATUS_LABELS,
   B2B_OFFICE_ADDRESS,
@@ -37,8 +37,19 @@ import {
   B2B_SERVICE_LABELS,
   B2B_SERVICE_TYPES,
   B2B_WHATSAPP_DISPLAY,
+  B2B_LIST_LIMIT,
+  B2B_RATE_SELECT,
+  B2B_REQUEST_SELECT_AGENT,
   B2B_WHATSAPP_LINK,
   b2bDb,
+  fetchCurrentAgent,
+  friendlyB2BError,
+  normalizeCnic,
+  normalizeWhatsapp,
+  readTabParam,
+  scrollActiveTabIntoView,
+  validateRegistrationFields,
+  writeTabParam,
   ensureAgentProfile,
   formatDate,
   formatPrice,
@@ -134,6 +145,32 @@ function LoginForm({ onSwitchToRegister }: { onSwitchToRegister: () => void }) {
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
+    // Double-submit guard (audit minor 12): a second tap/Enter while the
+    // insert is in flight must not create a duplicate requirement.
+    if (busyRef.current) return;
+    const travellersCheck = Number.parseInt(form.travellers_count, 10);
+    if (
+      serviceType !== "other" &&
+      (Number.isNaN(travellersCheck) || travellersCheck < 1 || travellersCheck > 500)
+    ) {
+      setError("Number of travellers must be between 1 and 500.");
+      return;
+    }
+    if (form.travel_date && form.return_date && form.return_date < form.travel_date) {
+      setError("Return date cannot be before the departure / travel date.");
+      return;
+    }
+    const requiredMissing =
+      (serviceType === "air_ticket" && (!form.route_from.trim() || !form.route_to.trim())) ||
+      ((serviceType === "visit_visa" || serviceType === "gamca") &&
+        !form.destination_country.trim()) ||
+      (serviceType === "umrah" && !form.route_from.trim()) ||
+      (serviceType === "other" && !form.title.trim());
+    if (requiredMissing) {
+      setError("Please fill the required fields for this service (spaces alone do not count).");
+      return;
+    }
+    busyRef.current = true;
     setBusy(true);
     setError(null);
     setNotice(null);
@@ -142,7 +179,7 @@ function LoginForm({ onSwitchToRegister }: { onSwitchToRegister: () => void }) {
       password,
     });
     setBusy(false);
-    if (signInError) setError(signInError.message);
+    if (signInError) setError(friendlyB2BError(signInError, "Sign-in failed. Please check your email and password and try again."));
     // On success the auth-state listener in B2BPortal swaps the view.
   }
 
@@ -159,7 +196,7 @@ function LoginForm({ onSwitchToRegister }: { onSwitchToRegister: () => void }) {
     });
     setBusy(false);
     if (resetError) {
-      setError(resetError.message);
+      setError(friendlyB2BError(resetError, "Password reset email could not be sent. Please try again."));
     } else {
       setNotice(
         "Password reset email sent. Open the link in your inbox to set a new password, then sign in here.",
@@ -240,12 +277,25 @@ function RegisterForm({ onSwitchToLogin }: { onSwitchToLogin: () => void }) {
     const metadata = {
       agency_name: form.agency_name.trim(),
       owner_name: form.owner_name.trim(),
-      cnic: form.cnic.trim(),
+      cnic: normalizeCnic(form.cnic) ?? form.cnic.trim(),
       ntn: form.ntn.trim(),
       dts_licence_no: form.dts_licence_no.trim(),
       city: form.city.trim(),
-      whatsapp: form.whatsapp.trim(),
+      whatsapp: normalizeWhatsapp(form.whatsapp) ?? form.whatsapp.trim(),
     };
+    // Whitespace-only fields and malformed CNIC/WhatsApp are rejected
+    // before any account is created (M13).
+    const validationError = validateRegistrationFields(metadata);
+    if (validationError) {
+      setBusy(false);
+      setError(validationError);
+      return;
+    }
+    if (!form.email.trim() || form.password.length < 12) {
+      setBusy(false);
+      setError("Please enter your email and a password of at least 12 characters.");
+      return;
+    }
 
     const { data, error: signUpError } = await supabase.auth.signUp({
       email: form.email.trim(),
@@ -258,7 +308,7 @@ function RegisterForm({ onSwitchToLogin }: { onSwitchToLogin: () => void }) {
 
     if (signUpError) {
       setBusy(false);
-      setError(signUpError.message);
+      setError(friendlyB2BError(signUpError, "Registration failed. Please check your details and try again."));
       return;
     }
 
@@ -267,13 +317,14 @@ function RegisterForm({ onSwitchToLogin }: { onSwitchToLogin: () => void }) {
       // pending agent profile exists, then the portal shows the
       // "pending approval" screen.
       try {
-        await ensureAgentProfile(data.user, metadata);
+        await ensureAgentProfile(data.user, metadata, { allowCreate: true });
       } catch (err) {
         setBusy(false);
         setError(
-          err instanceof Error
-            ? err.message
-            : "Your account was created, but the partner profile could not be saved. Please sign in again or contact us on WhatsApp.",
+          friendlyB2BError(
+            err,
+            "Your account was created, but the partner profile could not be saved. Please sign in again or contact us on WhatsApp.",
+          ),
         );
         return;
       }
@@ -404,6 +455,97 @@ function RegisterForm({ onSwitchToLogin }: { onSwitchToLogin: () => void }) {
         </button>
       </div>
     </form>
+  );
+}
+
+/**
+ * Set-a-new-password screen for password-recovery links (M5). Supabase
+ * signs the user in with a recovery session and fires PASSWORD_RECOVERY;
+ * without this form the reset link was a dead end.
+ */
+function RecoveryForm({ onDone }: { onDone: () => void }) {
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    if (password.length < 12) {
+      setError("Use a password of at least 12 characters.");
+      return;
+    }
+    if (password !== confirm) {
+      setError("The two passwords do not match. Please type them again.");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    const { error: updateError } = await supabase.auth.updateUser({ password });
+    setBusy(false);
+    if (updateError) {
+      setError(
+        friendlyB2BError(
+          updateError,
+          "Your password could not be changed. The reset link may have expired — request a new one from the sign-in form.",
+        ),
+      );
+      return;
+    }
+    // Clear the recovery tokens from the URL so a refresh does not
+    // re-enter recovery mode.
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    setNotice("Password changed successfully. Taking you to your portal…");
+    window.setTimeout(onDone, 900);
+  }
+
+  return (
+    <div className="b2b-wrap">
+      <section className="b2b-status-screen">
+        <div className="b2b-logo-plate b2b-logo-plate-sm">
+          <BrandLogo />
+        </div>
+        <h1>Set a new password</h1>
+        <p className="b2b-muted">
+          You opened a password reset link. Choose a new password for your
+          B2B partner account below.
+        </p>
+        <form className="b2b-form" onSubmit={handleSubmit} style={{ textAlign: "left" }}>
+          <Field label="New password *" htmlFor="b2b-recovery-password" hint="At least 12 characters.">
+            <input
+              id="b2b-recovery-password"
+              className="b2b-input"
+              type="password"
+              autoComplete="new-password"
+              required
+              minLength={12}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="New password"
+            />
+          </Field>
+          <Field label="Confirm new password *" htmlFor="b2b-recovery-confirm">
+            <input
+              id="b2b-recovery-confirm"
+              className="b2b-input"
+              type="password"
+              autoComplete="new-password"
+              required
+              minLength={12}
+              value={confirm}
+              onChange={(e) => setConfirm(e.target.value)}
+              placeholder="Type it again"
+            />
+          </Field>
+          {error ? <Alert kind="error">{error}</Alert> : null}
+          {notice ? <Alert kind="success">{notice}</Alert> : null}
+          <button type="submit" className="b2b-btn b2b-btn-gold b2b-btn-block" disabled={busy}>
+            {busy ? "Saving…" : "Save new password"}
+          </button>
+        </form>
+      </section>
+    </div>
   );
 }
 
@@ -625,31 +767,59 @@ function Dashboard({
   agent: B2BAgent;
   onSignOut: () => void;
 }) {
-  const [tab, setTab] = useState<DashboardTab>("rates");
+  const DASHBOARD_TABS = ["pulse", "rates", "new", "requests"] as const;
+  const [tab, setTabState] = useState<DashboardTab>(() =>
+    readTabParam(DASHBOARD_TABS, "rates"),
+  );
   const [rates, setRates] = useState<B2BRate[]>([]);
+  const [ratesTotal, setRatesTotal] = useState(0);
   const [pulsePosts, setPulsePosts] = useState<B2BPulsePost[]>([]);
   const [pulseUnavailable, setPulseUnavailable] = useState(false);
   const [requests, setRequests] = useState<B2BRequest[]>([]);
+  const [requestsTotal, setRequestsTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const hasLoadedRef = useRef(false);
+  const tabsRef = useRef<HTMLDivElement | null>(null);
+
+  // Tab lives in the URL (M25): refresh keeps it, Back returns to the
+  // previous tab, push notifications land on ?tab=requests.
+  const setTab = useCallback((next: DashboardTab) => {
+    setTabState(next);
+    writeTabParam(next);
+  }, []);
+  useEffect(() => {
+    const onPopState = () => setTabState(readTabParam(DASHBOARD_TABS, "rates"));
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // Active tab never starts off-screen on phones (M24).
+  useEffect(() => {
+    scrollActiveTabIntoView(tabsRef.current);
+  }, [tab]);
 
   const loadAll = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+    // Only the first load shows a spinner / gates content. Refresh and
+    // realtime reloads are silent so in-progress forms are never
+    // unmounted or wiped (M9).
+    if (!hasLoadedRef.current) setLoading(true);
     const [ratesResult, requestsResult, pulseResult] = await Promise.all([
       b2bDb
         .from("b2b_rates")
-        .select("*")
+        .select(B2B_RATE_SELECT, { count: "exact" })
         .eq("is_published", true)
         .order("category", { ascending: true })
         .order("sort_order", { ascending: true })
-        .order("title", { ascending: true }),
+        .order("title", { ascending: true })
+        .limit(B2B_LIST_LIMIT),
       b2bDb
         .from("b2b_requests")
-        .select("*")
+        .select(B2B_REQUEST_SELECT_AGENT, { count: "exact" })
         .eq("agent_id", agent.id)
-        .order("created_at", { ascending: false }),
+        .order("created_at", { ascending: false })
+        .limit(B2B_LIST_LIMIT),
       // Pulse never blocks/fails the dashboard: it resolves to an
       // empty/unavailable result until its DB migration is applied.
       fetchActivePulsePosts(),
@@ -657,16 +827,20 @@ function Dashboard({
     setPulsePosts(pulseResult.posts);
     setPulseUnavailable(pulseResult.unavailable);
     setLoading(false);
+    hasLoadedRef.current = true;
     if (ratesResult.error) {
-      setError(ratesResult.error.message);
+      setError(friendlyB2BError(ratesResult.error, "Daily rates could not be loaded. Please tap Refresh."));
       return;
     }
     if (requestsResult.error) {
-      setError(requestsResult.error.message);
+      setError(friendlyB2BError(requestsResult.error, "Your requests could not be loaded. Please tap Refresh."));
       return;
     }
+    setError(null);
     setRates((ratesResult.data ?? []) as B2BRate[]);
+    setRatesTotal(ratesResult.count ?? (ratesResult.data ?? []).length);
     setRequests((requestsResult.data ?? []) as B2BRequest[]);
+    setRequestsTotal(requestsResult.count ?? (requestsResult.data ?? []).length);
   }, [agent.id]);
 
   useEffect(() => {
@@ -720,19 +894,36 @@ function Dashboard({
   }, [agent.id, loadAll]);
 
   // Opening My Requests marks quoted requests as seen (stops reminders).
+  // Failures are surfaced and the optimistic mark is reverted, instead of
+  // silently pretending the quote was seen (audit minor 11).
   useEffect(() => {
     if (tab !== "requests" || unseenQuotes.length === 0) return;
     const seenAt = new Date().toISOString();
+    const ids = unseenQuotes.map((request) => request.id);
     setRequests((prev) =>
       prev.map((request) =>
-        unseenQuotes.some((unseen) => unseen.id === request.id)
-          ? { ...request, agent_seen_at: seenAt }
-          : request,
+        ids.includes(request.id) ? { ...request, agent_seen_at: seenAt } : request,
       ),
     );
-    for (const request of unseenQuotes) {
-      void b2bDb.rpc("b2b_mark_agent_seen", { p_request_id: request.id });
-    }
+    void (async () => {
+      const results = await Promise.all(
+        ids.map((id) => b2bDb.rpc("b2b_mark_agent_seen", { p_request_id: id })),
+      );
+      const failedIds = ids.filter((_, i) => results[i].error);
+      if (failedIds.length > 0) {
+        results.forEach((result) => {
+          if (result.error) console.error("[b2b] mark agent seen failed", result.error);
+        });
+        setRequests((prev) =>
+          prev.map((request) =>
+            failedIds.includes(request.id)
+              ? { ...request, agent_seen_at: null }
+              : request,
+          ),
+        );
+        toast.error("Could not mark quotes as seen — reminders may repeat. Please tap Refresh.");
+      }
+    })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab, requests]);
 
@@ -800,7 +991,7 @@ function Dashboard({
             </span>
           </button>
         ) : null}
-        <div className="b2b-tabs b2b-tabs-dash" role="tablist" aria-label="Partner dashboard">
+        <div ref={tabsRef} className="b2b-tabs b2b-tabs-dash" role="tablist" aria-label="Partner dashboard">
           <button
             type="button"
             role="tab"
@@ -852,12 +1043,26 @@ function Dashboard({
         {error ? <Alert kind="error">{error}</Alert> : null}
         {notice ? <Alert kind="success">{notice}</Alert> : null}
         {loading ? <Spinner label="Loading your partner dashboard…" /> : null}
-
-        {!loading && tab === "pulse" ? (
-          <PulseFeed posts={pulsePosts} unavailable={pulseUnavailable} />
+        {ratesTotal > rates.length || requestsTotal > requests.length ? (
+          <Alert kind="info">
+            Showing the latest {B2B_LIST_LIMIT} records
+            {requestsTotal > requests.length
+              ? ` (${requests.length} of ${requestsTotal} requests)`
+              : ""}
+            {ratesTotal > rates.length ? ` (${rates.length} of ${ratesTotal} rates)` : ""}.
+            Older records are still saved — contact our desk if you need them.
+          </Alert>
         ) : null}
-        {!loading && tab === "rates" ? <RatesBoard rates={rates} /> : null}
-        {!loading && tab === "new" ? (
+
+        {/* Panels stay mounted (hidden) across tab switches and silent
+            refreshes so half-typed forms survive (M9). */}
+        <div hidden={tab !== "pulse"} style={tab !== "pulse" ? { display: "none" } : undefined}>
+          <PulseFeed posts={pulsePosts} unavailable={pulseUnavailable} />
+        </div>
+        <div hidden={tab !== "rates"} style={tab !== "rates" ? { display: "none" } : undefined}>
+          <RatesBoard rates={rates} />
+        </div>
+        <div hidden={tab !== "new"} style={tab !== "new" ? { display: "none" } : undefined}>
           <NewRequirementForm
             agent={agent}
             onSubmitted={async () => {
@@ -868,10 +1073,10 @@ function Dashboard({
               setTab("requests");
             }}
           />
-        ) : null}
-        {!loading && tab === "requests" ? (
+        </div>
+        <div hidden={tab !== "requests"} style={tab !== "requests" ? { display: "none" } : undefined}>
           <MyRequests agent={agent} requests={requests} onNew={() => setTab("new")} />
-        ) : null}
+        </div>
       </section>
     </div>
   );
@@ -1009,6 +1214,7 @@ function NewRequirementForm({
     notes: "",
   });
   const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
 
   function set(key: keyof typeof form) {
@@ -1077,9 +1283,10 @@ function NewRequirementForm({
       .select("id")
       .single();
 
+    busyRef.current = false;
     setBusy(false);
     if (insertError) {
-      setError(insertError.message);
+      setError(friendlyB2BError(insertError, "Your requirement could not be sent. Please try again or WhatsApp our desk."));
       return;
     }
     // Push-notify the admin desk right away (fire-and-forget).
@@ -1433,6 +1640,15 @@ export function B2BPortal() {
   const [authLoading, setAuthLoading] = useState(true);
   const [agentLoading, setAgentLoading] = useState(false);
   const [agentError, setAgentError] = useState<string | null>(null);
+  const [noProfile, setNoProfile] = useState(false);
+  // Password-recovery session (M5): reset links land here with
+  // type=recovery in the hash and/or a PASSWORD_RECOVERY auth event.
+  const [recoveryMode, setRecoveryMode] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      (window.location.hash.includes("type=recovery") ||
+        new URLSearchParams(window.location.search).get("type") === "recovery"),
+  );
 
   const loadAgent = useCallback(async (currentUser: User) => {
     setAgentLoading(true);
@@ -1440,12 +1656,12 @@ export function B2BPortal() {
     try {
       const profile = await ensureAgentProfile(currentUser);
       setAgent(profile);
+      setNoProfile(profile === null);
     } catch (err) {
       setAgent(null);
+      setNoProfile(false);
       setAgentError(
-        err instanceof Error
-          ? err.message
-          : "Your partner profile could not be loaded. Please try again.",
+        friendlyB2BError(err, "Your partner profile could not be loaded. Please try again."),
       );
     } finally {
       setAgentLoading(false);
@@ -1465,8 +1681,9 @@ export function B2BPortal() {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
       const sessionUser = session?.user ?? null;
+      if (event === "PASSWORD_RECOVERY") setRecoveryMode(true);
       setUser(sessionUser);
       setAuthLoading(false);
       if (sessionUser) {
@@ -1478,6 +1695,7 @@ export function B2BPortal() {
       } else {
         setAgent(null);
         setAgentError(null);
+        setNoProfile(false);
       }
     });
 
@@ -1487,10 +1705,61 @@ export function B2BPortal() {
     };
   }, [loadAgent]);
 
+  // Agent status re-check (M8): approval/suspension while signed in is
+  // picked up promptly via realtime + focus + a 60s poll, instead of
+  // only on reload. A suspended agent is moved to the status screen and
+  // the dashboard (with loaded rates) unmounts.
+  useEffect(() => {
+    if (!user || !agent) return;
+    let cancelled = false;
+    const recheck = async () => {
+      try {
+        const fresh = await fetchCurrentAgent(user.id);
+        if (!cancelled && fresh && fresh.status !== agent.status) {
+          setAgent(fresh);
+        } else if (!cancelled && fresh) {
+          setAgent(fresh);
+        }
+      } catch (err) {
+        console.error("[b2b] agent status recheck failed", err);
+      }
+    };
+    const channel = supabase
+      .channel(`b2b-agent-status-${agent.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "b2b_agents",
+          filter: `id=eq.${agent.id}`,
+        },
+        () => void recheck(),
+      )
+      .subscribe();
+    const onFocus = () => void recheck();
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") void recheck();
+    };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisibility);
+    const interval = window.setInterval(() => void recheck(), 60_000);
+    return () => {
+      cancelled = true;
+      void supabase.removeChannel(channel);
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.clearInterval(interval);
+    };
+  }, [user?.id, agent?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
   async function handleSignOut() {
-    await supabase.auth.signOut();
+    // Unsubscribe this device from push first (M12).
+    await signOutB2B();
     setUser(null);
     setAgent(null);
+    setNoProfile(false);
+    setRecoveryMode(false);
   }
 
   if (authLoading) {
@@ -1503,6 +1772,45 @@ export function B2BPortal() {
     );
   }
 
+  if (recoveryMode && user) {
+    return (
+      <RecoveryForm
+        onDone={() => {
+          setRecoveryMode(false);
+          void loadAgent(user);
+        }}
+      />
+    );
+  }
+
+  if (recoveryMode && !user) {
+    // Recovery link expired / already used: no session was created.
+    return (
+      <div className="b2b-wrap">
+        <section className="b2b-status-screen">
+          <h1>This password reset link has expired</h1>
+          <p>
+            Reset links work once and for a short time. Go to sign-in and tap
+            “Forgot password” to get a fresh link.
+          </p>
+          <div className="b2b-status-actions">
+            <button
+              type="button"
+              className="b2b-btn b2b-btn-gold"
+              onClick={() => {
+                window.history.replaceState(null, "", window.location.pathname);
+                setRecoveryMode(false);
+              }}
+            >
+              Go to sign-in
+            </button>
+            <WhatsAppButton text="WhatsApp B2B Desk" />
+          </div>
+        </section>
+      </div>
+    );
+  }
+
   if (!user) return <Landing />;
 
   if (agentLoading && !agent) {
@@ -1510,6 +1818,29 @@ export function B2BPortal() {
       <div className="b2b-wrap">
         <section className="b2b-section" style={B2B_SECTION_STYLE}>
           <Spinner label="Loading your partner account…" />
+        </section>
+      </div>
+    );
+  }
+
+  if (!agent && noProfile) {
+    // Signed in, but no B2B partner profile and no registration intent —
+    // profiles are no longer auto-created for any signed-in user (M13).
+    return (
+      <div className="b2b-wrap">
+        <section className="b2b-status-screen">
+          <h1>No partner profile for this account</h1>
+          <p>
+            This sign-in ({user.email}) is not registered as a B2B partner
+            agency. Sign out and use “Register Agency” with your agency
+            details, or contact our B2B desk on WhatsApp {B2B_WHATSAPP_DISPLAY}.
+          </p>
+          <div className="b2b-status-actions">
+            <WhatsAppButton text="WhatsApp B2B Desk" />
+            <button type="button" className="b2b-btn b2b-btn-ghost" onClick={handleSignOut}>
+              <LogOut size={15} aria-hidden="true" /> Sign out &amp; register
+            </button>
+          </div>
         </section>
       </div>
     );

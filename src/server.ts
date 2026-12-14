@@ -69,10 +69,12 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
+      const caseRedirect = redirectCaseVariant(request);
+      if (caseRedirect) return caseRedirect;
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       const normalized = await normalizeCatastrophicSsrResponse(response);
-      return rewriteSoft404(request, normalized);
+      return await rewriteSoft404(request, normalized);
     } catch (error) {
       console.error(error);
       return brandedErrorResponse();
@@ -87,6 +89,7 @@ const KNOWN_PATHS = new Set([
   "/",
   "/about",
   "/b2b",
+  "/b2b/admin",
   "/blogs",
   "/contact",
   "/corporate-travel",
@@ -115,6 +118,8 @@ const KNOWN_PATHS = new Set([
   // public/ files (served by the CDN in production, by the static handler locally)
   "/robots.txt",
   "/llms.txt",
+  "/manifest.webmanifest",
+  "/sw.js",
   "/favicon.ico",
   "/favicon-32x32.png",
   "/apple-touch-icon.png",
@@ -141,7 +146,30 @@ function isKnownPath(pathname: string): boolean {
 // worse. So the status is fixed here instead: same branded, noindex body,
 // real 404 status. The body stream is passed through untouched, so SSR
 // streaming is preserved; only 200 HTML page responses are touched.
-function rewriteSoft404(request: Request, response: Response): Response {
+// Case variants of known paths (/About, /CONTACT, /Blogs/<id>) 308 to the
+// canonical lowercase path instead of 404ing. Only the path casing changes;
+// query string and blog-id casing are preserved.
+function redirectCaseVariant(request: Request): Response | null {
+  if (request.method !== "GET" && request.method !== "HEAD") return null;
+  let url: URL;
+  try {
+    url = new URL(request.url);
+  } catch {
+    return null;
+  }
+  const p = url.pathname;
+  let canonical: string | null = null;
+  if (p !== p.toLowerCase() && KNOWN_PATHS.has(p.toLowerCase())) {
+    canonical = p.toLowerCase();
+  } else if (/^\/blogs\//i.test(p) && !p.startsWith("/blogs/")) {
+    canonical = `/blogs/${p.slice("/blogs/".length)}`;
+  }
+  if (!canonical || canonical === p) return null;
+  url.pathname = canonical;
+  return new Response(null, { status: 308, headers: { Location: url.toString() } });
+}
+
+async function rewriteSoft404(request: Request, response: Response): Promise<Response> {
   if (response.status !== 200) return response;
   if (request.method !== "GET" && request.method !== "HEAD") return response;
   const contentType = response.headers.get("content-type") ?? "";
@@ -152,10 +180,17 @@ function rewriteSoft404(request: Request, response: Response): Response {
   } catch {
     return response;
   }
+  const notFound = (body: BodyInit | null) =>
+    new Response(body, { status: 404, statusText: "Not Found", headers: response.headers });
+  // Invalid blog article: /blogs/<id> is a known shape, but the route renders
+  // its "Article Not Found" state with a 200. Buffer just this response and
+  // rewrite the status when that exact title is present (valid articles keep
+  // streaming untouched — well, unbuffered apart from this check).
+  if (pathname.startsWith("/blogs/") && pathname.length > "/blogs/".length) {
+    if (response.headers.has("content-encoding")) return response;
+    const body = await response.text();
+    return body.includes("Article Not Found | AL BAHR") ? notFound(body) : new Response(body, response);
+  }
   if (isKnownPath(pathname)) return response;
-  return new Response(response.body, {
-    status: 404,
-    statusText: "Not Found",
-    headers: response.headers,
-  });
+  return notFound(response.body);
 }

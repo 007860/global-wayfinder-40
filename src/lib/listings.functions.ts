@@ -23,9 +23,13 @@ function assertTable(table: string): ListingTable {
   return table as ListingTable;
 }
 
+// Returns null when the public Supabase env is not configured, so public
+// loaders degrade to a graceful empty state instead of crashing with a 500
+// (audit minor 3). Admin handlers keep their own hard requirements.
 function publicClient() {
-  const url = process.env["SUPABASE_URL"]!;
-  const key = process.env["SUPABASE_PUBLISHABLE_KEY"]!;
+  const url = process.env["SUPABASE_URL"];
+  const key = process.env["SUPABASE_PUBLISHABLE_KEY"];
+  if (!url || !key) return null;
   return createClient<Database>(url, key, {
     auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
     // Opaque sb_ keys aren't JWTs — send apikey only.
@@ -41,79 +45,88 @@ function publicClient() {
 }
 
 export const getUmrahPackages = createServerFn({ method: "GET" }).handler(async () => {
-  // Auto-delete expired packages: the moment a package's departure date has
-  // passed, it is removed from the database itself, so it can never show
-  // again — no manual cleanup needed. Only dated, active rows are deleted;
-  // undated packages ("departure on request") and drafts are left untouched.
-  // A failure here must never break the listing — the booking engine also
-  // filters expired rows client-side as a fallback.
+  // Expired packages are hidden by filtering in the query itself — a public,
+  // unauthenticated GET must never run a service-role UPDATE (audit minor 2).
+  // Display behaviour is unchanged: dated packages whose departure has passed
+  // never show; undated ("departure on request") packages stay visible. Rows
+  // are left untouched in the database (status stays "active"); an admin or a
+  // scheduled job can mark them "expired" later if wanted.
+  const client = publicClient();
+  if (!client) return [];
+  const today = new Date().toISOString().slice(0, 10);
   try {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const today = new Date().toISOString().slice(0, 10);
-    // Mark (never delete) passed departures so a public request can't destroy data.
-    await supabaseAdmin.from("umrah_packages").update({ status: "expired" }).eq("status", "active").lt("departure_date", today);
+    const { data, error } = await client
+      .from("umrah_packages")
+      .select("*")
+      .eq("status", "active")
+      .or(`departure_date.is.null,departure_date.gte.${today}`)
+      .order("departure_date", { ascending: true });
+    if (error) return [];
+    return data ?? [];
   } catch {
-    // Prune failed (e.g. service key not configured) — fall through to the
-    // filtered read below so the page still works.
+    return [];
   }
-  const { data, error } = await publicClient()
-    .from("umrah_packages")
-    .select("*")
-    .eq("status", "active")
-    .order("departure_date", { ascending: true });
-  if (error) return [];
-  return data;
 });
 
 export const getWorkDemands = createServerFn({ method: "GET" }).handler(async () => {
-  const { data, error } = await publicClient()
+  const client = publicClient();
+  if (!client) return [];
+  const { data, error } = await client
     .from("work_demands")
     .select("*")
     .eq("status", "active")
     .order("created_at", { ascending: true });
   if (error) return [];
-  return data;
+  return data ?? [];
 });
 
 export const getTouristVisas = createServerFn({ method: "GET" }).handler(async () => {
-  const { data, error } = await publicClient()
+  const client = publicClient();
+  if (!client) return [];
+  const { data, error } = await client
     .from("tourist_visas")
     .select("*")
     .eq("status", "active")
     .order("country", { ascending: true });
   if (error) return [];
-  return data;
+  return data ?? [];
 });
 
 export const getTours = createServerFn({ method: "GET" }).handler(async () => {
-  const { data, error } = await publicClient()
+  const client = publicClient();
+  if (!client) return [];
+  const { data, error } = await client
     .from("tour_packages")
     .select("*")
     .eq("status", "active")
     .order("created_at", { ascending: true });
   if (error) return [];
-  return data;
+  return data ?? [];
 });
 
 export const getBusinessInvitations = createServerFn({ method: "GET" }).handler(async () => {
-  const { data, error } = await publicClient()
+  const client = publicClient();
+  if (!client) return [];
+  const { data, error } = await client
     .from("business_invitations")
     .select("*")
     .eq("status", "active")
     .order("country", { ascending: true });
   if (error) return [];
-  return data;
+  return data ?? [];
 });
 
 // Blog briefs for the /blogs route loader — server-side so the posts are in
 // the HTML crawlers see (previously the page fetched them client-side only
 // and search engines saw an empty list).
 export const getBlogs = createServerFn({ method: "GET" }).handler(async () => {
-  const { data, error } = await publicClient()
+  const client = publicClient();
+  if (!client) return [];
+  const { data, error } = await client
     .from("blogs")
     .select("id,title,query,country,cover_image,sections,created_at")
     .order("created_at", { ascending: false })
-    .limit(60);
+    .limit(500);
   if (error) return [];
   return data ?? [];
 });
@@ -131,7 +144,9 @@ export const getBlogById = createServerFn({ method: "GET" })
     return id;
   })
   .handler(async ({ data: id }) => {
-    const { data, error } = await publicClient()
+    const client = publicClient();
+    if (!client) return null;
+    const { data, error } = await client
       .from("blogs")
       .select("id,title,query,country,cover_image,sections,created_at")
       .eq("id", id)

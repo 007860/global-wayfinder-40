@@ -7,15 +7,50 @@ import { breadcrumbLd, graphLd, jsonScript, SITE_URL, LOGO_URL } from "@/lib/seo
 import { LEAD_EMAIL, WHATSAPP_URL, WHATSAPP_DISPLAY } from "@/lib/countries";
 import { ArrowLeft, Calendar, Mail, MapPin, MessageCircle } from "lucide-react";
 
+type BlogSection = { heading: string; body: string; image: string | null };
+
 type BlogRow = {
   id: string;
   title: string;
   query: string;
   country: string | null;
   cover_image: string | null;
-  sections: { heading: string; body: string; image?: string | null }[];
+  // Raw JSONB from the database — never trust its shape (audit C1: a
+  // malformed sections value used to crash the article page). Always
+  // render through normalizeSections() below.
+  sections: unknown;
   created_at: string;
 };
+
+/** Keep only well-formed {heading, body, image?} sections; drop the rest. */
+function normalizeSections(raw: unknown): BlogSection[] {
+  if (!Array.isArray(raw)) return [];
+  const sections: BlogSection[] = [];
+  for (const item of raw.slice(0, 100)) {
+    if (!item || typeof item !== "object") continue;
+    const { heading, body, image } = item as Record<string, unknown>;
+    if (typeof heading !== "string" && typeof body !== "string") continue;
+    sections.push({
+      heading: typeof heading === "string" ? heading : "",
+      body: typeof body === "string" ? body : "",
+      image: safeImageUrl(image),
+    });
+  }
+  return sections;
+}
+
+/** Only http(s) or same-origin image URLs; anything else is dropped. */
+function safeImageUrl(raw: unknown): string | null {
+  if (typeof raw !== "string" || !raw.trim()) return null;
+  const url = raw.trim();
+  if (url.startsWith("/") && !url.startsWith("//")) return url;
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "https:" || parsed.protocol === "http:" ? url : null;
+  } catch {
+    return null;
+  }
+}
 
 export const Route = createFileRoute("/blogs/$id")({
   component: BlogDetailPage,
@@ -32,9 +67,9 @@ export const Route = createFileRoute("/blogs/$id")({
         ],
       };
     }
-    const description = (blog.sections[0]?.body ?? blog.title).slice(0, 160);
+    const description = (normalizeSections(blog.sections)[0]?.body || blog.title).slice(0, 160);
     const url = `${SITE_URL}/blogs/${blog.id}`;
-    const image = blog.cover_image ?? LOGO_URL;
+    const image = safeImageUrl(blog.cover_image) ?? LOGO_URL;
     return {
       meta: [
         { title: `${blog.title} | AL BAHR HORIZON` },
@@ -75,6 +110,9 @@ export const Route = createFileRoute("/blogs/$id")({
 
 function BlogDetailPage() {
   const { blog } = Route.useLoaderData();
+  const sections = blog ? normalizeSections(blog.sections) : [];
+  const coverImage = blog ? safeImageUrl(blog.cover_image) : null;
+  const publishedDate = blog ? new Date(blog.created_at) : null;
 
   if (!blog) {
     return (
@@ -117,7 +155,7 @@ function BlogDetailPage() {
         <h1 className="font-display text-[35px] font-medium leading-[1.16] sm:text-[44px]">{blog.title}</h1>
         <p className="mt-4 flex items-center gap-2 text-sm text-muted-foreground">
           <Calendar className="size-4" />
-          {new Date(blog.created_at).toLocaleDateString()}
+          {new Date(blog.created_at).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}
           {blog.country && (
             <>
               <span className="mx-1">·</span>
@@ -127,16 +165,16 @@ function BlogDetailPage() {
           )}
         </p>
 
-        {blog.cover_image && (
+        {coverImage && (
           <img
-            src={blog.cover_image}
+            src={coverImage}
             alt={blog.title}
             className="mt-8 aspect-[16/9] w-full rounded-md border border-border object-cover"
           />
         )}
 
         <div className="mt-10 space-y-10">
-          {blog.sections.map((s, i) => (
+          {sections.map((s, i) => (
             <section key={i}>
               <h2 className="mb-4 font-display text-2xl text-gold-gradient sm:text-[29px]">
                 {s.heading}

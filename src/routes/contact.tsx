@@ -237,6 +237,13 @@ function ContactPage() {
                   <span className="text-sm">{PHONE_DISPLAY}</span>
                 </a>
                 <a
+                  href="tel:+923257938125"
+                  className="flex items-center gap-3 text-foreground hover:text-gold transition-colors"
+                >
+                  <Phone className="size-4 text-gold shrink-0" />
+                  <span className="text-sm">CEO: +92 325 7938125</span>
+                </a>
+                <a
                   href={WHATSAPP_URL}
                   target="_blank"
                   rel="noopener noreferrer"

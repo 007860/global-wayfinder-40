@@ -38,3 +38,6 @@ dist-ssr
 
 # Vercel local build cache (untracked build artifact)
 .vercel/
+
+# Vite dependency pre-bundle cache (never commit)
+.vite/

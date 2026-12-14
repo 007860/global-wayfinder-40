@@ -10,6 +10,25 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(self.clients.claim());
 });
 
+// Notification click targets are allowlisted (audit minor 7): only
+// same-origin /b2b paths may be opened, whatever the payload says.
+// Anything else (external URL, other path, malformed) falls back to /b2b,
+// so a forged/compromised push payload can never route a tap off-site.
+function safeNotificationUrl(rawUrl) {
+  try {
+    const url = new URL(rawUrl || "/b2b", self.location.origin);
+    if (
+      url.origin === self.location.origin &&
+      (url.pathname === "/b2b" || url.pathname.startsWith("/b2b/"))
+    ) {
+      return url.pathname + url.search + url.hash;
+    }
+  } catch {
+    // Malformed URL — fall through to the default.
+  }
+  return "/b2b";
+}
+
 self.addEventListener("push", (event) => {
   let payload = {};
   try {
@@ -24,14 +43,16 @@ self.addEventListener("push", (event) => {
     badge: "/favicon-32x32.png",
     tag: payload.tag || "al-bahr-b2b",
     renotify: true,
-    data: { url: payload.url || "/b2b" },
+    data: { url: safeNotificationUrl(payload.url) },
   };
   event.waitUntil(self.registration.showNotification(title, options));
 });
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const targetUrl = (event.notification.data && event.notification.data.url) || "/b2b";
+  const targetUrl = safeNotificationUrl(
+    event.notification.data && event.notification.data.url,
+  );
   event.waitUntil(
     self.clients
       .matchAll({ type: "window", includeUncontrolled: true })

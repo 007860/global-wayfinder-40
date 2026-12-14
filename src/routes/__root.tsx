@@ -18,7 +18,7 @@ import { SITE_URL, SITE_NAME, LOGO_URL, SOCIAL_URLS } from "@/lib/seo";
 import appCss from "../styles.css?url";
 
 const SITE_DESC =
-  "Embassy-grade travel consultancy and strategic visa logistics for Pakistani travellers. Umrah packages from Lahore & Islamabad, Gulf medical (GAMCA/Wafid) appointments, visit visas, jobs abroad and study in Germany — serving Lahore, Islamabad, Bahawalnagar, Marla Chowk, Sahiwal and Pakpattan.";
+  "Embassy-grade travel consultancy and strategic visa logistics for Pakistani travellers. Umrah packages from Lahore & Karachi, Gulf medical (GAMCA/Wafid) appointments, visit visas, jobs abroad and study in Germany — serving Lahore, Islamabad, Bahawalnagar, Marla Chowk, Sahiwal and Pakpattan.";
 const KEYWORDS = [
   "AL BAHR HORIZON TRAVELS AND CONSULTANTS",
   "Umrah packages Lahore",
@@ -250,7 +250,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   head: () => ({
     meta: [
       { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1" },
+      { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
       { name: "theme-color", content: "#0b2545" },
       // PWA: lets iPhone users Add to Home Screen (required for web push).
       { name: "mobile-web-app-capable", content: "yes" },
