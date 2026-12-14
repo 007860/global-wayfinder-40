@@ -3,6 +3,7 @@ import { TopUtilityStrip } from "@/components/TopUtilityStrip";
 import { BurgerMenu } from "@/components/BurgerMenu";
 import { SiteFooter } from "@/components/SiteFooter";
 import { B2BPortal } from "@/components/b2b/B2BPortal";
+import { useB2BAppMode } from "@/components/b2b/appMode";
 import { SITE_URL, LOGO_URL, breadcrumbLd, jsonScript } from "@/lib/seo";
 
 const URL = `${SITE_URL}/b2b`;
@@ -37,12 +38,25 @@ export const Route = createFileRoute("/b2b")({
 });
 
 function B2BPage() {
+  const appMode = useB2BAppMode();
+
+  // Installed-app (PWA) view: no website chrome at all — the portal
+  // renders its own fixed app shell with bottom navigation.
+  if (appMode) return <B2BPortal appMode />;
+
   return (
     <main>
-      <TopUtilityStrip />
-      <BurgerMenu />
+      {/* .b2b-site-chrome is hidden instantly by CSS in standalone
+          display-mode, so the installed app never flashes the website
+          header/footer before the app-mode hook runs. */}
+      <div className="b2b-site-chrome">
+        <TopUtilityStrip />
+        <BurgerMenu />
+      </div>
       <B2BPortal />
-      <SiteFooter />
+      <div className="b2b-site-chrome">
+        <SiteFooter />
+      </div>
     </main>
   );
 }
