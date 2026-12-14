@@ -315,6 +315,26 @@ export function getDestination(slug: string): StudyDestination {
 export type DocGroup = { group: string; items: string[] };
 
 export const STUDY_DOCUMENTS: Record<string, DocGroup[]> = {
+  "study-in-germany": [
+    {
+      group: "Academic Documents",
+      items: [
+        "Recognised Bachelor's degree for Master's (Intermediate + entry route for BS)",
+        "APS certificate (required for Pakistani applicants)",
+      ],
+    },
+    {
+      group: "Language & Financial Proof",
+      items: [
+        "IELTS / English proficiency or German language certificate",
+        "Blocked account (amount set by German authorities each year)",
+      ],
+    },
+    {
+      group: "Visa Documents",
+      items: ["Valid passport", "Health insurance"],
+    },
+  ],
   "study-in-italy": [
     {
       group: "Academic Documents",

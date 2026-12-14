@@ -50,6 +50,8 @@ export function LeadForm({
     visa_number: "",
     visa_expiry: "",
     message: "",
+    // Honeypot (hidden; bots fill it, humans never see it).
+    company_website: "",
   });
 
   // Service-specific extra fields. Stored as plain string map for flexibility.
@@ -100,6 +102,16 @@ export function LeadForm({
 
   return (
     <form onSubmit={onSubmit}>
+      {/* Honeypot: off-screen, never filled by humans; server drops bots. */}
+      <input
+        name="company_website"
+        value={core.company_website}
+        onChange={updateCore("company_website")}
+        tabIndex={-1}
+        autoComplete="off"
+        aria-hidden="true"
+        style={{ position: "absolute", left: "-9999px", width: 1, height: 1, opacity: 0 }}
+      />
       {onBack && (
         <button
           type="button"

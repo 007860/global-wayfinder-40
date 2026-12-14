@@ -4,7 +4,8 @@ import { TopUtilityStrip } from "./TopUtilityStrip";
 import { BurgerMenu } from "./BurgerMenu";
 import { SiteFooter } from "./SiteFooter";
 import { LeadForm } from "./LeadForm";
-import { STUDY_WHATSAPP, getDocuments, type StudyDestination } from "@/lib/study-destinations";
+import { Link } from "@tanstack/react-router";
+import { STUDY_WHATSAPP, STUDY_DESTINATIONS, getDocuments, type StudyDestination } from "@/lib/study-destinations";
 
 function waLink(d: StudyDestination) {
   const text = `Assalam-o-Alaikum AL BAHR HORIZON TRAVELS AND CONSULTANTS,\n\nI want a FREE eligibility assessment for: ${d.title}.\nProgramme interest: (BS / Master's / PhD)\nLast qualification & CGPA:\n\nPlease guide me on the scholarship process.`;
@@ -180,7 +181,7 @@ export function StudyDestinationPage({ destination: d }: { destination: StudyDes
       <section id="inquiry" className="border-t border-border bg-secondary" aria-labelledby="inquiry-heading">
         <div className="mx-auto grid max-w-[1280px] gap-12 px-5 py-12 sm:px-8 sm:py-[72px] lg:grid-cols-[1fr_1.1fr]">
           <div>
-            <p className="mb-3 text-[9px] font-bold tracking-[1.6px] text-gold">05 — GET STARTED</p>
+            <p className="mb-3 text-[9px] font-bold tracking-[1.6px] text-gold">{docs.length > 0 ? "05" : "04"} — GET STARTED</p>
             <h2 id="inquiry-heading" className="font-display text-[29px] leading-tight sm:text-[35px]">
               Get your <span className="text-gold-gradient">free eligibility assessment</span>
             </h2>
@@ -228,6 +229,24 @@ export function StudyDestinationPage({ destination: d }: { destination: StudyDes
               </>
             )}
           </div>
+        </div>
+      </section>
+
+      {/* Other study destinations — keeps every study page reachable */}
+      <section className="mx-auto max-w-[1280px] px-5 py-12 sm:px-8" aria-labelledby="other-study-heading">
+        <h2 id="other-study-heading" className="font-display text-2xl mb-5">
+          Explore other study destinations
+        </h2>
+        <div className="flex flex-wrap gap-3">
+          {STUDY_DESTINATIONS.filter((x) => x.slug !== d.slug).map((x) => (
+            <Link
+              key={x.slug}
+              to={x.route as "/study-in-germany"}
+              className="inline-flex min-h-11 items-center gap-2 rounded-md border border-border bg-card px-4 py-2.5 text-sm font-semibold shadow-sm transition-colors hover:border-primary hover:bg-secondary"
+            >
+              <span aria-hidden>{x.flag}</span> {x.title}
+            </Link>
+          ))}
         </div>
       </section>
 

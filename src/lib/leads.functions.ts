@@ -21,9 +21,54 @@ const LeadSchema = z.object({
   source_type: z.string().trim().min(1).max(60),
   service_key: z.string().trim().max(20).optional().default(""),
   extras: z.array(ExtraSchema).max(30).optional().default([]),
+  // Honeypot (audit M3): hidden form field humans never see or fill.
+  // A non-empty value means a bot — the submission is silently dropped.
+  company_website: z.string().trim().max(200).optional().default(""),
 });
 
 type Lead = z.infer<typeof LeadSchema>;
+
+// ---------------------------------------------------------------------------
+// Abuse brakes for the public lead endpoints (audit M3). In-memory sliding
+// window per client IP: deliberately simple (no new infra) — it resets on
+// deploy/cold start and is per-instance, so it blunts floods and spam
+// bursts rather than guaranteeing a hard cap. Honeypot fields on the
+// forms catch the dumb bots; this catches volume.
+// ---------------------------------------------------------------------------
+const rateLimitBuckets = new Map<string, number[]>();
+
+async function clientIp(): Promise<string> {
+  try {
+    const { getRequest } = await import("@tanstack/react-start/server");
+    const headers = getRequest().headers;
+    // Vercel sets x-forwarded-for / x-real-ip; take the first hop only.
+    const forwarded = headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+    return forwarded || headers.get("x-real-ip") || "unknown";
+  } catch {
+    return "unknown";
+  }
+}
+
+/** True when `key` is within `limit` hits per `windowMs`; records the hit. */
+function withinRateLimit(key: string, limit: number, windowMs: number): boolean {
+  const now = Date.now();
+  const cutoff = now - windowMs;
+  const hits = (rateLimitBuckets.get(key) ?? []).filter((t) => t > cutoff);
+  if (hits.length >= limit) {
+    rateLimitBuckets.set(key, hits);
+    return false;
+  }
+  hits.push(now);
+  rateLimitBuckets.set(key, hits);
+  // Bound memory: drop the oldest buckets if the map grows unboundedly.
+  if (rateLimitBuckets.size > 5000) {
+    for (const oldest of rateLimitBuckets.keys()) {
+      rateLimitBuckets.delete(oldest);
+      if (rateLimitBuckets.size <= 4000) break;
+    }
+  }
+  return true;
+}
 
 const LEAD_EMAIL = "al.bahr.medical.appointments@gmail.com";
 const GMAIL_GATEWAY = "https://connector-gateway.lovable.dev/google_mail/gmail/v1";
@@ -210,6 +255,10 @@ export const logVisit = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data }) => {
+    // Counter inflation brake: a real browser logs one visit per session.
+    if (!withinRateLimit(`logVisit:${await clientIp()}`, 20, 10 * 60 * 1000)) {
+      return { ok: false as const };
+    }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: value, error } = await supabaseAdmin.rpc("increment_counter", {
       counter_name: data.counter_name,
@@ -224,6 +273,16 @@ export const logVisit = createServerFn({ method: "POST" })
 export const submitLead = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => LeadSchema.parse(input))
   .handler(async ({ data }) => {
+    // Honeypot tripped: pretend success so the bot learns nothing, but
+    // store nothing and send no email.
+    if (data.company_website) {
+      return { ok: true, email: { sent: false, reason: "honeypot" as const } };
+    }
+    if (!withinRateLimit(`submitLead:${await clientIp()}`, 10, 10 * 60 * 1000)) {
+      throw new Error(
+        "Too many submissions from this connection. Please wait a few minutes, or message us on WhatsApp instead.",
+      );
+    }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     // country_leads only persists a subset; full record goes via email.
     const dbRow = {
@@ -244,4 +303,60 @@ export const submitLead = createServerFn({ method: "POST" })
     });
     const email = await sendLeadEmail(data);
     return { ok: true, email };
+  });
+
+// ---------------------------------------------------------------------------
+// Homepage / B2B WhatsApp-inquiry lead forwarding (audit M3).
+// The Make.com webhook URL used to be hardcoded in the client bundle — a
+// public bearer secret anyone could POST spam/PII to. It now lives only
+// in the server env var MAKE_WEBHOOK_URL. If the var is unset this is a
+// graceful no-op (the visitor's WhatsApp flow is unaffected).
+// OWNER ACTION: the old URL shipped in the public bundle and git history,
+// so rotate it in Make (new webhook URL), then set MAKE_WEBHOOK_URL in
+// Vercel env. Until then, Make forwarding stays off.
+// ---------------------------------------------------------------------------
+const InquirySchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  phone: z.string().trim().min(5).max(40),
+  city: z.string().trim().max(120).optional().default(""),
+  service: z.string().trim().max(120).optional().default(""),
+  destination: z.string().trim().max(120).optional().default(""),
+  agency: z.string().trim().max(160).optional().default(""),
+  b2b: z.boolean().optional().default(false),
+  // Honeypot: hidden field humans never fill (see LeadSchema).
+  company_website: z.string().trim().max(200).optional().default(""),
+});
+
+export const submitInquiryLead = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) => InquirySchema.parse(input))
+  .handler(async ({ data }) => {
+    if (data.company_website) return { ok: true, forwarded: false };
+    if (!withinRateLimit(`inquiry:${await clientIp()}`, 10, 10 * 60 * 1000)) {
+      return { ok: true, forwarded: false };
+    }
+    const webhookUrl = process.env.MAKE_WEBHOOK_URL;
+    if (!webhookUrl || !webhookUrl.startsWith("https://")) {
+      return { ok: true, forwarded: false };
+    }
+    try {
+      const res = await fetch(webhookUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: data.name,
+          city: data.city,
+          service: data.service,
+          phone: data.phone,
+          destination: data.destination,
+          agency: data.agency,
+          b2b: data.b2b,
+          source: "website_whatsapp_inquiry",
+        }),
+        signal: AbortSignal.timeout(5000),
+      });
+      return { ok: true, forwarded: res.ok };
+    } catch (e) {
+      console.error("[leads] Make webhook forward failed", e);
+      return { ok: true, forwarded: false };
+    }
   });

@@ -36,7 +36,18 @@ export function graphLd(...nodes: unknown[]) {
 export function jsonScript(...nodes: unknown[]) {
   return nodes.map((n) => ({
     type: "application/ld+json" as const,
-    children: JSON.stringify(n),
+    // Escape <, > and & as unicode escapes so DB-driven strings (blog
+    // titles/bodies) can never break out of the <script> element with a
+    // literal "</script>" (audit C1, stored-XSS vector). JSON parsers
+    // decode \u003c etc. back to the original characters, so the
+    // structured data itself is unchanged. U+2028/U+2029 are escaped
+    // too — they are valid in JSON strings but terminate JS strings.
+    children: JSON.stringify(n)
+      .replace(/</g, "\\u003c")
+      .replace(/>/g, "\\u003e")
+      .replace(/&/g, "\\u0026")
+      .replace(/\u2028/g, "\\u2028")
+      .replace(/\u2029/g, "\\u2029"),
   }));
 }
 

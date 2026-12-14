@@ -7,6 +7,7 @@ import { ServiceTabBar } from "./ServiceTabBar";
 import { UmrahEngine } from "./UmrahEngine";
 import { WORLD_COUNTRIES, GCC_COUNTRIES } from "@/lib/countries";
 import type { ServiceKey } from "./ServicePills";
+import { useModalA11y } from "@/hooks/use-modal-a11y";
 
 type Props = {
   service: { key: ServiceKey; label: string } | null;
@@ -25,6 +26,13 @@ export function ServiceModal({ service, onClose }: Props) {
   const [selected, setSelected] = useState<string | null>(null);
   const [activeKey, setActiveKey] = useState<ServiceKey | null>(null);
 
+  const close = () => {
+    setSelected(null);
+    setActiveKey(null);
+    onClose();
+  };
+  const dialogRef = useModalA11y(close, Boolean(service));
+
   if (!service) return null;
   const currentKey: ServiceKey = activeKey ?? service.key;
   const currentLabel = LABELS[currentKey];
@@ -33,17 +41,16 @@ export function ServiceModal({ service, onClose }: Props) {
   const isMedical = currentKey === "medical";
   const countryList = isMedical ? GCC_COUNTRIES : WORLD_COUNTRIES;
 
-  const close = () => {
-    setSelected(null);
-    setActiveKey(null);
-    onClose();
-  };
-
-
   return (
     <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-[rgba(11,37,69,0.55)] backdrop-blur-sm" onClick={close} />
-      <div className="relative max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-md border border-border bg-card p-6 text-foreground shadow-elev sm:p-10">
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={currentLabel}
+        className="relative max-h-[90dvh] w-full max-w-3xl overflow-y-auto overscroll-contain rounded-md border border-border bg-card p-6 text-foreground shadow-elev outline-none sm:p-10"
+      >
         <button
           aria-label="Close"
           onClick={close}
