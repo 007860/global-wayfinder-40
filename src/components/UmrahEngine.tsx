@@ -36,7 +36,7 @@ export function UmrahEngine({ packages: staticPackages, embedded = false }: { pa
       <div className={embedded ? "" : "mx-auto max-w-[1280px]"}>
       <div className="mb-6 text-center">
         <p className="text-[11px] font-bold tracking-[1.6px] text-gold">UMRAH 1448 H · FROM {([...new Set(packages.map((x) => x.departureCity).filter(Boolean))].join(" & ") || "Lahore & Karachi").toUpperCase()}</p>
-        <h2 className="mt-2 font-display text-[29px] leading-tight sm:text-[35px]">Umrah &amp; Hajj <span className="text-gold-gradient">Booking Engine</span></h2>
+        <h2 className="mt-2 font-display text-[29px] leading-tight sm:text-[35px]">Umrah <span className="text-gold-gradient">Booking Engine</span></h2>
       </div>
       <div className="flex gap-3 overflow-x-auto px-1.5 py-3 mb-4 justify-start sm:justify-center">
         {([["standard", `Verified Packages (${packages.length})`], ["custom", "Custom Package Builder"]] as const).map(([k, l]) => (

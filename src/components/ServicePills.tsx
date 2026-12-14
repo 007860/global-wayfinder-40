@@ -11,7 +11,7 @@ export const SERVICES: {
   { key: "visa", icon: Globe2, label: "Visa Services" },
   { key: "flight", icon: Plane, label: "Flight Booking" },
   { key: "hotel", icon: Hotel, label: "Hotel Booking" },
-  { key: "umrah", icon: Moon, label: "Hajj & Umrah Packages" },
+  { key: "umrah", icon: Moon, label: "Umrah Packages" },
 ];
 
 

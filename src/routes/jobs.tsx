@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { TopUtilityStrip } from "@/components/TopUtilityStrip";
 import { BurgerMenu } from "@/components/BurgerMenu";
 import { SiteFooter } from "@/components/SiteFooter";
+import { LicenceDisclosure } from "@/components/LicenceDisclosure";
 import { JobOfferCards } from "@/components/CountryJobsPage";
 import { SITE_URL, LOGO_URL, faqLd } from "@/lib/seo";
 
@@ -124,6 +125,7 @@ function JobsPage() {
         </div>
       </section>
       <JobsContent />
+      <LicenceDisclosure />
       <SiteFooter />
     </main>
   );

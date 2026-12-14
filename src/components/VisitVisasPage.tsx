@@ -11,6 +11,7 @@ import {
 import { TopUtilityStrip } from "./TopUtilityStrip";
 import { BurgerMenu } from "./BurgerMenu";
 import { SiteFooter } from "./SiteFooter";
+import { LicenceDisclosure } from "./LicenceDisclosure";
 import { BRANCH_ADDRESS, WHATSAPP_URL } from "@/lib/countries";
 import type { Faq } from "@/lib/seo";
 
@@ -421,6 +422,7 @@ export function VisitVisasPage() {
         </div>
       </section>
 
+      <LicenceDisclosure />
       <SiteFooter />
     </main>
   );

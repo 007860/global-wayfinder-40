@@ -19,7 +19,7 @@ const LABELS: Record<ServiceKey, string> = {
   visa: "Visa Services",
   flight: "Flight Booking",
   hotel: "Hotel Booking",
-  umrah: "Hajj & Umrah Packages",
+  umrah: "Umrah Packages",
 };
 
 export function ServiceModal({ service, onClose }: Props) {

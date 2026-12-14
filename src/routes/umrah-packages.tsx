@@ -3,6 +3,7 @@ import { UmrahEngine } from "@/components/UmrahEngine";
 import { TopUtilityStrip } from "@/components/TopUtilityStrip";
 import { BurgerMenu } from "@/components/BurgerMenu";
 import { SiteFooter } from "@/components/SiteFooter";
+import { LicenceDisclosure } from "@/components/LicenceDisclosure";
 import { getUmrahPackages } from "@/lib/listings.functions";
 import { toUmrahPkg } from "@/lib/listings";
 import { SITE_URL, LOGO_URL, breadcrumbLd, faqLd, jsonScript } from "@/lib/seo";
@@ -68,7 +69,7 @@ function faqsFor(s: Summary) {
     },
     {
       q: "Are the departure dates on this page fixed?",
-      a: "Only upcoming departures are listed — past departures are removed automatically. New dates are added regularly; ask on WhatsApp for the latest departures.",
+      a: "Only upcoming departures are listed — booking for each group closes 48 hours before departure, and departed groups are removed automatically. New dates are added regularly; ask on WhatsApp for the latest departures.",
     },
   ];
 }
@@ -128,7 +129,7 @@ function UmrahPage() {
           Every booking is confirmed with a written quotation on WhatsApp before any payment.
         </p>
         <p className="mt-3 max-w-3xl text-sm text-muted-foreground">
-          Only upcoming departures are listed — past departures are removed automatically.
+          Only upcoming departures are listed — booking closes 48 hours before each departure, and departed groups are removed automatically.
           New dates are added regularly; message us on WhatsApp for the latest departures.
         </p>
         <p className="mt-4 max-w-3xl text-sm text-muted-foreground">
@@ -149,6 +150,7 @@ function UmrahPage() {
         </section>
         <UmrahEngine packages={packages} />
       </main>
+      <LicenceDisclosure />
       <SiteFooter />
     </div>
   );

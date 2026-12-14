@@ -48,7 +48,7 @@ export const Route = createFileRoute("/privacy")({
 const SECTIONS: { heading: string; body: string }[] = [
   {
     heading: "What we collect",
-    body: "When you enquire about a visa, Umrah or Hajj package, ticket, hotel or other service, we collect only the details needed to help you: your name, phone number, email address, and the travel details you share with us (such as destination, travel dates and passport information). If you contact us through a form on this website, by email, or by WhatsApp, we receive the information you send in that message. We do not collect payment card details through this website.",
+    body: "When you enquire about a visa, Umrah package, ticket, hotel or other service, we collect only the details needed to help you: your name, phone number, email address, and the travel details you share with us (such as destination, travel dates and passport information). If you contact us through a form on this website, by email, or by WhatsApp, we receive the information you send in that message. We do not collect payment card details through this website.",
   },
   {
     heading: "How we use your information",

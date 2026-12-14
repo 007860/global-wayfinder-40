@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { TopUtilityStrip } from "@/components/TopUtilityStrip";
 import { BurgerMenu } from "@/components/BurgerMenu";
 import { SiteFooter } from "@/components/SiteFooter";
+import { LicenceDisclosure } from "@/components/LicenceDisclosure";
 import { WHATSAPP_BASE, MEDICAL_EMAIL } from "@/lib/countries";
 import { SITE_URL, LOGO_URL, breadcrumbLd, faqLd, jsonScript } from "@/lib/seo";
 
@@ -135,6 +136,7 @@ function MedicalPage() {
         </section>
         </div>
       </main>
+      <LicenceDisclosure />
       <SiteFooter />
     </div>
   );
