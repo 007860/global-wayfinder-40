@@ -14,6 +14,10 @@ import {
   MessageCircle,
   MoonStar,
   Plane,
+  ReceiptText,
+  ArrowLeft,
+  BellRing,
+  FileBadge2,
   Radio,
   RefreshCw,
   Search,
@@ -26,6 +30,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { BrandLogo } from "@/components/BrandLogo";
 import { WhatsAppIcon } from "@/components/SocialIcons";
 import { EnableNotifications } from "@/components/b2b/EnableNotifications";
+import { PartnerVoucher } from "@/components/b2b/PartnerVoucher";
 import { PulseFeed, fetchActivePulsePosts } from "@/components/b2b/Pulse";
 import type { B2BPulsePost } from "@/components/b2b/Pulse";
 import { notifyB2B, playNotificationBeep, signOutB2B } from "@/lib/push";
@@ -525,14 +530,118 @@ function RecoveryForm({ onDone }: { onDone: () => void }) {
 }
 
 function Landing({ appMode = false }: { appMode?: boolean }) {
-  // In the installed app, registration opens FIRST (new partners are the
-  // common case); on the website, sign-in stays the default.
+  // Installed app opens on a proper landing page (Register is the
+  // primary action, registration form first); website keeps sign-in
+  // as the default tab. Rates stay locked until login + approval.
   const [tab, setTab] = useState<"login" | "register">(appMode ? "register" : "login");
+  const [appView, setAppView] = useState<"landing" | "auth">("landing");
+
+  if (appMode && appView === "landing") {
+    const benefits = [
+      {
+        icon: <Tags size={22} aria-hidden="true" />,
+        title: "Daily B2B Rates",
+        text: "Visit-visa, ticketing, Umrah and GAMCA rates updated daily by our Lahore desk.",
+      },
+      {
+        icon: <ClipboardList size={22} aria-hidden="true" />,
+        title: "Requirement Desk",
+        text: "Send your client's requirement in one form — quotes come back inside the app.",
+      },
+      {
+        icon: <FileBadge2 size={22} aria-hidden="true" />,
+        title: "Your Own Vouchers",
+        text: "Issue slips and vouchers under your own company name for your clients.",
+      },
+      {
+        icon: <BellRing size={22} aria-hidden="true" />,
+        title: "Instant Notifications",
+        text: "Phone popup the moment our desk quotes your requirement. No chasing on calls.",
+      },
+    ];
+    return (
+      <div className="b2b-app-shell">
+        <main className="b2b-app-scroll b2b-app-landing-scroll">
+          <section className="b2b-app-landing-hero">
+            <div className="b2b-logo-plate">
+              <BrandLogo />
+            </div>
+            <p className="b2b-eyebrow">AL BAHR HORIZON TRAVELS &amp; CONSULTANTS (PVT.) LTD.</p>
+            <h1 className="b2b-app-landing-title">B2B Partner Portal</h1>
+            <p className="b2b-app-landing-tagline">
+              Grow your agency with daily B2B rates, a tracked requirement
+              desk and vouchers in your own name — for travel agencies
+              across Pakistan.
+            </p>
+            <div className="b2b-app-landing-chips" aria-label="Services">
+              <span><MoonStar size={14} aria-hidden="true" /> Umrah</span>
+              <span><FileCheck2 size={14} aria-hidden="true" /> Visit Visas</span>
+              <span><Plane size={14} aria-hidden="true" /> Ticketing</span>
+              <span><ShieldCheck size={14} aria-hidden="true" /> GAMCA</span>
+            </div>
+          </section>
+
+          <section className="b2b-app-landing-benefits" aria-label="Partner benefits">
+            {benefits.map((b, i) => (
+              <article
+                key={b.title}
+                className="b2b-app-landing-card"
+                style={{ animationDelay: `${i * 70}ms` }}
+              >
+                <span className="b2b-app-landing-card-icon">{b.icon}</span>
+                <h2>{b.title}</h2>
+                <p>{b.text}</p>
+              </article>
+            ))}
+          </section>
+
+          <section className="b2b-app-landing-steps" aria-label="How it works">
+            <h2>How it works</h2>
+            <ol>
+              <li><span>1</span><div><strong>Register your agency</strong><p>Agency name, owner, city and WhatsApp — two minutes.</p></div></li>
+              <li><span>2</span><div><strong>Office approval</strong><p>Our Lahore team verifies and approves your account.</p></div></li>
+              <li><span>3</span><div><strong>Rates, quotes &amp; vouchers</strong><p>Daily rates unlock, quotes arrive with notifications.</p></div></li>
+            </ol>
+          </section>
+
+          <p className="b2b-app-footnote">
+            <ShieldCheck size={14} aria-hidden="true" /> SECP-registered Private
+            Limited Company · {B2B_OFFICE_ADDRESS} · WhatsApp {B2B_WHATSAPP_DISPLAY}
+          </p>
+        </main>
+
+        <div className="b2b-app-landing-actions">
+          <button
+            type="button"
+            className="b2b-btn b2b-btn-gold b2b-btn-block"
+            onClick={() => { setTab("register"); setAppView("auth"); }}
+          >
+            Register Agency
+          </button>
+          <button
+            type="button"
+            className="b2b-btn b2b-btn-navy b2b-btn-block"
+            onClick={() => { setTab("login"); setAppView("auth"); }}
+          >
+            Partner Sign In
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   if (appMode) {
     return (
       <div className="b2b-app-shell">
         <header className="b2b-app-welcome">
+          <button
+            type="button"
+            className="b2b-app-back"
+            onClick={() => setAppView("landing")}
+            aria-label="Back to landing page"
+          >
+            <ArrowLeft size={18} aria-hidden="true" /> Back
+          </button>
           <div className="b2b-logo-plate">
             <BrandLogo />
           </div>
@@ -806,10 +915,10 @@ function StatusScreen({
 /* Approved-agent dashboard                                            */
 /* ------------------------------------------------------------------ */
 
-type DashboardTab = "pulse" | "rates" | "new" | "requests" | "more";
+type DashboardTab = "pulse" | "rates" | "new" | "requests" | "voucher" | "more";
 
 /** Bottom-navigation order in the installed app (also drives slide direction). */
-const APP_TAB_ORDER: DashboardTab[] = ["pulse", "rates", "new", "requests", "more"];
+const APP_TAB_ORDER: DashboardTab[] = ["pulse", "rates", "new", "requests", "voucher", "more"];
 
 function Dashboard({
   agent,
@@ -820,7 +929,7 @@ function Dashboard({
   onSignOut: () => void;
   appMode?: boolean;
 }) {
-  const DASHBOARD_TABS = ["pulse", "rates", "new", "requests", "more"] as const;
+  const DASHBOARD_TABS = ["pulse", "rates", "new", "requests", "voucher", "more"] as const;
   const [tab, setTabState] = useState<DashboardTab>(() =>
     readTabParam(DASHBOARD_TABS, "rates"),
   );
@@ -1074,6 +1183,9 @@ function Dashboard({
       <div hidden={tab !== "requests"} style={tab !== "requests" ? { display: "none" } : undefined}>
         <MyRequests agent={agent} requests={requests} onNew={() => selectTab("new")} />
       </div>
+      <div hidden={tab !== "voucher"} style={tab !== "voucher" ? { display: "none" } : undefined}>
+        <PartnerVoucher agent={agent} />
+      </div>
       <div hidden={tab !== "more"} style={tab !== "more" ? { display: "none" } : undefined}>
         <div className="b2b-app-more">
           <div className="b2b-card b2b-app-more-card">
@@ -1147,6 +1259,11 @@ function Dashboard({
         label: "Requests",
         icon: <ClipboardList size={21} aria-hidden="true" />,
         badge: unseenQuotes.length || undefined,
+      },
+      {
+        value: "voucher",
+        label: "Voucher",
+        icon: <ReceiptText size={21} aria-hidden="true" />,
       },
       { value: "more", label: "More", icon: <LayoutGrid size={21} aria-hidden="true" /> },
     ];
@@ -1280,6 +1397,15 @@ function Dashboard({
             ) : requests.length > 0 ? (
               <span className="b2b-tab-count">{requests.length}</span>
             ) : null}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "voucher"}
+            className={tab === "voucher" ? "b2b-tab b2b-tab-active" : "b2b-tab"}
+            onClick={() => selectTab("voucher")}
+          >
+            <ReceiptText size={15} aria-hidden="true" /> My Voucher
           </button>
         </div>
 
