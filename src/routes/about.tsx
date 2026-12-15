@@ -65,7 +65,7 @@ const EXECUTIVES: Exec[] = [
     title: "CEO, AL BAHR HORIZON TRAVELS AND CONSULTANTS",
     photo: ceoPortrait,
     message:
-      "At AL BAHR HORIZON, we don't just facilitate travel; we engineer seamless global mobility. Our mission is to bridge the gap between premium Pakistani talent and global horizons with absolute transparency, embassy-grade precision, and an unyielding commitment to white-glove consulting.",
+      "At AL BAHR HORIZON, we don't just facilitate travel; we engineer seamless global mobility. Our mission is to bridge the gap between premium Pakistani talent and global horizons with clear written quotations, careful document preparation, and personal guidance at every step.",
   },
   {
     eyebrow: "02 — Director",
@@ -96,7 +96,7 @@ function AboutPage() {
             AL-BAHR HORIZON TRAVELS &amp; CONSULTANTS (PRIVATE) LIMITED is a
             SECP-registered Private Limited Company based in Lahore, quietly engineering
             global mobility for Pakistan&apos;s most discerning travellers, patients, and
-            professionals — one embassy-grade appointment at a time.
+            professionals — one carefully prepared application at a time.
           </p>
         </div>
       </section>
@@ -158,20 +158,17 @@ function AboutPage() {
               <h3 className="font-display text-2xl mb-5">Our Services</h3>
               <ul className="space-y-3">
                 <ServiceLink
-                  to="/"
-                  hash="flight-booking"
+                  href="https://wa.me/923434762264?text=Assalam-o-Alaikum%2C%20I%20want%20to%20book%20an%20air%20ticket.%20Please%20share%20the%20best%20fare."
                   icon={<Plane className="size-4" />}
                   label="Air Ticket Booking"
                 />
                 <ServiceLink
-                  to="/"
-                  hash="visa-appointments"
+                  to="/visit-visas"
                   icon={<FileCheck2 className="size-4" />}
                   label="Visa Appointments"
                 />
                 <ServiceLink
-                  to="/"
-                  hash="medical-appointments"
+                  to="/medical-appointments"
                   icon={<Stethoscope className="size-4" />}
                   label="Medical Appointments (Gulf)"
                 />
@@ -221,28 +218,38 @@ function AboutPage() {
 
 function ServiceLink({
   to,
-  hash,
+  href,
   icon,
   label,
 }: {
-  to: string;
-  hash: string;
+  to?: string;
+  href?: string;
   icon: React.ReactNode;
   label: string;
 }) {
-  return (
-    <li>
-      <Link
-        to={to}
-        hash={hash}
-        className="group flex min-h-11 items-center gap-3 rounded-md border border-border bg-card px-4 py-3 text-sm font-semibold text-foreground shadow-sm transition-all hover:border-primary hover:bg-secondary"
-      >
+  const className =
+    "group flex min-h-11 items-center gap-3 rounded-md border border-border bg-card px-4 py-3 text-sm font-semibold text-foreground shadow-sm transition-all hover:border-primary hover:bg-secondary";
+  const inner = (
+    <>
+
         <span className="text-gold">{icon}</span>
         <span className="flex-1">{label}</span>
         <span className="text-gold opacity-0 group-hover:opacity-100 transition-opacity">
           →
         </span>
-      </Link>
+    </>
+  );
+  return (
+    <li>
+      {href ? (
+        <a href={href} target="_blank" rel="noopener noreferrer" className={className}>
+          {inner}
+        </a>
+      ) : (
+        <Link to={to ?? "/"} className={className}>
+          {inner}
+        </Link>
+      )}
     </li>
   );
 }

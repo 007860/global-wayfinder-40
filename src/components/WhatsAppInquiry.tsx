@@ -4,8 +4,18 @@ import { Button } from './ui/button';
 import { WHATSAPP_BASE } from '@/lib/countries';
 import { submitInquiryLead } from '@/lib/leads.functions';
 
+type Status =
+  | { kind: 'idle' }
+  // WhatsApp opened; server copy confirmed forwarded.
+  | { kind: 'opened-forwarded'; waUrl: string }
+  // WhatsApp opened, but the server copy was NOT confirmed — the WhatsApp
+  // message the customer sends is the only copy of this lead.
+  | { kind: 'opened-unforwarded'; waUrl: string }
+  // Popup blocked: nothing was sent anywhere yet.
+  | { kind: 'blocked'; waUrl: string };
+
 export function WhatsAppInquiry({ destination = '', b2b = false }: { destination?: string; b2b?: boolean }) {
-  const [ready, setReady] = useState(false);
+  const [status, setStatus] = useState<Status>({ kind: 'idle' });
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
   return <form className="inquiry-form" aria-busy={submitting} onSubmit={e => {
@@ -19,21 +29,30 @@ export function WhatsAppInquiry({ destination = '', b2b = false }: { destination
     const phone = String(data.get('WhatsApp number') || '');
     const city = String(data.get('City') || '');
     const service = String(data.get('Service') || '');
-    // Forward the lead server-side (audit M3: the Make webhook URL is a
-    // server env var now, never shipped to the browser). Fire-and-forget
-    // so the WhatsApp window below still opens inside the click gesture.
+    const text = `Assalam-o-Alaikum AL BAHR HORIZON TRAVELS AND CONSULTANTS,\n${b2b ? 'B2B Sub-Agent Signup' : 'Free Visa Consultation'}\n` + Array.from(data.entries()).filter(([k]) => k !== 'company_website').map(([k,v]) => `${k}: ${v}`).join('\n');
+    const waUrl = `${WHATSAPP_BASE}?text=${encodeURIComponent(text)}`;
+    // Open WhatsApp inside the click gesture so popup blockers allow it.
+    const opened = window.open(waUrl, '_blank', 'noopener,noreferrer');
+    // Forward a server copy (audit M3: the Make webhook URL is a server
+    // env var, never shipped to the browser) and report the result
+    // honestly (re-audit F4) instead of implying receipt either way.
     void submitInquiryLead({ data: {
       name, phone, city, service,
       destination: String(data.get('Destination') || ''),
       agency: String(data.get('Agency') || ''),
       b2b,
       company_website: String(data.get('company_website') || ''),
-    } }).catch(err => console.error('[lead] inquiry forward failed', err));
-    const text = `Assalam-o-Alaikum AL BAHR HORIZON TRAVELS AND CONSULTANTS,\n${b2b ? 'B2B Sub-Agent Signup' : 'Free Visa Consultation'}\n` + Array.from(data.entries()).filter(([k]) => k !== 'company_website').map(([k,v]) => `${k}: ${v}`).join('\n');
-    window.open(`${WHATSAPP_BASE}?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
-    setReady(true);
-    // Re-enable shortly after so the user can retry if WhatsApp was blocked.
-    window.setTimeout(() => { submittingRef.current = false; setSubmitting(false); }, 2000);
+    } }).then(res => {
+      if (!opened) setStatus({ kind: 'blocked', waUrl });
+      else if (res.forwarded) setStatus({ kind: 'opened-forwarded', waUrl });
+      else setStatus({ kind: 'opened-unforwarded', waUrl });
+    }).catch(err => {
+      console.error('[lead] inquiry forward failed', err);
+      setStatus(opened ? { kind: 'opened-unforwarded', waUrl } : { kind: 'blocked', waUrl });
+    }).finally(() => {
+      submittingRef.current = false;
+      setSubmitting(false);
+    });
   }}>
     <span className="eyebrow">LET’S PLAN YOUR NEXT CHAPTER</span><h2>{b2b ? 'Become a travel partner' : 'Where do you want to go?'}</h2><p>{b2b ? 'Connect with our wholesale travel desk.' : 'Tell us a little. We’ll take it from here.'}</p>
     {/* Honeypot: humans never see/fill this; bots that do are dropped server-side. */}
@@ -46,6 +65,9 @@ export function WhatsAppInquiry({ destination = '', b2b = false }: { destination
     </div>
     <div className="form-pair"><label>Destination<select name="Destination" defaultValue={destination} required><option value="" disabled>Select destination</option>{['Saudi Arabia','UAE','Turkey','UK','USA','Europe/Schengen','Malaysia','Thailand','Other'].map(d => <option key={d}>{d}</option>)}</select></label><label>Service<select name="Service" required defaultValue=""><option value="" disabled>Select service</option>{['Visit Visa','Umrah Package','Work/Study File Prep','Air Ticket',...(b2b ? ['B2B Partnership'] : [])].map(d => <option key={d}>{d}</option>)}</select></label></div>
     <Button type="submit" className="consultation-submit" disabled={submitting}>{submitting ? 'Opening WhatsApp…' : b2b ? 'Request B2B Partnership' : 'Get Free Visa Consultation'}<ArrowUpRight /></Button>
-    <small><LockKeyhole size={12}/>{ready ? 'Continue in WhatsApp and send your inquiry to our team.' : 'Your details stay private. No obligation, just guidance.'}</small>
+    {status.kind === 'idle' && <small><LockKeyhole size={12}/>Your details stay private. No obligation, just guidance.</small>}
+    {status.kind === 'opened-forwarded' && <small role="status">WhatsApp khul gaya hai — please press send there so our team gets your message. A copy of your inquiry was also saved with our office.</small>}
+    {status.kind === 'opened-unforwarded' && <small role="alert">WhatsApp khul gaya hai — please press send there. Your inquiry reaches us only when you send that WhatsApp message, so do not close it without sending.</small>}
+    {status.kind === 'blocked' && <small role="alert">WhatsApp could not open automatically, and nothing has been sent yet. <a href={status.waUrl} target="_blank" rel="noopener noreferrer">Tap here to open WhatsApp</a> and press send there.</small>}
   </form>;
 }

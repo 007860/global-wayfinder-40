@@ -31,9 +31,19 @@ import { BrandLogo } from "@/components/BrandLogo";
 import { WhatsAppIcon } from "@/components/SocialIcons";
 import { EnableNotifications } from "@/components/b2b/EnableNotifications";
 import { PartnerVoucher } from "@/components/b2b/PartnerVoucher";
-import { PulseFeed, fetchActivePulsePosts } from "@/components/b2b/Pulse";
+import {
+  PulseFeed,
+  fetchActivePulsePosts,
+  filterActivePulsePosts,
+  usePulseClock,
+} from "@/components/b2b/Pulse";
 import type { B2BPulsePost } from "@/components/b2b/Pulse";
-import { notifyB2B, playNotificationBeep, signOutB2B } from "@/lib/push";
+import {
+  notifyB2B,
+  onB2BNotificationClick,
+  playNotificationBeep,
+  signOutB2B,
+} from "@/lib/push";
 import {
   B2B_AGENT_STATUS_LABELS,
   B2B_OFFICE_ADDRESS,
@@ -59,6 +69,7 @@ import {
   ensureAgentProfile,
   formatDate,
   formatPrice,
+  hasValidB2BQuote,
   isB2BAdmin,
   quoteConfirmWhatsAppLink,
   requestSummaryLines,
@@ -125,6 +136,27 @@ function Spinner({ label }: { label: string }) {
   );
 }
 
+/** Status/recovery screens: fixed app shell in the installed app (B3),
+ *  normal website wrap otherwise — never website chrome inside the app. */
+function PortalScreen({
+  appMode = false,
+  children,
+}: {
+  appMode?: boolean;
+  children: ReactNode;
+}) {
+  if (appMode) {
+    return (
+      <div className="b2b-app-shell">
+        <main className="b2b-app-scroll b2b-app-scroll-center">
+          <div className="b2b-app-pane-in">{children}</div>
+        </main>
+      </div>
+    );
+  }
+  return <div className="b2b-wrap">{children}</div>;
+}
+
 function WhatsAppButton({ text }: { text: string }) {
   return (
     <a
@@ -189,6 +221,7 @@ function LoginForm({ onSwitchToRegister }: { onSwitchToRegister: () => void }) {
       <Field label="Email address" htmlFor="b2b-login-email">
         <input
           id="b2b-login-email"
+          maxLength={320}
           className="b2b-input"
           type="email"
           autoComplete="email"
@@ -325,6 +358,7 @@ function RegisterForm({ onSwitchToLogin }: { onSwitchToLogin: () => void }) {
         <Field label="Agency name *" htmlFor="b2b-reg-agency">
           <input
             id="b2b-reg-agency"
+          maxLength={200}
             className="b2b-input"
             required
             value={form.agency_name}
@@ -335,6 +369,7 @@ function RegisterForm({ onSwitchToLogin }: { onSwitchToLogin: () => void }) {
         <Field label="Owner name *" htmlFor="b2b-reg-owner">
           <input
             id="b2b-reg-owner"
+          maxLength={200}
             className="b2b-input"
             required
             autoComplete="name"
@@ -346,6 +381,7 @@ function RegisterForm({ onSwitchToLogin }: { onSwitchToLogin: () => void }) {
         <Field label="CNIC *" htmlFor="b2b-reg-cnic" hint="Owner CNIC, with or without dashes.">
           <input
             id="b2b-reg-cnic"
+          maxLength={20}
             className="b2b-input"
             required
             inputMode="numeric"
@@ -357,6 +393,7 @@ function RegisterForm({ onSwitchToLogin }: { onSwitchToLogin: () => void }) {
         <Field label="City *" htmlFor="b2b-reg-city">
           <input
             id="b2b-reg-city"
+          maxLength={100}
             className="b2b-input"
             required
             value={form.city}
@@ -367,6 +404,7 @@ function RegisterForm({ onSwitchToLogin }: { onSwitchToLogin: () => void }) {
         <Field label="WhatsApp number *" htmlFor="b2b-reg-whatsapp">
           <input
             id="b2b-reg-whatsapp"
+          maxLength={20}
             className="b2b-input"
             required
             type="tel"
@@ -379,6 +417,7 @@ function RegisterForm({ onSwitchToLogin }: { onSwitchToLogin: () => void }) {
         <Field label="NTN (optional)" htmlFor="b2b-reg-ntn">
           <input
             id="b2b-reg-ntn"
+          maxLength={50}
             className="b2b-input"
             value={form.ntn}
             onChange={set("ntn")}
@@ -388,6 +427,7 @@ function RegisterForm({ onSwitchToLogin }: { onSwitchToLogin: () => void }) {
         <Field label="DTS licence no. (optional)" htmlFor="b2b-reg-dts">
           <input
             id="b2b-reg-dts"
+          maxLength={50}
             className="b2b-input"
             value={form.dts_licence_no}
             onChange={set("dts_licence_no")}
@@ -397,6 +437,7 @@ function RegisterForm({ onSwitchToLogin }: { onSwitchToLogin: () => void }) {
         <Field label="Email address *" htmlFor="b2b-reg-email">
           <input
             id="b2b-reg-email"
+          maxLength={320}
             className="b2b-input"
             type="email"
             autoComplete="email"
@@ -443,7 +484,13 @@ function RegisterForm({ onSwitchToLogin }: { onSwitchToLogin: () => void }) {
  * signs the user in with a recovery session and fires PASSWORD_RECOVERY;
  * without this form the reset link was a dead end.
  */
-function RecoveryForm({ onDone }: { onDone: () => void }) {
+function RecoveryForm({
+  onDone,
+  appMode = false,
+}: {
+  onDone: () => void;
+  appMode?: boolean;
+}) {
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [busy, setBusy] = useState(false);
@@ -481,7 +528,7 @@ function RecoveryForm({ onDone }: { onDone: () => void }) {
   }
 
   return (
-    <div className="b2b-wrap">
+    <PortalScreen appMode={appMode}>
       <section className="b2b-status-screen">
         <div className="b2b-logo-plate b2b-logo-plate-sm">
           <BrandLogo />
@@ -525,7 +572,7 @@ function RecoveryForm({ onDone }: { onDone: () => void }) {
           </button>
         </form>
       </section>
-    </div>
+    </PortalScreen>
   );
 }
 
@@ -674,12 +721,19 @@ function Landing({ appMode = false }: { appMode?: boolean }) {
                 Partner Sign In
               </button>
             </div>
-            <div key={tab} className="b2b-app-pane-in">
-              {tab === "register" ? (
-                <RegisterForm onSwitchToLogin={() => setTab("login")} />
-              ) : (
-                <LoginForm onSwitchToRegister={() => setTab("register")} />
-              )}
+            {/* Both forms stay mounted (hidden) so a mis-tap on the other
+                tab never wipes half-typed registration details. */}
+            <div
+              hidden={tab !== "register"}
+              style={tab !== "register" ? { display: "none" } : undefined}
+            >
+              <RegisterForm onSwitchToLogin={() => setTab("login")} />
+            </div>
+            <div
+              hidden={tab !== "login"}
+              style={tab !== "login" ? { display: "none" } : undefined}
+            >
+              <LoginForm onSwitchToRegister={() => setTab("register")} />
             </div>
           </div>
           <p className="b2b-app-footnote">
@@ -749,11 +803,18 @@ function Landing({ appMode = false }: { appMode?: boolean }) {
                 Register Agency
               </button>
             </div>
-            {tab === "login" ? (
+            <div
+              hidden={tab !== "login"}
+              style={tab !== "login" ? { display: "none" } : undefined}
+            >
               <LoginForm onSwitchToRegister={() => setTab("register")} />
-            ) : (
+            </div>
+            <div
+              hidden={tab !== "register"}
+              style={tab !== "register" ? { display: "none" } : undefined}
+            >
               <RegisterForm onSwitchToLogin={() => setTab("login")} />
-            )}
+            </div>
           </div>
         </div>
       </section>
@@ -945,6 +1006,7 @@ function Dashboard({
   const [notice, setNotice] = useState<string | null>(null);
   const hasLoadedRef = useRef(false);
   const tabsRef = useRef<HTMLDivElement | null>(null);
+  const loadAllRef = useRef<() => Promise<void>>(async () => undefined);
 
   // Tab lives in the URL (M25): refresh keeps it, Back returns to the
   // previous tab, push notifications land on ?tab=requests.
@@ -986,17 +1048,40 @@ function Dashboard({
     return () => window.removeEventListener("popstate", onPopState);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // Push tap while already in the portal: switch tab in-app instead of
+  // a reload that would wipe a half-typed requirement (minor 15).
+  useEffect(
+    () =>
+      onB2BNotificationClick((url) => {
+        if (url.pathname !== "/b2b") return;
+        const next = url.searchParams.get("tab");
+        if (next && (DASHBOARD_TABS as readonly string[]).includes(next)) {
+          setTab(next as DashboardTab);
+        }
+        void loadAllRef.current();
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
   // Active tab never starts off-screen on phones (M24).
   useEffect(() => {
     scrollActiveTabIntoView(tabsRef.current);
   }, [tab]);
+
+  const loadPulse = useCallback(async () => {
+    // Pulse never blocks/fails the dashboard: it resolves to an
+    // empty/unavailable result until its DB migration is applied.
+    const pulseResult = await fetchActivePulsePosts();
+    setPulsePosts(pulseResult.posts);
+    setPulseUnavailable(pulseResult.unavailable);
+  }, []);
 
   const loadAll = useCallback(async () => {
     // Only the first load shows a spinner / gates content. Refresh and
     // realtime reloads are silent so in-progress forms are never
     // unmounted or wiped (M9).
     if (!hasLoadedRef.current) setLoading(true);
-    const [ratesResult, requestsResult, pulseResult] = await Promise.all([
+    const [ratesResult, requestsResult] = await Promise.all([
       b2bDb
         .from("b2b_rates")
         .select(B2B_RATE_SELECT, { count: "exact" })
@@ -1011,12 +1096,8 @@ function Dashboard({
         .eq("agent_id", agent.id)
         .order("created_at", { ascending: false })
         .limit(B2B_LIST_LIMIT),
-      // Pulse never blocks/fails the dashboard: it resolves to an
-      // empty/unavailable result until its DB migration is applied.
-      fetchActivePulsePosts(),
+      loadPulse(),
     ]);
-    setPulsePosts(pulseResult.posts);
-    setPulseUnavailable(pulseResult.unavailable);
     setLoading(false);
     hasLoadedRef.current = true;
     if (ratesResult.error) {
@@ -1032,17 +1113,59 @@ function Dashboard({
     setRatesTotal(ratesResult.count ?? (ratesResult.data ?? []).length);
     setRequests((requestsResult.data ?? []) as B2BRequest[]);
     setRequestsTotal(requestsResult.count ?? (requestsResult.data ?? []).length);
-  }, [agent.id]);
+  }, [agent.id, loadPulse]);
+
+  useEffect(() => {
+    loadAllRef.current = loadAll;
+  }, [loadAll]);
 
   useEffect(() => {
     void loadAll();
   }, [loadAll]);
 
+  // Pulse stays live in a long-open session (B8): realtime when the
+  // table is in the publication, focus/visibility refresh, and a 60s
+  // poll fallback (which also re-mints signed media URLs in time).
+  // Expired posts hide via the clock below, with no reload needed.
+  useEffect(() => {
+    const channel = supabase
+      .channel(`b2b-pulse-agent-${agent.id}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "b2b_pulse" },
+        () => void loadPulse(),
+      )
+      .subscribe();
+    const onFocus = () => void loadPulse();
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") void loadPulse();
+    };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisibility);
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === "visible") void loadPulse();
+    }, 60_000);
+    return () => {
+      void supabase.removeChannel(channel);
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.clearInterval(interval);
+    };
+  }, [agent.id, loadPulse]);
+
+  const pulseNow = usePulseClock(pulsePosts);
+  const activePulsePosts = useMemo(
+    () => filterActivePulsePosts(pulsePosts, pulseNow),
+    [pulsePosts, pulseNow],
+  );
+
   // Quotes the agent has not seen yet (drives the tab badge; web-push
   // reminders stop once these are marked seen below).
   const unseenQuotes = requests.filter(
     (request) =>
-      (request.quote_text || request.quote_amount !== null) &&
+      (request.status === "quoted" || request.status === "confirmed") &&
+      (Boolean(request.quote_text?.trim()) ||
+        (request.quote_amount !== null && request.quote_amount > 0)) &&
       (!request.agent_seen_at ||
         (request.quoted_at &&
           new Date(request.agent_seen_at).getTime() <
@@ -1065,7 +1188,8 @@ function Dashboard({
           const next = payload.new as B2BRequest;
           const prev = payload.old as Partial<B2BRequest>;
           const quoteChanged =
-            (next.quote_text || next.quote_amount !== null) &&
+            (Boolean(next.quote_text?.trim()) ||
+              (next.quote_amount !== null && next.quote_amount > 0)) &&
             (prev.quote_text !== next.quote_text ||
               prev.quote_amount !== next.quote_amount ||
               (prev.status !== "quoted" && next.status === "quoted"));
@@ -1119,7 +1243,7 @@ function Dashboard({
   }, [tab, requests]);
 
   const pulseBanner =
-    pulsePosts.length > 0 && tab !== "pulse" ? (
+    activePulsePosts.length > 0 && tab !== "pulse" ? (
       <button
         type="button"
         className="b2b-alert b2b-alert-info"
@@ -1137,7 +1261,7 @@ function Dashboard({
         <Radio size={16} aria-hidden="true" />
         <span>
           <strong>
-            {pulsePosts.length} Pulse update{pulsePosts.length === 1 ? "" : "s"}
+            {activePulsePosts.length} Pulse update{activePulsePosts.length === 1 ? "" : "s"}
           </strong>{" "}
           from Al-Bahr desk — tap to view before it expires.
         </span>
@@ -1163,7 +1287,7 @@ function Dashboard({
       {/* Panels stay mounted (hidden) across tab switches and silent
           refreshes so half-typed forms survive (M9). */}
       <div hidden={tab !== "pulse"} style={tab !== "pulse" ? { display: "none" } : undefined}>
-        <PulseFeed posts={pulsePosts} unavailable={pulseUnavailable} />
+        <PulseFeed posts={activePulsePosts} unavailable={pulseUnavailable} />
       </div>
       <div hidden={tab !== "rates"} style={tab !== "rates" ? { display: "none" } : undefined}>
         <RatesBoard rates={rates} />
@@ -1208,7 +1332,10 @@ function Dashboard({
           </div>
           <div className="b2b-app-more-actions">
             {isB2BAdmin(agent) ? (
-              <a className="b2b-btn b2b-btn-gold b2b-btn-block" href="/b2b/admin">
+              <a
+                className="b2b-btn b2b-btn-gold b2b-btn-block"
+                href={appMode ? "/b2b/admin?app=1" : "/b2b/admin"}
+              >
                 <ShieldCheck size={16} aria-hidden="true" /> Admin Panel
               </a>
             ) : null}
@@ -1250,7 +1377,7 @@ function Dashboard({
         value: "pulse",
         label: "Pulse",
         icon: <Radio size={21} aria-hidden="true" />,
-        badge: pulsePosts.length || undefined,
+        badge: activePulsePosts.length || undefined,
       },
       { value: "rates", label: "Rates", icon: <Tags size={21} aria-hidden="true" /> },
       { value: "new", label: "New", icon: <Send size={21} aria-hidden="true" /> },
@@ -1360,8 +1487,8 @@ function Dashboard({
             onClick={() => selectTab("pulse")}
           >
             <Radio size={15} aria-hidden="true" /> Pulse
-            {pulsePosts.length > 0 ? (
-              <span className="b2b-tab-count b2b-tab-count-alert">{pulsePosts.length}</span>
+            {activePulsePosts.length > 0 ? (
+              <span className="b2b-tab-count b2b-tab-count-alert">{activePulsePosts.length}</span>
             ) : null}
           </button>
           <button
@@ -1532,7 +1659,7 @@ function NewRequirementForm({
   onSubmitted: () => Promise<void>;
 }) {
   const [serviceType, setServiceType] = useState<B2BServiceType>("air_ticket");
-  const [form, setForm] = useState({
+  const emptyForm = {
     title: "",
     route_from: "",
     route_to: "",
@@ -1545,7 +1672,11 @@ function NewRequirementForm({
     package_preference: "",
     preferred_city: "",
     notes: "",
-  });
+  };
+  const [form, setForm] = useState(emptyForm);
+  // Local today (yyyy-mm-dd) for past-date rejection + date input min.
+  const todayDate = new Date();
+  const today = `${todayDate.getFullYear()}-${String(todayDate.getMonth() + 1).padStart(2, "0")}-${String(todayDate.getDate()).padStart(2, "0")}`;
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
@@ -1575,16 +1706,43 @@ function NewRequirementForm({
     // Double-submit guard (audit minor 12): a second tap/Enter while the
     // insert is in flight must not create a duplicate requirement.
     if (busyRef.current) return;
-    const travellersCheck = Number.parseInt(form.travellers_count, 10);
+    // Whole numbers only: "2.9" must not silently become 2 travellers.
+    const travellersRaw = form.travellers_count.trim();
+    const travellersCheck = /^\d+$/.test(travellersRaw)
+      ? Number.parseInt(travellersRaw, 10)
+      : Number.NaN;
     if (
       serviceType !== "other" &&
       (Number.isNaN(travellersCheck) || travellersCheck < 1 || travellersCheck > 500)
     ) {
-      setError("Number of travellers must be between 1 and 500.");
+      setError("Number of travellers must be a whole number between 1 and 500.");
+      return;
+    }
+    if (form.travel_date && form.travel_date < today) {
+      setError("Travel / departure date cannot be in the past. Please choose a future date.");
+      return;
+    }
+    if (form.return_date && form.return_date < today) {
+      setError("Return date cannot be in the past. Please choose a future date.");
       return;
     }
     if (form.travel_date && form.return_date && form.return_date < form.travel_date) {
       setError("Return date cannot be before the departure / travel date.");
+      return;
+    }
+    // Length caps mirror the DB text limits, with a clear message here
+    // instead of a generic database error after submit.
+    if (
+      form.title.trim().length > 200 ||
+      form.route_from.trim().length > 120 ||
+      form.route_to.trim().length > 120 ||
+      form.destination_country.trim().length > 120 ||
+      form.visa_type.trim().length > 200 ||
+      form.package_preference.trim().length > 200 ||
+      form.preferred_city.trim().length > 200 ||
+      form.notes.trim().length > 4000
+    ) {
+      setError("One of the fields is too long. Please shorten it and try again.");
       return;
     }
     const requiredMissing =
@@ -1610,7 +1768,7 @@ function NewRequirementForm({
     if (serviceType === "gamca" && form.preferred_city.trim())
       details.preferred_city = form.preferred_city.trim();
 
-    const travellers = Number.parseInt(form.travellers_count, 10);
+    const travellers = travellersCheck;
 
     const { data: inserted, error: insertError } = await b2bDb
       .from("b2b_requests")
@@ -1650,6 +1808,10 @@ function NewRequirementForm({
     }
     // Push-notify the admin desk right away (fire-and-forget).
     if (inserted?.id) notifyB2B("new_request", inserted.id as string);
+    // Clear the sent requirement so returning to "New" cannot
+    // accidentally re-submit the same case (duplicate risk).
+    setForm(emptyForm);
+    setError(null);
     await onSubmitted();
   }
 
@@ -1661,6 +1823,8 @@ function NewRequirementForm({
         type="number"
         min={1}
         max={500}
+        step={1}
+        inputMode="numeric"
         required
         value={form.travellers_count}
         onChange={set("travellers_count")}
@@ -1678,6 +1842,7 @@ function NewRequirementForm({
         id="b2b-req-notes"
         className="b2b-textarea"
         rows={4}
+        maxLength={4000}
         value={form.notes}
         onChange={set("notes")}
         placeholder="Write details here…"
@@ -1716,6 +1881,7 @@ function NewRequirementForm({
               id="b2b-req-from"
               className="b2b-input"
               required
+              maxLength={120}
               value={form.route_from}
               onChange={set("route_from")}
               placeholder="e.g. Lahore (LHE)"
@@ -1726,6 +1892,7 @@ function NewRequirementForm({
               id="b2b-req-to"
               className="b2b-input"
               required
+              maxLength={120}
               value={form.route_to}
               onChange={set("route_to")}
               placeholder="e.g. Dubai (DXB)"
@@ -1736,6 +1903,7 @@ function NewRequirementForm({
               id="b2b-req-travel"
               className="b2b-input"
               type="date"
+              min={today}
               required
               value={form.travel_date}
               onChange={set("travel_date")}
@@ -1746,6 +1914,7 @@ function NewRequirementForm({
               id="b2b-req-return"
               className="b2b-input"
               type="date"
+              min={today}
               value={form.return_date}
               onChange={set("return_date")}
             />
@@ -1774,6 +1943,7 @@ function NewRequirementForm({
               id="b2b-req-country"
               className="b2b-input"
               required
+              maxLength={120}
               value={form.destination_country}
               onChange={set("destination_country")}
               placeholder="e.g. Malaysia"
@@ -1783,6 +1953,7 @@ function NewRequirementForm({
             <input
               id="b2b-req-visatype"
               className="b2b-input"
+              maxLength={200}
               value={form.visa_type}
               onChange={set("visa_type")}
               placeholder="e.g. Tourist, eVisa, sticker, multiple entry…"
@@ -1793,6 +1964,7 @@ function NewRequirementForm({
               id="b2b-req-travel"
               className="b2b-input"
               type="date"
+              min={today}
               value={form.travel_date}
               onChange={set("travel_date")}
             />
@@ -1808,6 +1980,7 @@ function NewRequirementForm({
               id="b2b-req-from"
               className="b2b-input"
               required
+              maxLength={120}
               value={form.route_from}
               onChange={set("route_from")}
               placeholder="e.g. Lahore"
@@ -1817,6 +1990,7 @@ function NewRequirementForm({
             <input
               id="b2b-req-package"
               className="b2b-input"
+              maxLength={200}
               value={form.package_preference}
               onChange={set("package_preference")}
               placeholder="e.g. Economy sharing, 4-star near Haram, 21 days…"
@@ -1827,6 +2001,7 @@ function NewRequirementForm({
               id="b2b-req-travel"
               className="b2b-input"
               type="date"
+              min={today}
               value={form.travel_date}
               onChange={set("travel_date")}
             />
@@ -1836,6 +2011,7 @@ function NewRequirementForm({
               id="b2b-req-return"
               className="b2b-input"
               type="date"
+              min={today}
               value={form.return_date}
               onChange={set("return_date")}
             />
@@ -1851,6 +2027,7 @@ function NewRequirementForm({
               id="b2b-req-country"
               className="b2b-input"
               required
+              maxLength={120}
               value={form.destination_country}
               onChange={set("destination_country")}
               placeholder="e.g. Saudi Arabia"
@@ -1860,6 +2037,7 @@ function NewRequirementForm({
             <input
               id="b2b-req-city"
               className="b2b-input"
+              maxLength={200}
               value={form.preferred_city}
               onChange={set("preferred_city")}
               placeholder="e.g. Lahore"
@@ -1870,6 +2048,7 @@ function NewRequirementForm({
               id="b2b-req-travel"
               className="b2b-input"
               type="date"
+              min={today}
               value={form.travel_date}
               onChange={set("travel_date")}
             />
@@ -1884,7 +2063,8 @@ function NewRequirementForm({
             id="b2b-req-title"
             className="b2b-input"
             required
-            value={form.title}
+            maxLength={200}
+              value={form.title}
             onChange={set("title")}
             placeholder="e.g. Group hotel booking in Dubai, 20 rooms"
           />
@@ -1950,18 +2130,18 @@ function MyRequests({
           ) : null}
           {request.notes ? <p className="b2b-request-notes">Your notes: {request.notes}</p> : null}
 
-          {request.quote_amount !== null || request.quote_text ? (
+          {hasValidB2BQuote(request) ? (
             <div className="b2b-quote-box">
               <p className="b2b-quote-label">
                 <FileCheck2 size={15} aria-hidden="true" /> Quote from Al-Bahr desk
                 {request.quoted_at ? ` · ${formatDate(request.quoted_at)}` : ""}
               </p>
-              {request.quote_amount !== null ? (
+              {request.quote_amount !== null && request.quote_amount > 0 ? (
                 <p className="b2b-quote-amount">
                   {formatPrice(request.quote_amount, request.quote_currency ?? "PKR")}
                 </p>
               ) : null}
-              {request.quote_text ? <p>{request.quote_text}</p> : null}
+              {request.quote_text?.trim() ? <p>{request.quote_text}</p> : null}
               <a
                 className="b2b-btn b2b-btn-whatsapp b2b-quote-confirm"
                 href={quoteConfirmWhatsAppLink(request, agent)}
@@ -1977,7 +2157,9 @@ function MyRequests({
                 automatically.
               </p>
             </div>
-          ) : request.status === "pending" ? (
+          ) : request.status === "pending" ||
+            request.status === "quoted" ||
+            request.status === "confirmed" ? (
             <p className="b2b-small b2b-muted">
               <Clock size={13} aria-hidden="true" /> Waiting for our desk to quote. Urgent?
               WhatsApp {B2B_WHATSAPP_DISPLAY}.
@@ -2149,6 +2331,7 @@ export function B2BPortal({ appMode = false }: { appMode?: boolean }) {
   if (recoveryMode && user) {
     return (
       <RecoveryForm
+        appMode={appMode}
         onDone={() => {
           setRecoveryMode(false);
           void loadAgent(user);
@@ -2160,7 +2343,7 @@ export function B2BPortal({ appMode = false }: { appMode?: boolean }) {
   if (recoveryMode && !user) {
     // Recovery link expired / already used: no session was created.
     return (
-      <div className="b2b-wrap">
+      <PortalScreen appMode={appMode}>
         <section className="b2b-status-screen">
           <h1>This password reset link has expired</h1>
           <p>
@@ -2181,7 +2364,7 @@ export function B2BPortal({ appMode = false }: { appMode?: boolean }) {
             <WhatsAppButton text="WhatsApp B2B Desk" />
           </div>
         </section>
-      </div>
+      </PortalScreen>
     );
   }
 
@@ -2202,7 +2385,7 @@ export function B2BPortal({ appMode = false }: { appMode?: boolean }) {
     // Signed in, but no B2B partner profile and no registration intent —
     // profiles are no longer auto-created for any signed-in user (M13).
     return (
-      <div className="b2b-wrap">
+      <PortalScreen appMode={appMode}>
         <section className="b2b-status-screen">
           <h1>No partner profile for this account</h1>
           <p>
@@ -2217,7 +2400,7 @@ export function B2BPortal({ appMode = false }: { appMode?: boolean }) {
             </button>
           </div>
         </section>
-      </div>
+      </PortalScreen>
     );
   }
 

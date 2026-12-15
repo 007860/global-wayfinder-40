@@ -94,7 +94,7 @@ const ASIA_MIDDLE_EAST: CountryRates[] = [
       { label: "E-Visa 90 Days (Done Base) — Processing 7-10 working days", price: 33000 },
       { label: "E-Visa 1 Year Multiple (Done Base) — Processing 7-10 working days", price: 55000 },
     ],
-    note: "If applicant has an Alethashi name, Done Base will be applicable — rate on WhatsApp.",
+    note: "Some Bahrain cases are processed on Done Base — message us on WhatsApp and we will confirm which option and rate applies to your case.",
   },
   {
     country: "Vietnam",
@@ -173,8 +173,8 @@ const AFRICA: CountryRates[] = [
     country: "Zimbabwe",
     rates: [
       { label: "Visa", price: 15000 },
-      { label: "Done Base (DOB must be under 2000)", price: 310000 },
-      { label: "Done Base (DOB 2000 and above)", price: 340000 },
+      { label: "Done Base (born before 2000 — confirm on WhatsApp)", price: 310000 },
+      { label: "Done Base (born in 2000 or later — confirm on WhatsApp)", price: 340000 },
     ],
   },
   {

@@ -147,7 +147,9 @@ export const getBlogs = createServerFn({ method: "GET" }).handler(async () => {
   if (!client) return [];
   const { data, error } = await client
     .from("blogs")
-    .select("id,title,query,country,cover_image,sections,created_at")
+    // No `sections` here: the list page never renders article bodies, and
+    // serialising them into the /blogs HTML was pure payload/TTFB cost.
+    .select("id,title,query,country,cover_image,created_at")
     .order("created_at", { ascending: false })
     .limit(500);
   if (error) return [];
@@ -222,7 +224,10 @@ export const adminListRows = createServerFn({ method: "POST" })
       .from(table)
       .select("*")
       .order("created_at", { ascending: true });
-    if (error) throw new Error(error.message);
+    if (error) {
+      console.error("[listings] adminListRows failed", error);
+      throw new Error("Could not load rows. Please try again.");
+    }
     return rows ?? [];
   });
 
@@ -241,7 +246,10 @@ export const adminUpdateRow = createServerFn({ method: "POST" })
     const patch = sanitize(table, data.patch);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error } = await (supabaseAdmin.from(table) as any).update(patch).eq("id", data.id);
-    if (error) throw new Error(error.message);
+    if (error) {
+      console.error("[listings] adminUpdateRow failed", error);
+      throw new Error("Could not save. Please try again.");
+    }
     return { ok: true };
   });
 
@@ -258,7 +266,10 @@ export const adminInsertRow = createServerFn({ method: "POST" })
     const table = assertTable(data.table);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: inserted, error } = await (supabaseAdmin.from(table) as any).insert(sanitize(table, data.row)).select("*").single();
-    if (error) throw new Error(error.message);
+    if (error) {
+      console.error("[listings] adminInsertRow failed", error);
+      throw new Error("Could not save. Please try again.");
+    }
     return inserted;
   });
 
@@ -272,6 +283,9 @@ export const adminDeleteRow = createServerFn({ method: "POST" })
     const table = assertTable(data.table);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error } = await supabaseAdmin.from(table).delete().eq("id", data.id);
-    if (error) throw new Error(error.message);
+    if (error) {
+      console.error("[listings] adminDeleteRow failed", error);
+      throw new Error("Could not save. Please try again.");
+    }
     return { ok: true };
   });

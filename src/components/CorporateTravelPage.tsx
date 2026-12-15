@@ -64,14 +64,14 @@ const SERVICES = [
     title: "Business Air Ticketing",
     detail:
       "International tickets and group fares for business travel, conferences and staff groups.",
-    href: "/contact",
+    href: "https://wa.me/923434762264?text=Assalam-o-Alaikum%2C%20I%20want%20to%20book%20an%20air%20ticket.%20Please%20share%20the%20best%20fare.",
     Icon: Ticket,
   },
   {
     title: "Business & Visit Visas",
     detail:
       "Visit and work visa files and embassy appointments for the UK, USA, Europe and beyond.",
-    href: "/countries",
+    href: "/visit-visas",
     Icon: FileText,
   },
   {
@@ -123,6 +123,22 @@ const STEPS = [
       "One point of contact from booking to return — visas, tickets, hotels and appointments handled by our Lahore travel desk.",
   },
 ];
+
+
+function ServiceCardLink({ href, className, children }: { href: string; className: string; children: React.ReactNode }) {
+  if (href.startsWith("http")) {
+    return (
+      <a href={href} target="_blank" rel="noopener noreferrer" className={className}>
+        {children}
+      </a>
+    );
+  }
+  return (
+    <Link to={href} className={className}>
+      {children}
+    </Link>
+  );
+}
 
 export function CorporateTravelPage() {
   return (
@@ -197,9 +213,9 @@ export function CorporateTravelPage() {
           {SERVICES.map((s) => {
             const Icon = s.Icon;
             return (
-              <Link
+              <ServiceCardLink
                 key={s.title}
-                to={s.href}
+                href={s.href}
                 className="rounded-md border border-border bg-card p-6 shadow-sm transition-all hover:-translate-y-1 hover:border-primary"
               >
                 <Icon className="size-6 text-gold" />
@@ -208,7 +224,7 @@ export function CorporateTravelPage() {
                 <span className="mt-4 inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-gold">
                   Learn more <ArrowRight className="size-4" />
                 </span>
-              </Link>
+              </ServiceCardLink>
             );
           })}
         </div>

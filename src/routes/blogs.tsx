@@ -1,4 +1,4 @@
-import { createFileRoute, Link, Outlet, useMatch } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { getBlogs } from "@/lib/listings.functions";
@@ -7,6 +7,7 @@ import { BurgerMenu } from "@/components/BurgerMenu";
 import { SiteFooter } from "@/components/SiteFooter";
 import { breadcrumbLd, graphLd, jsonScript, SITE_URL, LOGO_URL } from "@/lib/seo";
 import { ArrowLeft, Calendar, MapPin } from "lucide-react";
+import { imageSrcSet, sizedImage } from "@/lib/images";
 
 export const Route = createFileRoute("/blogs")({
   component: BlogsPage,
@@ -20,15 +21,15 @@ export const Route = createFileRoute("/blogs")({
       return { blogs: [] as BlogRow[] };
     }
   },
-  // On /blogs/$id the article route sets its own title/canonical; returning
-  // the listing head there too would emit a second canonical pointing at
-  // /blogs and tell Google every article is a duplicate of the listing.
-  head: ({ match }) =>
-    match?.pathname && match.pathname !== "/blogs"
-      ? {}
-      : {
+  // Articles live in blogs_.$id.tsx — the underscore un-nests them from this
+  // route (same pattern as jobs_.albania / b2b_.admin), so this listing head
+  // and loader never run on /blogs/<id>. As a nested child, the parent head
+  // also emitted its /blogs canonical + CollectionPage JSON-LD on every
+  // article (re-audit S1, critical): Google saw two canonicals, the first
+  // pointing at the listing.
+  head: () => ({
     meta: [
-      { title: "Travel Intelligence Blogs for Pakistani Travellers | AL BAHR HORIZON" },
+      { title: "Travel Blogs for Pakistani Travellers | AL BAHR HORIZON" },
       {
         name: "description",
         content:
@@ -70,7 +71,7 @@ export const Route = createFileRoute("/blogs")({
         ]),
       ),
     ),
-      },
+  }),
 });
 
 type BlogRow = {
@@ -79,17 +80,10 @@ type BlogRow = {
   query: string;
   country: string | null;
   cover_image: string | null;
-  // Raw JSONB; the list page never renders it (detail page validates).
-  sections: unknown;
   created_at: string;
 };
 
 function BlogsPage() {
-  // /blogs/$id is a CHILD route of /blogs, so this parent component still
-  // renders when an article is open. Without an <Outlet /> the child never
-  // shows: the URL and tab title change but the list stays on screen.
-  // Render the child (article detail) instead of the list in that case.
-  const detailMatch = useMatch({ from: "/blogs/$id", shouldThrow: false });
   const { blogs: initialBlogs } = Route.useLoaderData();
   const [blogs, setBlogs] = useState<BlogRow[]>(initialBlogs ?? []);
   const [loading, setLoading] = useState(!(initialBlogs && initialBlogs.length > 0));
@@ -102,7 +96,7 @@ function BlogsPage() {
       try {
         const { data, error } = await supabase
           .from("blogs")
-          .select("id,title,query,country,cover_image,sections,created_at")
+          .select("id,title,query,country,cover_image,created_at")
           .order("created_at", { ascending: false })
           .limit(500);
         if (error) throw error;
@@ -116,8 +110,6 @@ function BlogsPage() {
       }
     })();
   }, [initialBlogs]);
-
-  if (detailMatch) return <Outlet />;
 
   return (
     <main className="min-h-screen">
@@ -174,13 +166,16 @@ function BlogsPage() {
                 {b.cover_image && (
                   <div className="aspect-[16/10] overflow-hidden bg-secondary">
                     <img
-                      src={b.cover_image}
+                      src={sizedImage(b.cover_image, 800)}
+                      srcSet={imageSrcSet(b.cover_image, [480, 800, 1200])}
+                      sizes="(min-width: 1024px) 400px, (min-width: 640px) 50vw, 100vw"
                       alt={b.title}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
                       loading="lazy"
                       decoding="async"
-                      width={1600}
-                      height={1000}
+                      fetchPriority="low"
+                      width={800}
+                      height={500}
                     />
                   </div>
                 )}

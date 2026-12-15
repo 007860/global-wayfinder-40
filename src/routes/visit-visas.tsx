@@ -3,9 +3,9 @@ import { VisitVisasPage, VISIT_VISA_FAQS } from "@/components/VisitVisasPage";
 import { SITE_URL, LOGO_URL, breadcrumbLd, faqLd, jsonScript } from "@/lib/seo";
 
 const URL = `${SITE_URL}/visit-visas`;
-const TITLE = "Visit Visa Prices for Pakistanis | AL BAHR HORIZON TRAVELS AND CONSULTANTS";
+const TITLE = "Visit Visa Prices for Pakistanis | AL BAHR HORIZON";
 const DESC =
-  "Visit visa rates in PKR for Asia, the Middle East and Africa — Malaysia, Indonesia, Thailand, Sri Lanka, Bahrain, Vietnam, Nepal, Bangladesh, Tajikistan, Uzbekistan, Ethiopia, Kenya, Malawi, Namibia, Tanzania, Uganda, Zimbabwe and Zambia. AL BAHR HORIZON TRAVELS AND CONSULTANTS, Lahore. WhatsApp +92 343 4762264.";
+  "Visit visa rates in PKR — Malaysia, Thailand, Indonesia, Bahrain, Vietnam, Sri Lanka and more, from our Lahore office. WhatsApp +92 343 4762264.";
 
 export const Route = createFileRoute("/visit-visas")({
   head: () => ({

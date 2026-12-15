@@ -488,7 +488,8 @@ begin
 end $$;
 
 -- ----------------------------------------------------------------------------
--- Seed: Visit Visa poster rates (44 priced rows, all published)
+-- Seed: Visit Visa poster rates (43 priced rows + Vietnam Done Base
+-- unpriced = 'Rate on WhatsApp', all published)
 -- Source: official Al-Bahr visit-visa poster, transcribed exactly;
 -- published per the owner's order on 12 Dec 2026 (poster wins over the
 -- older visit-visa-prices.json where they differ). Bahrain document
@@ -511,14 +512,14 @@ values
   ('visit_visa:thailand:2', 'visit_visa', 'Thailand', 'Done Base (Passport, Pic, ID Card & Bank Account Details)', 45500, 'PKR', 'Docs: Passport, Pic, ID Card & Bank Account Details.', true, 80),
   ('visit_visa:thailand:3', 'visit_visa', 'Thailand', 'Done Base (Passport, Pic & ID Card)', 71000, 'PKR', 'Docs: Passport, Pic & ID Card.', true, 90),
   ('visit_visa:sri-lanka:1', 'visit_visa', 'Sri Lanka', '(Passport, Pic, ID Card)', 13500, 'PKR', 'Docs: Passport, Pic, ID Card.', true, 100),
-  ('visit_visa:bahrain:1', 'visit_visa', 'Bahrain', 'E-Visa 14 Days Single Entry (Normal)', 15500, 'PKR', 'E-Visa. Processing: 7-10 WD. Normal docs: Passport, Pic, ID Card. If applicant has an Alethashi name, Done Base will be applicable (Rates below) 60 / 75 / 110 (as printed on poster).', true, 110),
-  ('visit_visa:bahrain:2', 'visit_visa', 'Bahrain', 'E-Visa 90 Days Multiple Entry (Normal)', 19500, 'PKR', 'E-Visa. Processing: 7-10 WD. Normal docs: Passport, Pic, ID Card. If applicant has an Alethashi name, Done Base will be applicable (Rates below) 60 / 75 / 110 (as printed on poster).', true, 120),
-  ('visit_visa:bahrain:3', 'visit_visa', 'Bahrain', 'E-Visa 1 Year Multiple Entry (Normal)', 55000, 'PKR', 'E-Visa. Processing: 7-10 WD. Normal docs: Passport, Pic, ID Card. If applicant has an Alethashi name, Done Base will be applicable (Rates below) 60 / 75 / 110 (as printed on poster).', true, 130),
-  ('visit_visa:bahrain:4', 'visit_visa', 'Bahrain', 'E-Visa 14 Days (Done Base)', 27500, 'PKR', 'E-Visa. Processing: 7-10 WD. Done Base docs: Passport, Pic, ID Card & Bank Account Details. If applicant has an Alethashi name, Done Base will be applicable (Rates below) 60 / 75 / 110 (as printed on poster).', true, 140),
-  ('visit_visa:bahrain:5', 'visit_visa', 'Bahrain', 'E-Visa 90 Days (Done Base)', 36000, 'PKR', 'E-Visa. Processing: 7-10 WD. Done Base docs: Passport, Pic, ID Card & Bank Account Details. If applicant has an Alethashi name, Done Base will be applicable (Rates below) 60 / 75 / 110 (as printed on poster).', true, 150),
-  ('visit_visa:bahrain:6', 'visit_visa', 'Bahrain', 'E-Visa 1 Year Multiple (Done Base)', 58000, 'PKR', 'E-Visa. Processing: 7-10 WD. Done Base docs: Passport, Pic, ID Card & Bank Account Details. If applicant has an Alethashi name, Done Base will be applicable (Rates below) 60 / 75 / 110 (as printed on poster).', true, 160),
+  ('visit_visa:bahrain:1', 'visit_visa', 'Bahrain', 'E-Visa 14 Days Single Entry (Normal)', 15500, 'PKR', 'E-Visa. Processing: 7-10 WD. Normal docs: Passport, Pic, ID Card. Some Bahrain cases are processed on Done Base — rate confirmed on WhatsApp.', true, 110),
+  ('visit_visa:bahrain:2', 'visit_visa', 'Bahrain', 'E-Visa 90 Days Multiple Entry (Normal)', 19500, 'PKR', 'E-Visa. Processing: 7-10 WD. Normal docs: Passport, Pic, ID Card. Some Bahrain cases are processed on Done Base — rate confirmed on WhatsApp.', true, 120),
+  ('visit_visa:bahrain:3', 'visit_visa', 'Bahrain', 'E-Visa 1 Year Multiple Entry (Normal)', 55000, 'PKR', 'E-Visa. Processing: 7-10 WD. Normal docs: Passport, Pic, ID Card. Some Bahrain cases are processed on Done Base — rate confirmed on WhatsApp.', true, 130),
+  ('visit_visa:bahrain:4', 'visit_visa', 'Bahrain', 'E-Visa 14 Days (Done Base)', 27500, 'PKR', 'E-Visa. Processing: 7-10 WD. Done Base docs: Passport, Pic, ID Card & Bank Account Details. Some Bahrain cases are processed on Done Base — rate confirmed on WhatsApp.', true, 140),
+  ('visit_visa:bahrain:5', 'visit_visa', 'Bahrain', 'E-Visa 90 Days (Done Base)', 36000, 'PKR', 'E-Visa. Processing: 7-10 WD. Done Base docs: Passport, Pic, ID Card & Bank Account Details. Some Bahrain cases are processed on Done Base — rate confirmed on WhatsApp.', true, 150),
+  ('visit_visa:bahrain:6', 'visit_visa', 'Bahrain', 'E-Visa 1 Year Multiple (Done Base)', 58000, 'PKR', 'E-Visa. Processing: 7-10 WD. Done Base docs: Passport, Pic, ID Card & Bank Account Details. Some Bahrain cases are processed on Done Base — rate confirmed on WhatsApp.', true, 160),
   ('visit_visa:vietnam:1', 'visit_visa', 'Vietnam', 'Normal (Passport, Pic, ID Card, Bank Statement & Account Maintenance Letter)', 15500, 'PKR', 'Docs: Passport, Pic, ID Card, Bank Statement & Account Maintenance Letter.', true, 170),
-  ('visit_visa:vietnam:2', 'visit_visa', 'Vietnam', 'Done Base (Passport, Pic & ID Card)', 3420, 'PKR', 'Docs: Passport, Pic & ID Card.', true, 180),
+  ('visit_visa:vietnam:2', 'visit_visa', 'Vietnam', 'Done Base (Passport, Pic & ID Card)', NULL, 'PKR', 'Docs: Passport, Pic & ID Card. Rate on WhatsApp.', true, 180),
   ('visit_visa:nepal:1', 'visit_visa', 'Nepal', 'E-Visa with Docs 15 Days (Normal), 15-18 WD', 21000, 'PKR', 'Processing: 15-18 WD.', true, 190),
   ('visit_visa:nepal:2', 'visit_visa', 'Nepal', 'E-Visa without Docs 15 Days (Done Base), 15-18 WD', 25000, 'PKR', 'Processing: 15-18 WD.', true, 200),
   ('visit_visa:nepal:3', 'visit_visa', 'Nepal', 'E-Visa with Docs 30 Days (Normal), 15-18 WD', 28000, 'PKR', 'Processing: 15-18 WD.', true, 210),

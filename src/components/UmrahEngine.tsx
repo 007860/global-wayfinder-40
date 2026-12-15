@@ -136,7 +136,7 @@ function Standard({ packages, loading = false, error = false, onBook }: { packag
         ))}
       </div>
       {flyer && <Flyer p={flyer} initialOcc={occ} onClose={() => setFlyer(null)} onBook={(sel) => { setFlyer(null); setOcc(sel); book(flyer, sel); }} />}
-      <p className="mt-6 text-center text-[11px] text-muted-foreground">Packages in PKR &amp; non-refundable · New tax/fuel charged accordingly · Embassy-sent cases charged at market rate</p>
+      <p className="mt-6 text-center text-[11px] text-muted-foreground">Prices in PKR, non-refundable · If taxes or fuel charges change, the difference is charged accordingly · If a case has to be sent to the embassy/operator for extra processing, any extra charge is confirmed with you at the prevailing rate before booking</p>
     </div>
   );
 }

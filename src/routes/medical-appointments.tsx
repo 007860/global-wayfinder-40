@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { TopUtilityStrip } from "@/components/TopUtilityStrip";
 import { BurgerMenu } from "@/components/BurgerMenu";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -7,7 +7,7 @@ import { WHATSAPP_BASE, MEDICAL_EMAIL } from "@/lib/countries";
 import { SITE_URL, LOGO_URL, breadcrumbLd, faqLd, jsonScript } from "@/lib/seo";
 
 const URL = `${SITE_URL}/medical-appointments`;
-const TITLE = "GAMCA / Wafid Medical Appointment in Lahore, Pakistan | AL BAHR HORIZON";
+const TITLE = "GAMCA/Wafid Medical Appointment Lahore | AL BAHR HORIZON";
 const DESC =
   "Gulf medical (GAMCA / Wafid) appointment booking for Saudi Arabia, UAE, Qatar, Kuwait, Oman and Bahrain. Document checklist and WhatsApp help from our Lahore office.";
 
@@ -133,6 +133,11 @@ function MedicalPage() {
             className="btn-book mt-5 inline-flex min-h-11 items-center justify-center rounded-md bg-[#25D366] px-5 py-3 font-bold text-[var(--midnight)]">
             Book on WhatsApp
           </a>
+          <p className="mt-4 text-sm text-muted-foreground">
+            Read our{" "}
+            <Link to="/blogs" className="font-semibold text-gold hover:underline">travel briefs</Link>{" "}
+            for Gulf medical and visa guides for Pakistani travellers.
+          </p>
         </section>
         </div>
       </main>

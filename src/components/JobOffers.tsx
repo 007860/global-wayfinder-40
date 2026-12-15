@@ -127,7 +127,7 @@ export function JobOffers({ fixedCountry }: { fixedCountry?: JobCountry }) {
             )}
 
             <div className="mt-4 pt-3 border-t border-border flex items-center justify-between">
-              <span className="text-[10px] tracking-widest text-muted-foreground">DIRECT HIRING</span>
+              <span className="text-[10px] tracking-widest text-muted-foreground">HIRING FROM PAKISTAN</span>
               <div className="flex gap-2">
                 <button
                   type="button"
@@ -150,8 +150,10 @@ export function JobOffers({ fixedCountry }: { fixedCountry?: JobCountry }) {
       </div>
 
       <p className="mt-8 text-center text-[11px] text-muted-foreground max-w-2xl mx-auto">
-        All details above are taken from our official flyers. Final fees, contract and processing
-        time are confirmed on WhatsApp before any payment.
+        Details above are from our earlier flyers and may no longer be open. Current openings,
+        final fees and payment terms, contract and processing time are confirmed in writing on
+        WhatsApp before any payment. Work-permit and visa decisions rest with the employer and
+        the authorities and are not guaranteed.
       </p>
 
       {flyer && <FlyerModal o={flyer} onClose={() => setFlyer(null)} onBook={() => { setFlyer(null); setBooking(flyer); }} />}
@@ -186,6 +188,7 @@ function BookingModal({ o, onClose }: { o: JobOffer; onClose: () => void }) {
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
   const [to, setTo] = useState("923434762264");
   const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState<string | null>(null);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -193,9 +196,11 @@ function BookingModal({ o, onClose }: { o: JobOffer; onClose: () => void }) {
       return toast.error("Please fill name, WhatsApp number and city.");
     }
     setSending(true);
+    setSendError(null);
     const parts = f.name.trim().split(/\s+/);
+    let delivered = false;
     try {
-      await submitLeadFn({
+      const res = await submitLeadFn({
         data: {
           first_name: parts[0],
           last_name: parts.slice(1).join(" ") || "-",
@@ -214,14 +219,33 @@ function BookingModal({ o, onClose }: { o: JobOffer; onClose: () => void }) {
           ],
         },
       });
+      delivered = res.ok;
     } catch (err) {
       console.error("[jobs] lead save failed", err);
     }
     const msg = `Assalam-o-Alaikum AL BAHR HORIZON TRAVELS AND CONSULTANTS!\n\nMain Website Se Job Offer Book Karna Chahta Hoon:\n\n📌 JOB DETAILS:\n- Country: ${o.country}\n- Offer: ${o.title}\n- Roles: ${o.roles.join(", ")}\n- Salary (flyer): ${o.salary}\n\n👤 APPLICANT INFO:\n- Name: ${f.name}\n- Phone: ${f.phone}\n- City: ${f.city}\n- Age: ${f.age || "Not given"}\n- Experience / Qualification: ${f.experience || "Not given"}\n\nKripya Mujhse Jald Rabta Karein.`;
-    window.open(`https://wa.me/${to}?text=${encodeURIComponent(msg)}`, "_blank", "noopener,noreferrer");
-    toast.success("Booking sent on WhatsApp — our team will contact you soon.");
+    const waUrl = `https://wa.me/${to}?text=${encodeURIComponent(msg)}`;
+    const opened = window.open(waUrl, "_blank", "noopener,noreferrer");
     setSending(false);
-    onClose();
+    // Honest result (re-audit F4): success only when the office copy was
+    // confirmed saved/emailed AND WhatsApp opened. Otherwise keep the
+    // modal open with an error and a WhatsApp fallback link.
+    if (delivered && opened) {
+      toast.success("Booking saved — WhatsApp khul gaya hai, please press send there.");
+      onClose();
+    } else if (!opened) {
+      setSendError(
+        delivered
+          ? "Your booking was saved with our office, but WhatsApp could not open automatically. Please also send it on WhatsApp using the button below."
+          : "Sorry — your booking could not be saved and WhatsApp could not open, so we have NOT received it. Please send it on WhatsApp using the button below.",
+      );
+      toast.error("WhatsApp did not open — please use the button below.");
+    } else {
+      setSendError(
+        "WhatsApp khul gaya hai — please press send there. Your booking reaches us only when you send that WhatsApp message, so do not close it without sending.",
+      );
+      toast.error("Office copy not saved — please send the WhatsApp message.");
+    }
   };
 
   const inp = "min-h-11 w-full rounded-md border border-input bg-background px-3 py-2.5 text-base text-foreground outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-ring/30";
@@ -274,9 +298,25 @@ function BookingModal({ o, onClose }: { o: JobOffer; onClose: () => void }) {
           <MessageCircle className="size-5" />
           {sending ? "Sending…" : "Confirm & Send on WhatsApp"}
         </button>
+        {sendError && (
+          <div role="alert" className="mt-3 rounded-md border border-red-300 bg-red-50 px-3 py-2.5 text-xs text-red-700">
+            <p>{sendError}</p>
+            <a
+              href={`https://wa.me/${to}?text=${encodeURIComponent(
+                `Assalam-o-Alaikum AL BAHR HORIZON TRAVELS AND CONSULTANTS! Main job offer book karna chahta hoon: ${o.country} — ${o.title}. Name: ${f.name}, Phone: ${f.phone}, City: ${f.city}.`,
+              )}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-2 inline-flex min-h-11 items-center justify-center rounded-md bg-[#25D366] px-4 py-2 font-bold text-[var(--midnight)]"
+            >
+              Send on WhatsApp
+            </a>
+          </div>
+        )}
         <p className="mt-3 flex items-start gap-1.5 text-[10px] text-muted-foreground">
           <Home className="size-3.5 mt-0.5 shrink-0" />
-          Your booking is saved with our office and sent to the number you picked above.
+          We save a copy with our office and open WhatsApp to the number you picked — your
+          booking is complete only when you press send in WhatsApp.
         </p>
       </form>
     </div>

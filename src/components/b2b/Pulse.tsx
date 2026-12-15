@@ -19,15 +19,73 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { Clock, ImagePlus, Radio, Send, Trash2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { b2bDb, formatDate } from "@/lib/b2b";
+import { b2bDb, formatDate, friendlyB2BError } from "@/lib/b2b";
 
 export const PULSE_BUCKET = "b2b-pulse";
 export const PULSE_IMAGE_MAX_BYTES = 5 * 1024 * 1024; // 5 MB
 export const PULSE_VIDEO_MAX_BYTES = 25 * 1024 * 1024; // 25 MB
 const PULSE_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 const PULSE_VIDEO_TYPES = ["video/mp4", "video/webm"];
-/** Signed media URLs are re-minted on every load; 1 hour is plenty. */
+/** Signed media URLs live 1 hour; the feed refreshes (focus/poll/
+ *  realtime) well before that and re-mints only when near expiry, so
+ *  media never breaks in a long-open session (re-audit B8). */
 const SIGNED_URL_TTL_SECONDS = 60 * 60;
+const SIGNED_URL_REMINT_BEFORE_MS = 10 * 60 * 1000;
+/** Explicit columns + cap (B8): never select("*") unbounded. */
+const PULSE_SELECT =
+  "id, title, body, media_url, media_type, expires_at, created_at, created_by";
+const PULSE_LIMIT = 50;
+
+/** True only while the post is unexpired at `now` (invalid dates hide). */
+export function isPulsePostActive(
+  post: Pick<B2BPulsePost, "expires_at">,
+  now: number = Date.now(),
+): boolean {
+  const expires = new Date(post.expires_at).getTime();
+  return !Number.isNaN(expires) && expires > now;
+}
+
+/**
+ * Client-side expiry filter (task: expired Pulse must hide even if a
+ * stale row / permissive policy returns it, and posts that expire while
+ * the app stays open must disappear without a reload).
+ */
+export function filterActivePulsePosts<T extends Pick<B2BPulsePost, "expires_at">>(
+  posts: T[],
+  now: number = Date.now(),
+): T[] {
+  return posts.filter((post) => isPulsePostActive(post, now));
+}
+
+/**
+ * A ticking clock for Pulse lists: re-renders every 30s (expiry labels)
+ * and exactly when the next post expires (so it hides on time).
+ */
+export function usePulseClock(
+  posts: Pick<B2BPulsePost, "expires_at">[],
+): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const tick = () => setNow(Date.now());
+    const interval = window.setInterval(tick, 30_000);
+    const nextExpiry = posts
+      .map((post) => new Date(post.expires_at).getTime())
+      .filter((ms) => !Number.isNaN(ms) && ms > Date.now())
+      .sort((a, b) => a - b)[0];
+    const timeout =
+      nextExpiry !== undefined
+        ? window.setTimeout(
+            tick,
+            Math.min(Math.max(nextExpiry - Date.now() + 250, 250), 2_147_483_647),
+          )
+        : undefined;
+    return () => {
+      window.clearInterval(interval);
+      if (timeout !== undefined) window.clearTimeout(timeout);
+    };
+  }, [posts]);
+  return now;
+}
 
 export type B2BPulseMediaType = "image" | "video" | "none";
 
@@ -52,36 +110,70 @@ export interface PulseLoadResult {
 }
 
 /**
+ * Signed-URL cache by storage path: refresh polls reuse a still-valid
+ * URL (no image/video reload flicker) and re-mint before it expires.
+ * Expired posts are filtered out before signing, so no new signed URL
+ * is ever minted for expired media from this client.
+ */
+const signedUrlCache = new Map<string, { url: string; expiresAtMs: number }>();
+
+/**
  * Load unexpired Pulse posts, newest first, with signed media URLs.
  * Never throws: any failure returns { posts: [], unavailable: true }.
+ * Expired rows are filtered client-side as well as in the query, so an
+ * expired post cannot render even if the DB/policy returns it.
  */
 export async function fetchActivePulsePosts(): Promise<PulseLoadResult> {
   try {
     const { data, error } = await b2bDb
       .from("b2b_pulse")
-      .select("*")
+      .select(PULSE_SELECT)
       .gt("expires_at", new Date().toISOString())
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false })
+      .limit(PULSE_LIMIT);
     if (error) return { posts: [], unavailable: true };
 
-    const posts = ((data ?? []) as Omit<B2BPulsePost, "signedUrl">[]).map((post) => ({
-      ...post,
-      signedUrl: null as string | null,
-    }));
+    const posts = filterActivePulsePosts(
+      ((data ?? []) as Omit<B2BPulsePost, "signedUrl">[]).map((post) => ({
+        ...post,
+        signedUrl: null as string | null,
+      })),
+    );
 
-    const paths = posts.map((post) => post.media_url).filter((path): path is string => !!path);
-    if (paths.length > 0) {
+    const now = Date.now();
+    const pathsToSign: string[] = [];
+    for (const post of posts) {
+      if (!post.media_url) continue;
+      const cached = signedUrlCache.get(post.media_url);
+      if (cached && cached.expiresAtMs - now > SIGNED_URL_REMINT_BEFORE_MS) {
+        post.signedUrl = cached.url;
+      } else if (!pathsToSign.includes(post.media_url)) {
+        pathsToSign.push(post.media_url);
+      }
+    }
+    if (pathsToSign.length > 0) {
       try {
         const { data: signed } = await supabase.storage
           .from(PULSE_BUCKET)
-          .createSignedUrls(paths, SIGNED_URL_TTL_SECONDS);
-        const byPath = new Map(
+          .createSignedUrls(pathsToSign, SIGNED_URL_TTL_SECONDS);
+        const byPath = new Map<string, string>(
           (signed ?? [])
-            .filter((entry) => entry.signedUrl)
+            .filter(
+              (entry): entry is { path: string; signedUrl: string } =>
+                Boolean(entry.path && entry.signedUrl),
+            )
             .map((entry) => [entry.path, entry.signedUrl]),
         );
+        for (const [path, url] of byPath) {
+          signedUrlCache.set(path, {
+            url,
+            expiresAtMs: now + SIGNED_URL_TTL_SECONDS * 1000,
+          });
+        }
         for (const post of posts) {
-          if (post.media_url) post.signedUrl = byPath.get(post.media_url) ?? null;
+          if (post.media_url && !post.signedUrl) {
+            post.signedUrl = byPath.get(post.media_url) ?? null;
+          }
         }
       } catch {
         // Bucket missing/unreachable: posts still render as text-only.
@@ -94,8 +186,8 @@ export async function fetchActivePulsePosts(): Promise<PulseLoadResult> {
 }
 
 /** "Expires in 3d" / "Expires in 5h" / "Expires in 20m" / "Expired". */
-export function pulseExpiryLabel(expiresAt: string): string {
-  const ms = new Date(expiresAt).getTime() - Date.now();
+export function pulseExpiryLabel(expiresAt: string, now: number = Date.now()): string {
+  const ms = new Date(expiresAt).getTime() - now;
   if (Number.isNaN(ms) || ms <= 0) return "Expired";
   const minutes = Math.floor(ms / 60000);
   if (minutes < 60) return `Expires in ${Math.max(minutes, 1)}m`;
@@ -141,7 +233,15 @@ function PulseMedia({ post }: { post: B2BPulsePost }) {
   return <img style={mediaStyle} src={post.signedUrl} alt={post.title} loading="lazy" />;
 }
 
-function PulseCard({ post, action }: { post: B2BPulsePost; action?: ReactNode }) {
+function PulseCard({
+  post,
+  action,
+  now,
+}: {
+  post: B2BPulsePost;
+  action?: ReactNode;
+  now?: number;
+}) {
   return (
     <article
       className="b2b-card"
@@ -160,7 +260,7 @@ function PulseCard({ post, action }: { post: B2BPulsePost; action?: ReactNode })
           <Radio size={13} aria-hidden="true" /> Pulse · {formatDate(post.created_at)}
         </span>
         <span className="b2b-small b2b-muted">
-          <Clock size={13} aria-hidden="true" /> {pulseExpiryLabel(post.expires_at)}
+          <Clock size={13} aria-hidden="true" /> {pulseExpiryLabel(post.expires_at, now)}
         </span>
       </div>
       <PulseMedia post={post} />
@@ -188,7 +288,10 @@ const pulseGridStyle = {
 /* ------------------------------------------------------------------ */
 
 export function PulseFeed({ posts, unavailable }: { posts: B2BPulsePost[]; unavailable: boolean }) {
-  if (unavailable || posts.length === 0) {
+  // Hide posts the moment they expire, even in a long-open session.
+  const now = usePulseClock(posts);
+  const activePosts = filterActivePulsePosts(posts, now);
+  if (unavailable || activePosts.length === 0) {
     return (
       <div className="b2b-empty">
         <Radio size={30} aria-hidden="true" />
@@ -203,8 +306,8 @@ export function PulseFeed({ posts, unavailable }: { posts: B2BPulsePost[]; unava
   }
   return (
     <div style={pulseGridStyle}>
-      {posts.map((post) => (
-        <PulseCard key={post.id} post={post} />
+      {activePosts.map((post) => (
+        <PulseCard key={post.id} post={post} now={now} />
       ))}
     </div>
   );
@@ -249,8 +352,8 @@ export function PulseAdminTab({ createdBy }: { createdBy: string }) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     const result = await fetchActivePulsePosts();
     setPosts(result.posts);
     setUnavailable(result.unavailable);
@@ -260,6 +363,39 @@ export function PulseAdminTab({ createdBy }: { createdBy: string }) {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // B8: stay live without a reload — realtime when the table is in the
+  // publication, plus focus/visibility and a 60s poll as the fallback
+  // (also re-mints signed URLs before they expire). Silent loads never
+  // touch the compose form above.
+  useEffect(() => {
+    const channel = supabase
+      .channel("b2b-pulse-admin")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "b2b_pulse" },
+        () => void load(true),
+      )
+      .subscribe();
+    const onFocus = () => void load(true);
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") void load(true);
+    };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisibility);
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === "visible") void load(true);
+    }, 60_000);
+    return () => {
+      void supabase.removeChannel(channel);
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.clearInterval(interval);
+    };
+  }, [load]);
+
+  const now = usePulseClock(posts);
+  const activePosts = filterActivePulsePosts(posts, now);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -288,22 +424,30 @@ export function PulseAdminTab({ createdBy }: { createdBy: string }) {
         const { error: uploadError } = await supabase.storage
           .from(PULSE_BUCKET)
           .upload(uploadedPath, file, { contentType: file.type, upsert: false });
-        if (uploadError) throw new Error(uploadError.message);
+        if (uploadError) throw uploadError;
       }
 
       setBusyLabel("Publishing Pulse update…");
       const expiresAt = new Date(
         Date.now() + (expiry === "1w" ? 7 : 1) * 24 * 60 * 60 * 1000,
       ).toISOString();
-      const { error: insertError } = await b2bDb.from("b2b_pulse").insert({
-        title: title.trim(),
-        body: body.trim() || null,
-        media_url: uploadedPath,
-        media_type: mediaType,
-        expires_at: expiresAt,
-        created_by: createdBy,
-      });
-      if (insertError) throw new Error(insertError.message);
+      const { data: inserted, error: insertError } = await b2bDb
+        .from("b2b_pulse")
+        .insert({
+          title: title.trim(),
+          body: body.trim() || null,
+          media_url: uploadedPath,
+          media_type: mediaType,
+          expires_at: expiresAt,
+          created_by: createdBy,
+        })
+        .select("id");
+      if (insertError) throw insertError;
+      if (!inserted || inserted.length === 0) {
+        throw new Error(
+          "Pulse update was not published — the database did not accept it. Please refresh and try again.",
+        );
+      }
 
       setTitle("");
       setBody("");
@@ -320,10 +464,15 @@ export function PulseAdminTab({ createdBy }: { createdBy: string }) {
       if (uploadedPath) {
         void supabase.storage.from(PULSE_BUCKET).remove([uploadedPath]);
       }
+      // Friendly errors only (B8) — raw DB/storage messages never reach
+      // the admin; our own verified-failure message passes through.
       setError(
-        err instanceof Error
+        err instanceof Error && err.message.startsWith("Pulse update was not published")
           ? err.message
-          : "Pulse update could not be published. Please try again.",
+          : friendlyB2BError(
+              err,
+              "Pulse update could not be published. Please try again.",
+            ),
       );
     } finally {
       setBusy(false);
@@ -339,17 +488,31 @@ export function PulseAdminTab({ createdBy }: { createdBy: string }) {
     setError(null);
     setNotice(null);
     try {
-      const { error: deleteError } = await b2bDb.from("b2b_pulse").delete().eq("id", post.id);
-      if (deleteError) throw new Error(deleteError.message);
+      const { data: deleted, error: deleteError } = await b2bDb
+        .from("b2b_pulse")
+        .delete()
+        .eq("id", post.id)
+        .select("id");
+      if (deleteError) throw deleteError;
+      // B8: an RLS-blocked 0-row delete must not toast "deleted".
+      if (!deleted || deleted.length === 0) {
+        throw new Error(
+          "Pulse update was not deleted — the database did not accept the change. Please refresh and try again.",
+        );
+      }
       if (post.media_url) {
         // Best-effort: the row is gone either way; a leftover object is
         // unreachable without a signed URL.
         void supabase.storage.from(PULSE_BUCKET).remove([post.media_url]);
       }
       setNotice("Pulse update deleted.");
-      await load();
+      await load(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Pulse update could not be deleted.");
+      setError(
+        err instanceof Error && err.message.startsWith("Pulse update was not deleted")
+          ? err.message
+          : friendlyB2BError(err, "Pulse update could not be deleted. Please try again."),
+      );
     } finally {
       setDeletingId(null);
     }
@@ -417,7 +580,20 @@ export function PulseAdminTab({ createdBy }: { createdBy: string }) {
               type="file"
               accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm"
               disabled={unavailable || busy}
-              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+              onChange={(e) => {
+                const next = e.target.files?.[0] ?? null;
+                if (next) {
+                  const checked = validatePulseFile(next);
+                  if ("error" in checked) {
+                    setError(checked.error);
+                    setFile(null);
+                    e.target.value = "";
+                    return;
+                  }
+                }
+                setError(null);
+                setFile(next);
+              }}
             />
             <p className="b2b-hint">
               <ImagePlus size={13} aria-hidden="true" /> Picture JPG/PNG/WebP/GIF up to 5 MB · Video
@@ -457,11 +633,11 @@ export function PulseAdminTab({ createdBy }: { createdBy: string }) {
 
       <section aria-label="Active Pulse updates">
         <h3 className="b2b-card-title" style={{ marginBottom: 14 }}>
-          Active Pulse updates{posts.length > 0 ? ` (${posts.length})` : ""}
+          Active Pulse updates{activePosts.length > 0 ? ` (${activePosts.length})` : ""}
         </h3>
         {loading ? (
           <p className="b2b-muted b2b-small">Loading Pulse updates…</p>
-        ) : posts.length === 0 ? (
+        ) : activePosts.length === 0 ? (
           <div className="b2b-empty">
             <Radio size={30} aria-hidden="true" />
             <h3>No active Pulse updates</h3>
@@ -473,10 +649,11 @@ export function PulseAdminTab({ createdBy }: { createdBy: string }) {
           </div>
         ) : (
           <div style={pulseGridStyle}>
-            {posts.map((post) => (
+            {activePosts.map((post) => (
               <PulseCard
                 key={post.id}
                 post={post}
+                now={now}
                 action={
                   <button
                     type="button"

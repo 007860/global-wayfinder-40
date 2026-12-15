@@ -24,6 +24,22 @@ function waLink(city: FocusCity) {
   return `https://wa.me/923434762264?text=${encodeURIComponent(text)}`;
 }
 
+
+function ServiceCardLink({ href, className, children }: { href: string; className: string; children: React.ReactNode }) {
+  if (href.startsWith("http")) {
+    return (
+      <a href={href} target="_blank" rel="noopener noreferrer" className={className}>
+        {children}
+      </a>
+    );
+  }
+  return (
+    <Link to={href} className={className}>
+      {children}
+    </Link>
+  );
+}
+
 export function CityLandingPage({ city: c }: { city: FocusCity }) {
   const others = CITIES.filter((x) => x.slug !== c.slug);
   return (
@@ -75,6 +91,30 @@ export function CityLandingPage({ city: c }: { city: FocusCity }) {
         ))}
       </section>
 
+      {/* City-specific planning (re-audit S2: pages were 97–98% identical) */}
+      <section className="mx-auto max-w-[1280px] px-5 pb-12 sm:px-8 sm:pb-[72px]" aria-labelledby="focus-heading">
+        <p className="mb-3 text-[9px] font-bold tracking-[1.6px] text-gold">PLANNING FROM {c.city.toUpperCase()}</p>
+        <h2 id="focus-heading" className="font-display text-[29px] leading-tight sm:text-[35px]">
+          {c.focusTitle}
+        </h2>
+        {c.focusBody.map((p) => (
+          <p key={p.slice(0, 24)} className="mt-4 text-base text-foreground/90 leading-relaxed max-w-4xl">
+            {p}
+          </p>
+        ))}
+        <div className="mt-8 rounded-md border border-border bg-card p-6 shadow-sm max-w-4xl">
+          <h3 className="font-display text-xl">{c.checklistTitle}</h3>
+          <ul className="mt-4 space-y-3">
+            {c.checklist.map((item) => (
+              <li key={item.slice(0, 24)} className="flex items-start gap-3 text-sm sm:text-base text-muted-foreground leading-relaxed">
+                <CheckCircle2 className="size-5 text-gold shrink-0 mt-0.5" />
+                {item}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
       {/* Services */}
       <section className="mx-auto max-w-[1280px] px-5 pb-12 sm:px-8 sm:pb-[72px]" aria-labelledby="services-heading">
         <p className="mb-3 text-[9px] font-bold tracking-[1.6px] text-gold">SERVICES IN {c.city.toUpperCase()}</p>
@@ -85,9 +125,9 @@ export function CityLandingPage({ city: c }: { city: FocusCity }) {
           {c.services.map((s, i) => {
             const Icon = SERVICE_ICONS[i % SERVICE_ICONS.length];
             return (
-              <Link
+              <ServiceCardLink
                 key={s.title}
-                to={s.href}
+                href={s.href}
                 className="rounded-md border border-border bg-card p-6 shadow-sm transition-all hover:-translate-y-1 hover:border-primary"
               >
                 <Icon className="size-6 text-gold" />
@@ -96,7 +136,7 @@ export function CityLandingPage({ city: c }: { city: FocusCity }) {
                 <span className="mt-4 inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-gold">
                   Learn more <ArrowRight className="size-4" />
                 </span>
-              </Link>
+              </ServiceCardLink>
             );
           })}
         </div>

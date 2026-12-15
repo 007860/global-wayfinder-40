@@ -78,6 +78,11 @@ export function StudyDestinationPage({ destination: d }: { destination: StudyDes
             </div>
           ))}
         </div>
+        <p className="mt-6 text-sm text-muted-foreground">
+          Please note: scholarships are competitive and are not guaranteed. The benefits above
+          apply only if a scholarship is awarded, and admission, scholarship and visa decisions
+          rest with the university, the awarding body and the embassy respectively.
+        </p>
       </section>
 
       {/* Requirements */}

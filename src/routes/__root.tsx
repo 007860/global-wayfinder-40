@@ -8,7 +8,11 @@ import {
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
-import { Toaster } from "sonner";
+import { Suspense, lazy } from "react";
+
+const Toaster = lazy(() =>
+  import("sonner").then((m) => ({ default: m.Toaster })),
+);
 import { FloatingEmailButton } from "@/components/FloatingEmailButton";
 import { TopUtilityStrip } from "@/components/TopUtilityStrip";
 import { BurgerMenu } from "@/components/BurgerMenu";
@@ -19,29 +23,6 @@ import appCss from "../styles.css?url";
 
 const SITE_DESC =
   "Embassy-grade travel consultancy and strategic visa logistics for Pakistani travellers. Umrah packages from Lahore & Karachi, Gulf medical (GAMCA/Wafid) appointments, visit visas, jobs abroad and study in Germany — serving Lahore, Islamabad, Bahawalnagar, Marla Chowk, Sahiwal and Pakpattan.";
-const KEYWORDS = [
-  "AL BAHR HORIZON TRAVELS AND CONSULTANTS",
-  "Umrah packages Lahore",
-  "Umrah packages Islamabad",
-  "Umrah packages Pakistan",
-  "visit visa Pakistan",
-  "GAMCA medical appointment Lahore",
-  "Wafid medical appointment Pakistan",
-  "Gamca medical registration Pakistan",
-  "Wafid medical appointment booking online",
-  "Gulf medical test center tracking",
-  "Best visa consultants in Pakistan",
-  "jobs abroad for Pakistanis",
-  "study in Germany from Pakistan",
-  "Schengen visa appointment pipeline",
-  "Saudi medical token online",
-  "Europe work visa consultancy",
-  "Qatar visa processing agency",
-  "premium travel logistics Pakistan",
-  "luxury travel consultants",
-  "Pakistan to Europe travel agency",
-  "Mubashir Ali CEO",
-].join(", ");
 
 // Sitewide JSON-LD graph: WebSite + Organization. Page-specific schemas
 // (BreadcrumbList, CollectionPage, FAQPage, ...) live on each leaf route.
@@ -260,25 +241,22 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       // Sitewide defaults only — page-specific title, description and social
       // tags belong on each leaf route so no duplicate tags are served.
       { name: "author", content: SITE_NAME },
-      { name: "keywords", content: KEYWORDS },
-      { name: "geo.region", content: "PK" },
-      { name: "geo.placename", content: "Pakistan" },
       { name: "robots", content: "index, follow, max-image-preview:large" },
       { property: "og:type", content: "website" },
       { property: "og:site_name", content: SITE_NAME },
       { property: "og:image", content: LOGO_URL },
-      { property: "og:locale", content: "en_US" },
+      { property: "og:locale", content: "en_PK" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:image", content: LOGO_URL },
     ],
     links: [
+      { rel: "preconnect", href: "https://fonts.googleapis.com" },
+      { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       { rel: "stylesheet", href: appCss },
       { rel: "icon", href: "/favicon.ico" },
       { rel: "icon", type: "image/png", sizes: "32x32", href: "/favicon-32x32.png" },
       { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
       { rel: "manifest", href: "/manifest.webmanifest" },
-      { rel: "preconnect", href: "https://fonts.googleapis.com" },
-      { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400&family=Manrope:wght@400..800&display=swap" },
     ],
     scripts: [
@@ -296,7 +274,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en-PK">
       <head>
         <HeadContent />
       </head>
@@ -314,7 +292,9 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <Outlet />
       <FloatingEmailButton />
-      <Toaster theme="light" position="top-center" richColors />
+      <Suspense fallback={null}>
+        <Toaster theme="light" position="top-center" richColors />
+      </Suspense>
     </QueryClientProvider>
   );
 }

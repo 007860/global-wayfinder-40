@@ -1165,6 +1165,73 @@ html.b2b-app-mode .global-whatsapp { display: none !important; }
 }
 
 /* ------------------------------------------------------------------ */
+/* Re-audit 15 Dec 2026 — B2B/UI fixes (B3, minors 9/10/11 + tap      */
+/* targets). White theme + soft-raised button language preserved.     */
+/* ------------------------------------------------------------------ */
+
+/* Minor 10: inner-page eyebrows were still 9px via a Tailwind arbitrary
+   class (43 uses). Unlayered CSS wins over the utilities layer, so this
+   lifts every one to the same 11px as .eyebrow without editing each
+   page. */
+.text-\[9px\] { font-size: 11px; }
+
+/* Tap targets: B2B small buttons/chips/text-links to a full 44px. */
+.b2b-chip,
+.b2b-btn-sm,
+.b2b-text-link,
+.b2b-notify-on,
+.b2b-notify-off-btn { min-height: 44px; }
+.b2b-app-shell .b2b-chip { min-height: 44px; }
+.b2b-checkbox { min-height: 44px; }
+.b2b-checkbox input { width: 20px; height: 20px; flex-shrink: 0; }
+
+/* Minor 11: the global button hover drop-shadow filter forces repaint
+   on sticky tab bars / bottom nav and sticks on touch. Soft buttons
+   keep their raised shadow + lift; only the filter is dropped, and
+   hover scaling is disabled where hover cannot really happen. */
+.b2b-btn:hover:not(:disabled),
+.b2b-tab:hover:not(:disabled),
+.b2b-chip:hover:not(:disabled),
+.b2b-app-navitem:hover,
+.btn-soft:hover:not(:disabled),
+.btn-soft-gold:hover:not(:disabled),
+.btn-soft-navy:hover:not(:disabled),
+.btn-book:hover { filter: none; }
+.b2b-tab:hover:not(:disabled),
+.b2b-chip:hover:not(:disabled),
+.b2b-app-navitem:hover { scale: none; }
+@media (hover: none) {
+  button:not(:disabled):not([aria-disabled="true"]):hover,
+  [role="button"]:not([aria-disabled="true"]):hover,
+  a[class*="btn"]:not([aria-disabled="true"]):hover,
+  a.global-whatsapp:hover { scale: none; filter: none; }
+}
+
+/* Minor 9: footer social row wraps instead of clipping at phone width
+   (component also wraps; this covers any other .social-icons row). */
+.social-icons { flex-wrap: wrap; max-width: 100%; }
+
+/* B3: admin inside the installed app — wider scroll pane for tables,
+   compact section padding, rounded dash head, 44px back-to-portal. */
+.b2b-app-scroll-admin { max-width: 920px; }
+.b2b-app-shell .b2b-section { padding: 16px 0 28px; }
+.b2b-app-shell .b2b-dash-head { border-radius: 18px; overflow: hidden; }
+.b2b-app-shell .b2b-dash-head-inner { padding: 20px; }
+.b2b-app-shell .b2b-tabs-dash { top: 0; }
+.b2b-app-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  color: var(--on-navy);
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  flex-shrink: 0;
+}
+.b2b-app-back:active { transform: scale(0.97); }
 /* B2B app landing page (logged out, installed app) + partner voucher */
 /* ------------------------------------------------------------------ */
 .b2b-app-landing-scroll { padding: 0 16px 24px; }
@@ -1239,7 +1306,10 @@ html.b2b-app-mode .global-whatsapp { display: none !important; }
   box-shadow: 0 -14px 34px -22px rgba(11, 37, 69, 0.5);
   max-width: 640px; width: 100%; margin: 0 auto; box-sizing: border-box;
 }
-.b2b-app-back {
+/* Scoped: reaudit's admin back-to-portal link uses the same class
+   in-flow in .b2b-app-topbar; only the landing/auth back button is
+   absolutely positioned over the welcome header. */
+.b2b-app-welcome .b2b-app-back {
   position: absolute; top: calc(12px + env(safe-area-inset-top)); left: 12px;
   display: inline-flex; align-items: center; gap: 4px; min-height: 44px;
   padding: 8px 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.35);

@@ -146,6 +146,11 @@ function UmrahPage() {
           {" · "}
           <Link to="/umrah-from-pakpattan" className="font-semibold text-gold hover:underline">Umrah from Pakpattan</Link>
             </p>
+        <p className="mt-4 max-w-3xl text-sm text-muted-foreground">
+          Planning your trip? Read our{" "}
+          <Link to="/blogs" className="font-semibold text-gold hover:underline">travel briefs</Link>{" "}
+          for visa and destination guides for Pakistani travellers.
+        </p>
           </div>
         </section>
         <UmrahEngine packages={packages} />

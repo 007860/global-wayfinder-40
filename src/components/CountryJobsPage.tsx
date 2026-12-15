@@ -147,7 +147,7 @@ export const COUNTRY_PAGES: Record<JobCountry, CountryPage> = {
   Turkey: {
     path: "/jobs/turkey",
     breadcrumb: "Turkey Jobs for Pakistani Workers",
-    kicker: "TURKEY WORK PERMITS · DIRECT HIRING FROM PAKISTAN · 2026",
+    kicker: "TURKEY WORK PERMITS · HIRING FROM PAKISTAN · 2026",
     h1: "Turkey Jobs for Pakistani Workers — Work Permit Jobs 2026",
     title: "Turkey Jobs for Pakistani Workers 2026 | Work Permit Process — AL BAHR HORIZON TRAVELS AND CONSULTANTS",
     description:

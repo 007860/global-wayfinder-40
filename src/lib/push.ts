@@ -208,6 +208,18 @@ export async function signOutB2B(): Promise<void> {
 }
 
 /**
+ * Client-side notify throttle (re-audit B7): the same type+request is
+ * triggered at most once per 30 minutes from this tab, so double-taps,
+ * re-renders or a replayed submit handler cannot re-push. The server
+ * enforces the real cooldown/caps; this just avoids pointless calls.
+ * Callers may pass a dedupeKey identifying the exact quote saved, so a
+ * genuinely changed quote still notifies at once while a replay of the
+ * same quote does not.
+ */
+const NOTIFY_CLIENT_COOLDOWN_MS = 30 * 60 * 1000;
+const notifySentAt = new Map<string, number>();
+
+/**
  * Fire-and-forget trigger for the server sender after a request is created
  * or a quote is saved. Never blocks or breaks the UI flow — if the sender
  * is not configured yet, the 30-minute reminder cron still covers it.
@@ -215,7 +227,18 @@ export async function signOutB2B(): Promise<void> {
 export function notifyB2B(
   type: "new_request" | "quote",
   requestId: string,
+  dedupeKey?: string,
 ): void {
+  const key = `${type}:${requestId}:${dedupeKey ?? ""}`;
+  const now = Date.now();
+  const last = notifySentAt.get(key);
+  if (last !== undefined && now - last < NOTIFY_CLIENT_COOLDOWN_MS) return;
+  notifySentAt.set(key, now);
+  if (notifySentAt.size > 100) {
+    for (const [k, at] of notifySentAt) {
+      if (now - at >= NOTIFY_CLIENT_COOLDOWN_MS) notifySentAt.delete(k);
+    }
+  }
   void (async () => {
     try {
       const {
@@ -245,6 +268,37 @@ export function notifyB2B(
       console.error(`[b2b-push] notify ${type} failed`, err);
     }
   })();
+}
+
+/**
+ * Listen for service-worker notification clicks that landed on this
+ * page (minor 15): the SW focuses the tab and posts the target URL
+ * instead of navigating/reloading, so in-progress forms survive.
+ * The handler receives the parsed same-origin /b2b URL. Returns cleanup.
+ */
+export function onB2BNotificationClick(
+  handler: (url: URL) => void,
+): () => void {
+  if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) {
+    return () => undefined;
+  }
+  const listener = (event: MessageEvent) => {
+    const data = event.data as { type?: string; url?: string } | null;
+    if (!data || data.type !== "b2b-notification-click" || !data.url) return;
+    try {
+      const url = new URL(data.url, window.location.origin);
+      if (
+        url.origin === window.location.origin &&
+        (url.pathname === "/b2b" || url.pathname.startsWith("/b2b/"))
+      ) {
+        handler(url);
+      }
+    } catch {
+      // Malformed message — ignore.
+    }
+  };
+  navigator.serviceWorker.addEventListener("message", listener);
+  return () => navigator.serviceWorker.removeEventListener("message", listener);
 }
 
 /** Short two-tone beep for in-app realtime alerts (no audio file needed). */

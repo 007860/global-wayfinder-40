@@ -74,13 +74,52 @@ export default {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       const normalized = await normalizeCatastrophicSsrResponse(response);
-      return await rewriteSoft404(request, normalized);
+      return withPublicHtmlCache(request, await rewriteSoft404(request, normalized));
     } catch (error) {
       console.error(error);
       return brandedErrorResponse();
     }
   },
 };
+
+
+// Public SSR pages were served `max-age=0, must-revalidate` with a CDN MISS
+// on every request, so DB-backed pages (/umrah-packages, /blogs) paid a
+// Supabase loader round-trip per visitor (re-audit P4: TTFB 0.85–1.24s).
+// Public HTML carries no per-user data, so let the CDN hold it briefly:
+// 60s fresh + 5min stale-while-revalidate bounds package/blog staleness to
+// minutes (booking cutoff is 48h, so this cannot sell a departed group).
+// B2B/API/auth surfaces and anything setting cookies are never cached.
+function withPublicHtmlCache(request: Request, response: Response): Response {
+  if (request.method !== "GET" && request.method !== "HEAD") return response;
+  if (response.status !== 200) return response;
+  if (!(response.headers.get("content-type") ?? "").includes("text/html")) return response;
+  if (response.headers.has("set-cookie")) return response;
+  let pathname: string;
+  try {
+    pathname = new URL(request.url).pathname;
+  } catch {
+    return response;
+  }
+  if (
+    pathname === "/b2b" ||
+    pathname.startsWith("/b2b/") ||
+    pathname.startsWith("/api/") ||
+    pathname.startsWith("/_")
+  ) {
+    return response;
+  }
+  const headers = new Headers(response.headers);
+  headers.set(
+    "Cache-Control",
+    "public, max-age=0, s-maxage=60, stale-while-revalidate=300",
+  );
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
 
 // Every public path the app serves (src/routeTree.gen.ts + public files).
 // Keep in sync when a route is added — a missing path gets its 200 rewritten
@@ -101,6 +140,9 @@ const KNOWN_PATHS = new Set([
   "/medical-appointments",
   "/privacy",
   "/sitemap.xml",
+  // Authenticated API document (approved-admin JWT); returns HTML, so it
+  // must be a known path or the soft-404 rewrite below 404s it.
+  "/api/voucher-studio",
   "/study-in-china",
   "/study-in-germany",
   "/study-in-hungary",

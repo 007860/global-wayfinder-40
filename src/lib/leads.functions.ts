@@ -294,6 +294,7 @@ export const submitLead = createServerFn({ method: "POST" })
       source_type: data.source_type,
     };
     const { error } = await supabaseAdmin.from("country_leads").insert(dbRow);
+    const saved = !error;
     if (error) {
       console.error("[leads] insert error", error);
       // Don't block — still email so we never lose the lead.
@@ -302,7 +303,17 @@ export const submitLead = createServerFn({ method: "POST" })
       counter_name: "consultations_booked",
     });
     const email = await sendLeadEmail(data);
-    return { ok: true, email };
+    // Honest result (re-audit F4): ok only when delivery is confirmed —
+    // the lead was saved to the database and/or the email was sent.
+    // Clients must show an error + WhatsApp fallback when ok is false.
+    const ok = saved || email.sent;
+    if (!ok) {
+      console.error("[leads] lead NOT delivered (db insert and email both failed)", {
+        source_type: data.source_type,
+        target_country: data.target_country,
+      });
+    }
+    return { ok, saved, email };
   });
 
 // ---------------------------------------------------------------------------
@@ -330,13 +341,18 @@ const InquirySchema = z.object({
 export const submitInquiryLead = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => InquirySchema.parse(input))
   .handler(async ({ data }) => {
+    // Honeypot: pretend success so the bot learns nothing.
     if (data.company_website) return { ok: true, forwarded: false };
     if (!withinRateLimit(`inquiry:${await clientIp()}`, 10, 10 * 60 * 1000)) {
-      return { ok: true, forwarded: false };
+      console.error("[leads] inquiry forward skipped: rate limited");
+      return { ok: false, forwarded: false };
     }
     const webhookUrl = process.env.MAKE_WEBHOOK_URL;
     if (!webhookUrl || !webhookUrl.startsWith("https://")) {
-      return { ok: true, forwarded: false };
+      // Forwarding is off — say so honestly; the client's WhatsApp
+      // message is then the only copy of the lead.
+      console.error("[leads] inquiry forward skipped: MAKE_WEBHOOK_URL not configured");
+      return { ok: false, forwarded: false };
     }
     try {
       const res = await fetch(webhookUrl, {
@@ -354,9 +370,10 @@ export const submitInquiryLead = createServerFn({ method: "POST" })
         }),
         signal: AbortSignal.timeout(5000),
       });
-      return { ok: true, forwarded: res.ok };
+      if (!res.ok) console.error("[leads] Make webhook forward failed", res.status);
+      return { ok: res.ok, forwarded: res.ok };
     } catch (e) {
       console.error("[leads] Make webhook forward failed", e);
-      return { ok: true, forwarded: false };
+      return { ok: false, forwarded: false };
     }
   });

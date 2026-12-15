@@ -2,7 +2,6 @@ import { Link } from "@tanstack/react-router";
 import { BRANCH_ADDRESS, LEAD_EMAIL, WHATSAPP_URL } from "@/lib/countries";
 import { SocialIcons } from "./SocialIcons";
 import { BrandLogo } from "./BrandLogo";
-import { LicenceDisclosure } from "./LicenceDisclosure";
 
 /* Compact grouped footer nav: every page stays one tap away, but the
    old 18-row single column is now three short groups in a 2-column
@@ -113,7 +112,6 @@ export function SiteFooter() {
           </a>
         </div>
       </div>
-      <LicenceDisclosure variant="footer" />
       <div className="footer-bottom">
         <span>
           © 2026 AL BAHR HORIZON TRAVELS AND CONSULTANTS. All rights reserved.

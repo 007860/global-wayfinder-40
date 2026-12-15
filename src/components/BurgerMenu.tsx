@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { Menu, X, ArrowUpRight } from 'lucide-react';
 import { Button } from './ui/button';
-import { ServiceModal } from './ServiceModal';
+import { LazyServiceModal } from './LazyServiceModal';
 import { BrandLogo } from './BrandLogo';
 import type { ServiceKey } from './ServicePills';
 
@@ -61,7 +61,7 @@ export function BurgerMenu() {
           </Button>
         </nav>
       </header>
-      <ServiceModal service={service} onClose={() => setService(null)} />
+      <LazyServiceModal service={service} onClose={() => setService(null)} />
     </>
   );
 }

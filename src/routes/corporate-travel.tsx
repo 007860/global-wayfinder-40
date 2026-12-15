@@ -3,9 +3,9 @@ import { CorporateTravelPage, CORPORATE_FAQS } from "@/components/CorporateTrave
 import { SITE_URL, LOGO_URL, breadcrumbLd, faqLd, jsonScript } from "@/lib/seo";
 
 const URL = `${SITE_URL}/corporate-travel`;
-const TITLE = "Corporate Travel Services in Pakistan | AL BAHR HORIZON TRAVELS AND CONSULTANTS";
+const TITLE = "Corporate Travel Services in Pakistan | AL BAHR HORIZON";
 const DESC =
-  "Business travel for Pakistani companies — group Umrah for staff, international ticketing, business visas and GAMCA medical appointments from AL BAHR HORIZON TRAVELS AND CONSULTANTS, Lahore. WhatsApp +92 343 4762264.";
+  "Business travel for Pakistani companies — group Umrah, ticketing, business visas and GAMCA appointments from Lahore. WhatsApp +92 343 4762264.";
 
 export const Route = createFileRoute("/corporate-travel")({
   head: () => ({
