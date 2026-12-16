@@ -53,6 +53,10 @@ import {
 import { advanceForTravellers } from "@/lib/customer-spec";
 import { DocumentsStep, AdvanceStep } from "@/components/customer/CustomerSteps";
 import { TripGuidanceStep, VisaBalanceVaultStep } from "@/components/customer/CustomerTrip";
+import { FlightDayMode, RemindersSection } from "@/components/customer/CustomerFlightDay";
+import { UmrahGuide } from "@/components/customer/CustomerUmrahGuide";
+import { SupportChat } from "@/components/customer/CustomerSupport";
+import type { SupportCategory } from "@/lib/customer";
 
 type Tab = "home" | "new" | "requests" | "profile";
 const SERVICE_ICONS: Record<ServiceType, typeof Plane> = {
@@ -89,12 +93,13 @@ function Steps({ current }: { current: number }) {
 }
 
 function StatusChip({ status }: { status: CustomerRequest["status"] }) {
-  const tone =
-    ["advance_paid", "documents_submitted", "documents_ready", "completed"].includes(status)
-      ? "green"
-      : status === "declined" || status === "cancelled" || status === "expired"
-        ? "red"
-        : "gold";
+  const tone = ["advance_paid", "documents_submitted", "documents_ready", "completed"].includes(
+    status,
+  )
+    ? "green"
+    : status === "declined" || status === "cancelled" || status === "expired"
+      ? "red"
+      : "gold";
   return <span className={`capp-chip capp-chip-${tone}`}>{STATUS_LABEL[status]}</span>;
 }
 
@@ -925,6 +930,7 @@ function RequestDetail({
   const [quotes, setQuotes] = useState<CustomerQuote[]>([]);
   const [lines, setLines] = useState<QuoteLine[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [helpCategory, setHelpCategory] = useState<SupportCategory>("general");
   const load = useCallback(async () => {
     try {
       const d = await fetchRequestDetail(request.id);
@@ -1013,8 +1019,20 @@ function RequestDetail({
             onChanged={onChanged}
           />
           <TripGuidanceStep request={request} />
+          <RemindersSection request={request} />
+          <FlightDayMode
+            request={request}
+            onHelp={(category) => {
+              setHelpCategory(category);
+              document
+                .getElementById("capp-support")
+                ?.scrollIntoView({ behavior: "smooth", block: "start" });
+            }}
+          />
+          {request.service_type === "umrah" ? <UmrahGuide /> : null}
         </>
       ) : null}
+      <SupportChat request={request} initialCategory={helpCategory} />
     </div>
   );
 }
@@ -1030,6 +1048,7 @@ export function CustomerApp() {
   const [selected, setSelected] = useState<CustomerRequest | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [showGuide, setShowGuide] = useState(false);
 
   const loadAccount = useCallback(async (u: User) => {
     try {
@@ -1170,6 +1189,18 @@ export function CustomerApp() {
                 );
               })}
             </div>
+            <section className="capp-card capp-form">
+              <span className="capp-eyebrow">Umrah Guide</span>
+              <h2 className="capp-h2">Your Umrah, step by step</h2>
+              <p className="capp-muted">
+                Ihram, Talbiyah, Tawaf and Sa'i counters, duas with meaning, Madinah guide — free
+                guidance inside the app.
+              </p>
+              <button className="capp-btn-outline" onClick={() => setShowGuide((v) => !v)}>
+                {showGuide ? "Close Umrah Guide" : "Open Umrah Guide"}
+              </button>
+              {showGuide ? <UmrahGuide /> : null}
+            </section>
             <section className="capp-card">
               <h2 className="capp-h2">How it works</h2>
               <ol className="capp-how">

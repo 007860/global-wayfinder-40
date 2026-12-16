@@ -235,8 +235,7 @@ export function VisaBalanceVaultStep({
           {PAYMENT_DETAILS_CONFIGURED ? (
             <p className="capp-note">
               Pay only to the company account: {PAYMENT_ACCOUNT.bankName}{" "}
-              {PAYMENT_ACCOUNT.accountTitle} {PAYMENT_ACCOUNT.accountNumber}{" "}
-              {PAYMENT_ACCOUNT.iban}
+              {PAYMENT_ACCOUNT.accountTitle} {PAYMENT_ACCOUNT.accountNumber} {PAYMENT_ACCOUNT.iban}
               {PAYMENT_ACCOUNT.raastId ? ` · Raast ${PAYMENT_ACCOUNT.raastId}` : ""}
             </p>
           ) : (
@@ -403,17 +402,13 @@ export function VisaBalanceVaultStep({
 /* ---------------- Customer: trip guidance + reminders ------------------- */
 export function TripGuidanceStep({ request }: { request: CustomerRequest }) {
   const [trip, setTrip] = useState<TripDetails | null>(null);
-  const [reminders, setReminders] = useState<CustomerReminder[]>([]);
   useEffect(() => {
-    void Promise.all([fetchTripDetails(request.id), fetchReminders(request.id)])
-      .then(([t, r]) => {
-        setTrip(t);
-        setReminders(r.filter((x) => x.status === "scheduled"));
-      })
+    void fetchTripDetails(request.id)
+      .then(setTrip)
       .catch(() => undefined);
   }, [request.id]);
 
-  if (!trip && reminders.length === 0) return null;
+  if (!trip) return null;
   const hotel = (
     name: string | null,
     address: string | null,
@@ -427,7 +422,12 @@ export function TripGuidanceStep({ request }: { request: CustomerRequest }) {
           {address ? ` — ${address}` : ""}
         </span>
         {maps ? (
-          <a className="capp-btn-outline capp-btn-small" href={maps} target="_blank" rel="noreferrer">
+          <a
+            className="capp-btn-outline capp-btn-small"
+            href={maps}
+            target="_blank"
+            rel="noreferrer"
+          >
             <MapPin size={14} /> Location
           </a>
         ) : null}
@@ -485,29 +485,17 @@ export function TripGuidanceStep({ request }: { request: CustomerRequest }) {
           ) : null}
         </>
       ) : null}
-      {reminders.length ? (
-        <div className="capp-doc-traveller">
-          <strong>
-            <Bell size={16} /> Reminders
-          </strong>
-          {reminders.map((r) => (
-            <div className="capp-doc-row" key={r.id}>
-              <span>
-                <strong>{r.title}</strong>
-                {r.body ? ` — ${r.body}` : ""}
-              </span>
-              <span className="capp-chip capp-chip-gold">
-                {new Date(r.remind_at).toLocaleDateString("en-PK", {
-                  day: "numeric",
-                  month: "short",
-                })}
-              </span>
-            </div>
-          ))}
-        </div>
-      ) : null}
     </section>
   );
+}
+
+/** ISO timestamp -> value for <input type="datetime-local"> (local time). */
+function toLocalInput(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
 /* ---------------- Admin: vault, trip, reminders, refunds ---------------- */
@@ -558,6 +546,17 @@ export function AdminTripDesk({
         flight_info: row.flight_info ?? "",
         daily_program: row.daily_program ?? "",
         emergency_note: row.emergency_note ?? "",
+        flight_departure_at: toLocalInput(row.flight_departure_at),
+        flight_return_at: toLocalInput(row.flight_return_at),
+        leave_home_at: toLocalInput(row.leave_home_at),
+        return_leave_hotel_at: toLocalInput(row.return_leave_hotel_at),
+        flight_number: row.flight_number ?? "",
+        route_from: row.route_from ?? "",
+        route_to: row.route_to ?? "",
+        airport_name: row.airport_name ?? "",
+        terminal: row.terminal ?? "",
+        baggage_info: row.baggage_info ?? "",
+        flight_day_preview: row.flight_day_preview ? "true" : "",
       });
     }
     setReminders(r as CustomerReminder[]);
@@ -589,36 +588,41 @@ export function AdminTripDesk({
       setError("Choose a file first.");
       return;
     }
-    await run(async () => {
-      if (file.size > VAULT_MAX_BYTES) throw new Error("File is too large. Maximum 10 MB.");
-      const mime = await validateDocumentFile(file);
-      const ext = mime === "application/pdf" ? "pdf" : mime.split("/")[1].replace("jpeg", "jpg");
-      const path = `${request.customer_id}/${request.id}/${kind}/${crypto.randomUUID()}.${ext}`;
-      const { error: upErr } = await customerDb.storage
-        .from(VAULT_BUCKET)
-        .upload(path, file, { contentType: mime, upsert: false });
-      if (upErr) throw upErr;
-      const { error: err } = await customerDb.rpc("admin_register_vault_document", {
-        p_request_id: request.id,
-        p_traveller_id: travellerId || null,
-        p_kind: kind,
-        p_storage_path: path,
-        p_file_name: file.name,
-        p_mime_type: mime,
-        p_size_bytes: file.size,
-        p_note: note || null,
-      });
-      if (err) {
-        void customerDb.storage.from(VAULT_BUCKET).remove([path]);
-        throw err;
-      }
-      setFile(null);
-      setNote("");
-      if (inputRef.current) inputRef.current.value = "";
-    }, kind === "visa_masked" ? "Masked visa proof shown to customer. Balance is now open." : "Document added to the customer vault.");
+    await run(
+      async () => {
+        if (file.size > VAULT_MAX_BYTES) throw new Error("File is too large. Maximum 10 MB.");
+        const mime = await validateDocumentFile(file);
+        const ext = mime === "application/pdf" ? "pdf" : mime.split("/")[1].replace("jpeg", "jpg");
+        const path = `${request.customer_id}/${request.id}/${kind}/${crypto.randomUUID()}.${ext}`;
+        const { error: upErr } = await customerDb.storage
+          .from(VAULT_BUCKET)
+          .upload(path, file, { contentType: mime, upsert: false });
+        if (upErr) throw upErr;
+        const { error: err } = await customerDb.rpc("admin_register_vault_document", {
+          p_request_id: request.id,
+          p_traveller_id: travellerId || null,
+          p_kind: kind,
+          p_storage_path: path,
+          p_file_name: file.name,
+          p_mime_type: mime,
+          p_size_bytes: file.size,
+          p_note: note || null,
+        });
+        if (err) {
+          void customerDb.storage.from(VAULT_BUCKET).remove([path]);
+          throw err;
+        }
+        setFile(null);
+        setNote("");
+        if (inputRef.current) inputRef.current.value = "";
+      },
+      kind === "visa_masked"
+        ? "Masked visa proof shown to customer. Balance is now open."
+        : "Document added to the customer vault.",
+    );
   }
 
-  const tripField = (key: string, label: string, area = false) => (
+  const tripField = (key: string, label: string, area = false, type = "text") => (
     <label className="capp-field" key={key}>
       <span>{label}</span>
       {area ? (
@@ -631,6 +635,7 @@ export function AdminTripDesk({
       ) : (
         <input
           className="capp-input"
+          type={type}
           value={trip[key] ?? ""}
           onChange={(e) => setTrip({ ...trip, [key]: e.target.value })}
         />
@@ -688,7 +693,11 @@ export function AdminTripDesk({
           accept={DOCUMENT_ACCEPT}
           onChange={(e) => setFile(e.target.files?.[0] ?? null)}
         />
-        <button className="capp-btn-primary" disabled={busy || !file} onClick={() => void uploadVault()}>
+        <button
+          className="capp-btn-primary"
+          disabled={busy || !file}
+          onClick={() => void uploadVault()}
+        >
           <Upload size={16} /> Upload to Vault
         </button>
       </div>
@@ -724,14 +733,47 @@ export function AdminTripDesk({
       {tripField("flight_info", "Flight information", true)}
       {tripField("daily_program", "Daily program (one day per line)", true)}
       {tripField("emergency_note", "If any problem (guidance for customer)", true)}
+      <h3 className="capp-h3">Flight Day Mode</h3>
+      <p className="capp-note">
+        Opens for the customer on the flight day and stays open until return. Tick preview to open
+        it early for this customer.
+      </p>
+      <div className="capp-grid2">
+        {tripField("flight_number", "Flight number (e.g. PK-759)")}
+        {tripField("route_from", "Route from (e.g. Lahore)")}
+        {tripField("route_to", "Route to (e.g. Jeddah)")}
+        {tripField("airport_name", "Airport")}
+        {tripField("terminal", "Terminal / counter")}
+        {tripField("baggage_info", "Baggage (e.g. 30KG + 7KG hand)")}
+        {tripField("flight_departure_at", "Flight departure", false, "datetime-local")}
+        {tripField("leave_home_at", "Leave home by", false, "datetime-local")}
+        {tripField("flight_return_at", "Return flight departure", false, "datetime-local")}
+        {tripField("return_leave_hotel_at", "Return: leave hotel by", false, "datetime-local")}
+      </div>
+      <label className="capp-check">
+        <input
+          type="checkbox"
+          checked={trip.flight_day_preview === "true"}
+          onChange={(e) => setTrip({ ...trip, flight_day_preview: e.target.checked ? "true" : "" })}
+        />
+        <span>Open Flight Day Mode early for this customer (preview)</span>
+      </label>
       <button
         className="capp-btn-primary"
         disabled={busy}
         onClick={() =>
           void run(async () => {
+            const iso = (v?: string) => (v ? new Date(v).toISOString() : "");
             const { error: err } = await customerDb.rpc("admin_set_trip_details", {
               p_request_id: request.id,
-              p_details: trip,
+              p_details: {
+                ...trip,
+                flight_departure_at: iso(trip.flight_departure_at),
+                flight_return_at: iso(trip.flight_return_at),
+                leave_home_at: iso(trip.leave_home_at),
+                return_leave_hotel_at: iso(trip.return_leave_hotel_at),
+                flight_day_preview: trip.flight_day_preview === "true",
+              },
             });
             if (err) throw err;
           }, "Trip details saved. Reminders were scheduled from the travel date.")
@@ -746,7 +788,9 @@ export function AdminTripDesk({
           <span>
             {r.title} · {new Date(r.remind_at).toLocaleString("en-PK")}
           </span>
-          <span className={`capp-chip ${r.status === "scheduled" ? "capp-chip-gold" : "capp-chip-red"}`}>
+          <span
+            className={`capp-chip ${r.status === "scheduled" ? "capp-chip-gold" : "capp-chip-red"}`}
+          >
             {r.status}
           </span>
           {r.status === "scheduled" ? (
