@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as SplatRouteImport } from './routes/$'
 import { Route as AboutRouteImport } from './routes/about'
+import { Route as AppRouteImport } from './routes/app'
 import { Route as B2bRouteImport } from './routes/b2b'
 import { Route as BlogsRouteImport } from './routes/blogs'
 import { Route as ContactRouteImport } from './routes/contact'
@@ -57,6 +58,11 @@ const SplatRoute = SplatRouteImport.update({
 const AboutRoute = AboutRouteImport.update({
   id: '/about',
   path: '/about',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppRoute = AppRouteImport.update({
+  id: '/app',
+  path: '/app',
   getParentRoute: () => rootRouteImport,
 } as any)
 const B2bRoute = B2bRouteImport.update({
@@ -219,6 +225,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/$': typeof SplatRoute
   '/about': typeof AboutRoute
+  '/app': typeof AppRoute
   '/b2b': typeof B2bRoute
   '/blogs': typeof BlogsRoute
   '/contact': typeof ContactRoute
@@ -255,6 +262,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/$': typeof SplatRoute
   '/about': typeof AboutRoute
+  '/app': typeof AppRoute
   '/b2b': typeof B2bRoute
   '/blogs': typeof BlogsRoute
   '/contact': typeof ContactRoute
@@ -292,6 +300,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/$': typeof SplatRoute
   '/about': typeof AboutRoute
+  '/app': typeof AppRoute
   '/b2b': typeof B2bRoute
   '/blogs': typeof BlogsRoute
   '/contact': typeof ContactRoute
@@ -330,6 +339,7 @@ export interface FileRouteTypes {
     | '/'
     | '/$'
     | '/about'
+    | '/app'
     | '/b2b'
     | '/blogs'
     | '/contact'
@@ -366,6 +376,7 @@ export interface FileRouteTypes {
     | '/'
     | '/$'
     | '/about'
+    | '/app'
     | '/b2b'
     | '/blogs'
     | '/contact'
@@ -402,6 +413,7 @@ export interface FileRouteTypes {
     | '/'
     | '/$'
     | '/about'
+    | '/app'
     | '/b2b'
     | '/blogs'
     | '/contact'
@@ -439,6 +451,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   SplatRoute: typeof SplatRoute
   AboutRoute: typeof AboutRoute
+  AppRoute: typeof AppRoute
   B2bRoute: typeof B2bRoute
   BlogsRoute: typeof BlogsRoute
   ContactRoute: typeof ContactRoute
@@ -493,6 +506,13 @@ declare module '@tanstack/react-router' {
       path: '/about'
       fullPath: '/about'
       preLoaderRoute: typeof AboutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/app': {
+      id: '/app'
+      path: '/app'
+      fullPath: '/app'
+      preLoaderRoute: typeof AppRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/b2b': {
@@ -719,6 +739,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   SplatRoute: SplatRoute,
   AboutRoute: AboutRoute,
+  AppRoute: AppRoute,
   B2bRoute: B2bRoute,
   BlogsRoute: BlogsRoute,
   ContactRoute: ContactRoute,

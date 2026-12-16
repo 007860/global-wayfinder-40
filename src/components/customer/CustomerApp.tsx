@@ -1,0 +1,1352 @@
+// Customer app Slice 1 shell (/app): landing, email+password+OTP auth,
+// demand without documents, my requests, quote view/accept with consent.
+// Design lock: approved mockups — navy/gold/white, Makkah photo header,
+// plane ticket card, one gold primary button, step indicator, bottom bar.
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import type { User } from "@supabase/supabase-js";
+import {
+  Home,
+  PlusCircle,
+  ClipboardList,
+  UserRound,
+  Plane,
+  MoonStar,
+  FileCheck2,
+  Stethoscope,
+  GraduationCap,
+  Map,
+  Sparkles,
+  Check,
+  BriefcaseBusiness,
+  ChevronLeft,
+  Trash2,
+  UserPlus,
+  ShieldCheck,
+  LogOut,
+} from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import destinationsGrid from "@/assets/destinations-grid.jpg";
+import {
+  customerDb,
+  SERVICES,
+  SERVICE_FIELDS,
+  STATUS_LABEL,
+  TIMELINE,
+  CONSENT_TEXT,
+  formatPKR,
+  friendlyCustomerError,
+  fetchMyCustomerProfile,
+  fetchAccountType,
+  ensureCustomerProfile,
+  fetchMyRequests,
+  fetchRequestDetail,
+  type CustomerProfile,
+  type CustomerRequest,
+  type CustomerQuote,
+  type QuoteLine,
+  type RequestTraveller,
+  type Relation,
+  type ServiceType,
+} from "@/lib/customer";
+import { advanceForTravellers } from "@/lib/customer-spec";
+
+type Tab = "home" | "new" | "requests" | "profile";
+const SERVICE_ICONS: Record<ServiceType, typeof Plane> = {
+  umrah: MoonStar,
+  visit_visa: FileCheck2,
+  air_ticket: Plane,
+  gamca: Stethoscope,
+  jobs_abroad: BriefcaseBusiness,
+  study_germany: GraduationCap,
+  tour: Map,
+  other: Sparkles,
+};
+
+function Alert({ kind, children }: { kind: "error" | "success" | "info"; children: string }) {
+  return (
+    <p className={`capp-alert capp-alert-${kind}`} role={kind === "error" ? "alert" : "status"}>
+      {children}
+    </p>
+  );
+}
+
+function Steps({ current }: { current: number }) {
+  const labels = ["Request", "Quote", "Documents", "Travel"];
+  return (
+    <ol className="capp-steps" aria-label="Your journey steps">
+      {labels.map((label, i) => (
+        <li key={label} className={i < current ? "done" : i === current ? "now" : ""}>
+          <span>{i < current ? <Check size={14} /> : i + 1}</span>
+          {label}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function StatusChip({ status }: { status: CustomerRequest["status"] }) {
+  const tone =
+    status === "accepted"
+      ? "green"
+      : status === "declined" || status === "cancelled" || status === "expired"
+        ? "red"
+        : "gold";
+  return <span className={`capp-chip capp-chip-${tone}`}>{STATUS_LABEL[status]}</span>;
+}
+
+function Timeline({ status }: { status: CustomerRequest["status"] }) {
+  const idx =
+    status === "declined" || status === "expired" || status === "cancelled"
+      ? 2
+      : TIMELINE.indexOf(status);
+  return (
+    <ol className="capp-timeline" aria-label="Request progress">
+      {TIMELINE.map((s, i) => (
+        <li
+          key={s}
+          className={
+            i < idx || (status === "accepted" && i <= idx) ? "done" : i === idx ? "now" : ""
+          }
+        >
+          <span>{i < idx || status === "accepted" ? <Check size={13} /> : i + 1}</span>
+          {STATUS_LABEL[s]}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/* ---------------- OTP entry (pattern from B2B PR #44, English) -------- */
+function OtpForm({
+  email,
+  type,
+  onVerified,
+  onBack,
+}: {
+  email: string;
+  type: "signup" | "recovery";
+  onVerified: (user: User) => Promise<void> | void;
+  onBack: () => void;
+}) {
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [cooldown, setCooldown] = useState(60);
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const t = window.setTimeout(() => setCooldown((n) => n - 1), 1000);
+    return () => window.clearTimeout(t);
+  }, [cooldown]);
+
+  async function verify(e: FormEvent) {
+    e.preventDefault();
+    if (code.length !== 6) {
+      setError("Please enter the 6-digit code from your email.");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    const { data, error: err } = await supabase.auth.verifyOtp({ email, token: code, type });
+    if (err || !data.user) {
+      setBusy(false);
+      setError(
+        friendlyCustomerError(
+          err,
+          "That code is incorrect or has expired. Please request a new code.",
+        ),
+      );
+      return;
+    }
+    try {
+      await onVerified(data.user);
+    } catch (e2) {
+      setError(
+        friendlyCustomerError(
+          e2,
+          "Code verified, but your profile could not be saved. Please sign in again.",
+        ),
+      );
+    }
+    setBusy(false);
+  }
+  async function resend() {
+    if (cooldown > 0 || busy) return;
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    const { error: err } =
+      type === "signup"
+        ? await supabase.auth.resend({ type: "signup", email })
+        : await supabase.auth.resetPasswordForEmail(email, {
+            redirectTo: `${window.location.origin}/app`,
+          });
+    setBusy(false);
+    if (err) {
+      setError(
+        friendlyCustomerError(err, "We could not resend the code. Please wait and try again."),
+      );
+      return;
+    }
+    setCooldown(60);
+    setNotice(`A new code was sent to ${email}.`);
+  }
+  return (
+    <form className="capp-card capp-form" onSubmit={verify}>
+      <h2>Check your email</h2>
+      <p className="capp-muted">
+        We sent a 6-digit code to <strong>{email}</strong>. Enter it below to continue.
+      </p>
+      <label className="capp-field">
+        <span>Email code</span>
+        <input
+          className="capp-input capp-otp"
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          autoFocus
+          required
+          maxLength={6}
+          value={code}
+          placeholder="------"
+          onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+        />
+      </label>
+      {error ? <Alert kind="error">{error}</Alert> : null}
+      {notice ? <Alert kind="success">{notice}</Alert> : null}
+      <button className="capp-btn-primary" disabled={busy}>
+        {busy ? "Verifying…" : "Verify Code"}
+      </button>
+      <div className="capp-links">
+        <button type="button" onClick={resend} disabled={busy || cooldown > 0}>
+          {cooldown > 0 ? `Resend code (${cooldown}s)` : "Resend code"}
+        </button>
+        <button type="button" onClick={onBack} disabled={busy}>
+          Back
+        </button>
+      </div>
+      <p className="capp-hint">
+        No code yet? Check your spam or junk folder. If the email contains a link instead of a code,
+        that link also works.
+      </p>
+    </form>
+  );
+}
+
+/* ---------------- Auth (login / register / recovery) ------------------- */
+function AuthPanel({ onDone }: { onDone: () => void }) {
+  const [mode, setMode] = useState<
+    "login" | "register" | "otp-signup" | "otp-recovery" | "set-password"
+  >("login");
+  const [form, setForm] = useState({
+    full_name: "",
+    whatsapp: "",
+    city: "",
+    email: "",
+    password: "",
+  });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const set = (k: keyof typeof form) => (e: { target: { value: string } }) =>
+    setForm((p) => ({ ...p, [k]: e.target.value }));
+
+  async function afterAuth(user: User, meta?: Record<string, string>) {
+    const type = await fetchAccountType(user.id).catch(() => null);
+    if (type && type !== "customer") {
+      throw new Error("partner_account");
+    }
+    const m = meta ?? (user.user_metadata as Record<string, string> | undefined);
+    await ensureCustomerProfile(
+      m?.full_name || form.full_name || "Customer",
+      m?.whatsapp || form.whatsapp,
+      m?.city || form.city,
+    );
+    onDone();
+  }
+
+  async function login(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    const { error: err } = await supabase.auth.signInWithPassword({
+      email: form.email.trim(),
+      password: form.password,
+    });
+    setBusy(false);
+    if (err) {
+      if (/email not confirmed/i.test(err.message)) {
+        const { error: rErr } = await supabase.auth.resend({
+          type: "signup",
+          email: form.email.trim(),
+        });
+        if (!rErr) {
+          setMode("otp-signup");
+          return;
+        }
+      }
+      setError(friendlyCustomerError(err, "Sign-in failed. Please check your email and password."));
+    }
+  }
+
+  async function register(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    if (form.password.length < 8) {
+      setBusy(false);
+      setError("Please choose a password of at least 8 characters.");
+      return;
+    }
+    const metadata = {
+      account_type: "customer",
+      full_name: form.full_name.trim(),
+      whatsapp: form.whatsapp.trim(),
+      city: form.city.trim(),
+    };
+    const { data, error: err } = await supabase.auth.signUp({
+      email: form.email.trim(),
+      password: form.password,
+      options: { data: metadata, emailRedirectTo: `${window.location.origin}/app` },
+    });
+    if (err) {
+      setBusy(false);
+      setError(
+        friendlyCustomerError(err, "Registration failed. Please check your details and try again."),
+      );
+      return;
+    }
+    if (data.session && data.user) {
+      try {
+        await afterAuth(data.user, metadata);
+      } catch (e2) {
+        setError(
+          friendlyCustomerError(
+            e2,
+            "Account created, but your profile could not be saved. Please sign in again.",
+          ),
+        );
+      }
+      setBusy(false);
+      return;
+    }
+    if (data.user && (data.user.identities?.length ?? 0) === 0) {
+      setBusy(false);
+      setNotice(
+        "This email is already registered. Please sign in, or use “Forgot password?” on the sign-in screen.",
+      );
+      setMode("login");
+      return;
+    }
+    setBusy(false);
+    setMode("otp-signup");
+  }
+
+  async function forgot() {
+    if (!form.email.trim()) {
+      setError("Please enter your email above first, then tap “Forgot password?”.");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    const { error: err } = await supabase.auth.resetPasswordForEmail(form.email.trim(), {
+      redirectTo: `${window.location.origin}/app`,
+    });
+    setBusy(false);
+    if (err)
+      setError(friendlyCustomerError(err, "We could not send the reset email. Please try again."));
+    else setMode("otp-recovery");
+  }
+
+  async function setPassword(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    const { error: err } = await supabase.auth.updateUser({ password: form.password });
+    setBusy(false);
+    if (err)
+      setError(friendlyCustomerError(err, "Password could not be changed. Please try again."));
+    else {
+      setNotice("Your password has been changed.");
+      onDone();
+    }
+  }
+
+  if (mode === "otp-signup")
+    return (
+      <OtpForm
+        email={form.email.trim()}
+        type="signup"
+        onVerified={(u) => afterAuth(u)}
+        onBack={() => setMode("login")}
+      />
+    );
+  if (mode === "otp-recovery")
+    return (
+      <OtpForm
+        email={form.email.trim()}
+        type="recovery"
+        onVerified={() => setMode("set-password")}
+        onBack={() => setMode("login")}
+      />
+    );
+  if (mode === "set-password")
+    return (
+      <form className="capp-card capp-form" onSubmit={setPassword}>
+        <h2>Set a new password</h2>
+        <label className="capp-field">
+          <span>New password</span>
+          <input
+            className="capp-input"
+            type="password"
+            autoComplete="new-password"
+            required
+            minLength={8}
+            value={form.password}
+            onChange={set("password")}
+            placeholder="At least 8 characters"
+          />
+        </label>
+        {error ? <Alert kind="error">{error}</Alert> : null}
+        <button className="capp-btn-primary" disabled={busy}>
+          {busy ? "Saving…" : "Save New Password"}
+        </button>
+      </form>
+    );
+
+  const isRegister = mode === "register";
+  return (
+    <form className="capp-card capp-form" onSubmit={isRegister ? register : login}>
+      <h2>{isRegister ? "Create your account" : "Welcome back"}</h2>
+      <p className="capp-muted">
+        {isRegister
+          ? "One account for your requests, quotes and trip documents."
+          : "Sign in to see your requests and quotes."}
+      </p>
+      {isRegister ? (
+        <>
+          <label className="capp-field">
+            <span>Full name</span>
+            <input
+              className="capp-input"
+              required
+              maxLength={200}
+              autoComplete="name"
+              value={form.full_name}
+              onChange={set("full_name")}
+              placeholder="Your full name"
+            />
+          </label>
+          <div className="capp-grid2">
+            <label className="capp-field">
+              <span>WhatsApp number</span>
+              <input
+                className="capp-input"
+                required
+                maxLength={30}
+                inputMode="tel"
+                autoComplete="tel"
+                value={form.whatsapp}
+                onChange={set("whatsapp")}
+                placeholder="+92 3xx xxxxxxx"
+              />
+            </label>
+            <label className="capp-field">
+              <span>City</span>
+              <input
+                className="capp-input"
+                maxLength={100}
+                autoComplete="address-level2"
+                value={form.city}
+                onChange={set("city")}
+                placeholder="Lahore"
+              />
+            </label>
+          </div>
+        </>
+      ) : null}
+      <label className="capp-field">
+        <span>Email address</span>
+        <input
+          className="capp-input"
+          type="email"
+          required
+          maxLength={320}
+          autoComplete="email"
+          value={form.email}
+          onChange={set("email")}
+          placeholder="you@example.com"
+        />
+      </label>
+      <label className="capp-field">
+        <span>Password</span>
+        <input
+          className="capp-input"
+          type="password"
+          required
+          autoComplete={isRegister ? "new-password" : "current-password"}
+          value={form.password}
+          onChange={set("password")}
+          placeholder={isRegister ? "At least 8 characters" : "Your password"}
+        />
+      </label>
+      {error ? <Alert kind="error">{error}</Alert> : null}
+      {notice ? <Alert kind="success">{notice}</Alert> : null}
+      <button className="capp-btn-primary" disabled={busy}>
+        {busy ? "Please wait…" : isRegister ? "Create Account" : "Sign In"}
+      </button>
+      <div className="capp-links">
+        {!isRegister ? (
+          <button type="button" onClick={forgot} disabled={busy}>
+            Forgot password?
+          </button>
+        ) : (
+          <span />
+        )}
+        <button
+          type="button"
+          onClick={() => {
+            setMode(isRegister ? "login" : "register");
+            setError(null);
+          }}
+        >
+          {isRegister ? "Already have an account? Sign in" : "New here? Create account"}
+        </button>
+      </div>
+      <p className="capp-hint">
+        <ShieldCheck size={14} /> Email verification keeps your requests private. We never ask for
+        your password on WhatsApp or by phone.
+      </p>
+    </form>
+  );
+}
+
+/* ---------------- Demand form (no documents) --------------------------- */
+function DemandForm({ onSubmitted }: { onSubmitted: (r: CustomerRequest) => void }) {
+  const [service, setService] = useState<ServiceType>("umrah");
+  const [destination, setDestination] = useState("");
+  const [travelDate, setTravelDate] = useState("");
+  const [returnDate, setReturnDate] = useState("");
+  const [budget, setBudget] = useState("");
+  const [notes, setNotes] = useState("");
+  const [details, setDetails] = useState<Record<string, string>>({});
+  const [travellers, setTravellers] = useState<{ full_name: string; relation: Relation }[]>([
+    { full_name: "", relation: "self" },
+  ]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    const clean = travellers.map((t) => ({ full_name: t.full_name.trim(), relation: t.relation }));
+    if (clean.some((t) => t.full_name.length < 2)) {
+      setBusy(false);
+      setError("Please write every traveller's full name.");
+      return;
+    }
+    if (travelDate && returnDate && returnDate < travelDate) {
+      setBusy(false);
+      setError("Return date cannot be before the travel date.");
+      return;
+    }
+    const { data, error: err } = await customerDb.rpc("submit_customer_request", {
+      p_service_type: service,
+      p_destination: destination.trim() || null,
+      p_travel_date: travelDate || null,
+      p_return_date: returnDate || null,
+      p_budget_pkr: budget ? Number(budget) : null,
+      p_notes: notes.trim() || null,
+      p_travellers: clean,
+      p_details: Object.fromEntries(
+        SERVICE_FIELDS[service].fields
+          .map((f) => [f.key, (details[f.key] ?? "").trim()])
+          .filter(([, v]) => v),
+      ),
+    });
+    setBusy(false);
+    if (err) {
+      setError(friendlyCustomerError(err, "Your request could not be sent. Please try again."));
+      return;
+    }
+    onSubmitted(data as CustomerRequest);
+  }
+
+  return (
+    <form className="capp-form" onSubmit={submit}>
+      <Steps current={0} />
+      <h2 className="capp-h2">What do you need?</h2>
+      <div className="capp-service-grid" role="radiogroup" aria-label="Service">
+        {SERVICES.map(({ value, label }) => {
+          const Icon = SERVICE_ICONS[value];
+          return (
+            <button
+              type="button"
+              key={value}
+              role="radio"
+              aria-checked={service === value}
+              className={`capp-service${service === value ? " selected" : ""}${value === "umrah" ? " capp-service-featured" : ""}`}
+              onClick={() => setService(value)}
+            >
+              <Icon size={22} />
+              <span>{label}</span>
+            </button>
+          );
+        })}
+      </div>
+      <div className="capp-card capp-form">
+        <label className="capp-field">
+          <span>{SERVICE_FIELDS[service].destinationLabel}</span>
+          <input
+            className="capp-input"
+            maxLength={200}
+            value={destination}
+            onChange={(e) => setDestination(e.target.value)}
+            placeholder={SERVICE_FIELDS[service].destinationPlaceholder}
+          />
+        </label>
+        {SERVICE_FIELDS[service].fields.map((f) => (
+          <label className="capp-field" key={f.key}>
+            <span>{f.label}</span>
+            <input
+              className="capp-input"
+              maxLength={200}
+              value={details[f.key] ?? ""}
+              onChange={(e) => setDetails((p) => ({ ...p, [f.key]: e.target.value }))}
+              placeholder={f.placeholder}
+            />
+          </label>
+        ))}
+        <div className="capp-grid2">
+          <label className="capp-field">
+            <span>Travel date</span>
+            <input
+              className="capp-input"
+              type="date"
+              value={travelDate}
+              onChange={(e) => setTravelDate(e.target.value)}
+            />
+          </label>
+          <label className="capp-field">
+            <span>Return date</span>
+            <input
+              className="capp-input"
+              type="date"
+              value={returnDate}
+              onChange={(e) => setReturnDate(e.target.value)}
+            />
+          </label>
+        </div>
+        <label className="capp-field">
+          <span>Your budget (Rs, optional)</span>
+          <input
+            className="capp-input"
+            type="number"
+            min={0}
+            inputMode="numeric"
+            value={budget}
+            onChange={(e) => setBudget(e.target.value)}
+            placeholder="e.g. 350000"
+          />
+        </label>
+        <label className="capp-field">
+          <span>Notes for our team</span>
+          <textarea
+            className="capp-input"
+            rows={3}
+            maxLength={2000}
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            placeholder="Hotel distance, room sharing, anything important…"
+          />
+        </label>
+      </div>
+
+      <h2 className="capp-h2">Who is travelling?</h2>
+      <p className="capp-muted">
+        Names and relation only. <strong>No documents are needed now</strong> — we ask for documents
+        only after you accept our quote.
+      </p>
+      {travellers.map((t, i) => (
+        <div className="capp-card capp-traveller" key={i}>
+          <label className="capp-field">
+            <span>Traveller {i + 1} full name</span>
+            <input
+              className="capp-input"
+              required
+              maxLength={200}
+              value={t.full_name}
+              onChange={(e) =>
+                setTravellers((p) =>
+                  p.map((x, j) => (j === i ? { ...x, full_name: e.target.value } : x)),
+                )
+              }
+              placeholder="Full name"
+            />
+          </label>
+          <label className="capp-field">
+            <span>Relation</span>
+            <select
+              className="capp-input"
+              value={t.relation}
+              onChange={(e) =>
+                setTravellers((p) =>
+                  p.map((x, j) => (j === i ? { ...x, relation: e.target.value as Relation } : x)),
+                )
+              }
+            >
+              <option value="self">Myself</option>
+              <option value="spouse">Spouse</option>
+              <option value="child">Child</option>
+              <option value="parent">Parent</option>
+              <option value="sibling">Brother / Sister</option>
+              <option value="other">Other</option>
+            </select>
+          </label>
+          {travellers.length > 1 ? (
+            <button
+              type="button"
+              className="capp-remove"
+              aria-label={`Remove traveller ${i + 1}`}
+              onClick={() => setTravellers((p) => p.filter((_, j) => j !== i))}
+            >
+              <Trash2 size={16} /> Remove
+            </button>
+          ) : null}
+        </div>
+      ))}
+      {travellers.length < 50 ? (
+        <button
+          type="button"
+          className="capp-btn-outline"
+          onClick={() => setTravellers((p) => [...p, { full_name: "", relation: "other" }])}
+        >
+          <UserPlus size={18} /> Add Family Member
+        </button>
+      ) : null}
+      <p className="capp-hint">
+        Advance after quote acceptance is {formatPKR(advanceForTravellers(travellers.length))} (
+        {formatPKR(70000)} per traveller). No payment is taken in this step.
+      </p>
+      {error ? <Alert kind="error">{error}</Alert> : null}
+      <button className="capp-btn-primary capp-sticky-btn" disabled={busy}>
+        {busy ? "Sending…" : "Send Request"}
+      </button>
+    </form>
+  );
+}
+
+/* ---------------- Quote view ------------------------------------------- */
+function QuoteView({
+  request,
+  quote,
+  lines,
+  onChanged,
+}: {
+  request: CustomerRequest;
+  quote: CustomerQuote;
+  lines: QuoteLine[];
+  onChanged: () => void;
+}) {
+  const [ticks, setTicks] = useState({ refund: false, visa: false, privacy: false });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const expired = quote.status === "sent" && new Date(quote.valid_until) <= new Date();
+  const serviceLabel = SERVICES.find((s) => s.value === request.service_type)?.label;
+
+  async function accept() {
+    setBusy(true);
+    setError(null);
+    const { error: err } = await customerDb.rpc("accept_customer_quote", {
+      p_quote_id: quote.id,
+      p_refund_ack: ticks.refund,
+      p_visa_ack: ticks.visa,
+      p_privacy_ack: ticks.privacy,
+    });
+    setBusy(false);
+    if (err) {
+      setError(friendlyCustomerError(err, "The quote could not be accepted. Please try again."));
+      return;
+    }
+    onChanged();
+  }
+  async function decline() {
+    setBusy(true);
+    setError(null);
+    const { error: err } = await customerDb.rpc("decline_customer_quote", { p_quote_id: quote.id });
+    setBusy(false);
+    if (err) {
+      setError(friendlyCustomerError(err, "The quote could not be declined. Please try again."));
+      return;
+    }
+    onChanged();
+  }
+
+  return (
+    <section className="capp-ticket" aria-label="Your quote">
+      <div className="capp-ticket-head">
+        <div>
+          <span className="capp-eyebrow">AL-BAHR QUOTE</span>
+          <h3>{serviceLabel}</h3>
+          <p>
+            {request.reference} · {request.travellers_count} traveller
+            {request.travellers_count > 1 ? "s" : ""}
+          </p>
+        </div>
+        <Plane size={30} />
+      </div>
+      <div className="capp-ticket-body">
+        {lines.map((l) => (
+          <div className="capp-line" key={l.id}>
+            <div>
+              <strong>{l.label}</strong>
+              {l.detail ? <small>{l.detail}</small> : null}
+            </div>
+            <span>{formatPKR(l.amount_pkr)}</span>
+          </div>
+        ))}
+        <div className="capp-line capp-line-total">
+          <strong>Total</strong>
+          <span>{formatPKR(quote.total_pkr)}</span>
+        </div>
+        <div className="capp-line">
+          <span>
+            Advance ({formatPKR(70000)} × {request.travellers_count})
+          </span>
+          <strong>{formatPKR(quote.advance_pkr)}</strong>
+        </div>
+        <div className="capp-line">
+          <span>Balance after visa is shown</span>
+          <strong>{formatPKR(quote.balance_pkr)}</strong>
+        </div>
+        {quote.hotel_makkah || quote.hotel_madinah ? (
+          <div className="capp-hotels">
+            {quote.hotel_makkah ? (
+              <p>
+                <strong>Makkah:</strong> {quote.hotel_makkah}
+                {quote.distance_makkah ? ` — ${quote.distance_makkah}` : ""}
+              </p>
+            ) : null}
+            {quote.hotel_madinah ? (
+              <p>
+                <strong>Madinah:</strong> {quote.hotel_madinah}
+                {quote.distance_madinah ? ` — ${quote.distance_madinah}` : ""}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+        {quote.inclusions ? (
+          <p className="capp-note">
+            <strong>Included:</strong> {quote.inclusions}
+          </p>
+        ) : null}
+        {quote.exclusions ? (
+          <p className="capp-note">
+            <strong>Not included:</strong> {quote.exclusions}
+          </p>
+        ) : null}
+        {quote.notes ? <p className="capp-note">{quote.notes}</p> : null}
+        <p className="capp-hint">
+          Valid until{" "}
+          {new Date(quote.valid_until).toLocaleString("en-GB", {
+            dateStyle: "medium",
+            timeStyle: "short",
+          })}
+          . Reference <strong>{request.reference}</strong> — keep it for payment.
+        </p>
+
+        {quote.status === "accepted" ? (
+          <Alert kind="success">
+            Quote accepted. Next step: document upload — our team will guide you here in the app.
+          </Alert>
+        ) : null}
+        {quote.status === "declined" ? (
+          <Alert kind="info">You declined this quote. Send a new request any time.</Alert>
+        ) : null}
+        {expired ? (
+          <Alert kind="error">
+            This quote has expired. Please send a new request for a fresh quote.
+          </Alert>
+        ) : null}
+
+        {quote.status === "sent" && !expired ? (
+          <>
+            <fieldset className="capp-consent">
+              <legend>Before you accept, please confirm</legend>
+              {(
+                [
+                  ["refund", CONSENT_TEXT.refund],
+                  ["visa", CONSENT_TEXT.visa],
+                  ["privacy", CONSENT_TEXT.privacy],
+                ] as const
+              ).map(([key, text]) => (
+                <label key={key}>
+                  <input
+                    type="checkbox"
+                    checked={ticks[key]}
+                    onChange={(e) => setTicks((p) => ({ ...p, [key]: e.target.checked }))}
+                  />
+                  <span>{text}</span>
+                </label>
+              ))}
+            </fieldset>
+            {error ? <Alert kind="error">{error}</Alert> : null}
+            <button
+              className="capp-btn-primary"
+              disabled={busy || !(ticks.refund && ticks.visa && ticks.privacy)}
+              onClick={accept}
+            >
+              {busy ? "Please wait…" : "Accept Quote"}
+            </button>
+            <button className="capp-btn-ghost" disabled={busy} onClick={decline}>
+              Decline this quote
+            </button>
+          </>
+        ) : error ? (
+          <Alert kind="error">{error}</Alert>
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
+/* ---------------- Request detail --------------------------------------- */
+function RequestDetail({
+  request,
+  onBack,
+  onChanged,
+}: {
+  request: CustomerRequest;
+  onBack: () => void;
+  onChanged: () => void;
+}) {
+  const [travellers, setTravellers] = useState<RequestTraveller[]>([]);
+  const [quotes, setQuotes] = useState<CustomerQuote[]>([]);
+  const [lines, setLines] = useState<QuoteLine[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const load = useCallback(async () => {
+    try {
+      const d = await fetchRequestDetail(request.id);
+      setTravellers(d.travellers);
+      setQuotes(d.quotes);
+      setLines(d.lines);
+    } catch (e) {
+      setError(friendlyCustomerError(e, "Details could not be loaded."));
+    }
+  }, [request.id]);
+  useEffect(() => {
+    void load();
+  }, [load]);
+  const latest = quotes.find((q) => q.status !== "superseded") ?? quotes[0];
+
+  return (
+    <div className="capp-form">
+      <button className="capp-back" onClick={onBack}>
+        <ChevronLeft size={18} /> My Requests
+      </button>
+      <div className="capp-card">
+        <div className="capp-row-between">
+          <div>
+            <span className="capp-eyebrow">{request.reference}</span>
+            <h2 className="capp-h2">
+              {SERVICES.find((s) => s.value === request.service_type)?.label}
+            </h2>
+          </div>
+          <StatusChip status={request.status} />
+        </div>
+        <Timeline status={request.status} />
+        {request.destination ? <p className="capp-note">{request.destination}</p> : null}
+        {Object.entries(request.details ?? {}).map(([k, v]) => (
+          <p className="capp-note" key={k}>
+            <strong>{k.replace(/_/g, " ")}:</strong> {v}
+          </p>
+        ))}
+        <p className="capp-note">
+          {request.travel_date ? `Travel: ${request.travel_date}` : "Travel date: flexible"}
+          {request.return_date ? ` · Return: ${request.return_date}` : ""}
+          {request.budget_pkr ? ` · Budget: ${formatPKR(request.budget_pkr)}` : ""}
+        </p>
+        <div className="capp-traveller-chips">
+          {travellers.map((t) => (
+            <span key={t.id}>
+              {t.full_name} · {t.relation}
+            </span>
+          ))}
+        </div>
+        {request.status === "received" ? (
+          <p className="capp-hint">
+            We have received your request. Our team is preparing your quote — it will appear here.
+          </p>
+        ) : null}
+        {request.status === "under_review" ? (
+          <p className="capp-hint">
+            Our team is checking hotels and flights for you. Your quote will appear here.
+          </p>
+        ) : null}
+      </div>
+      {error ? <Alert kind="error">{error}</Alert> : null}
+      {latest ? (
+        <QuoteView
+          request={request}
+          quote={latest}
+          lines={lines.filter((l) => l.quote_id === latest.id)}
+          onChanged={() => {
+            void load();
+            onChanged();
+          }}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+/* ---------------- Shell ------------------------------------------------- */
+export function CustomerApp() {
+  const [user, setUser] = useState<User | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [accountType, setAccountType] = useState<string | null>(null);
+  const [profile, setProfile] = useState<CustomerProfile | null>(null);
+  const [tab, setTab] = useState<Tab>("home");
+  const [requests, setRequests] = useState<CustomerRequest[]>([]);
+  const [selected, setSelected] = useState<CustomerRequest | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadAccount = useCallback(async (u: User) => {
+    try {
+      const type = await fetchAccountType(u.id).catch(() => null);
+      setAccountType(type);
+      if (type && type !== "customer") {
+        setProfile(null);
+        return;
+      }
+      let p = await fetchMyCustomerProfile(u.id).catch(() => null);
+      const meta = u.user_metadata as Record<string, string> | undefined;
+      if (!p && meta?.account_type === "customer") {
+        p = await ensureCustomerProfile(
+          meta.full_name || "Customer",
+          meta.whatsapp,
+          meta.city,
+        ).catch(() => null);
+      }
+      setProfile(p);
+      if (p) setRequests(await fetchMyRequests().catch(() => []));
+    } catch (e) {
+      setError(friendlyCustomerError(e, "Your account could not be loaded."));
+    }
+  }, []);
+
+  useEffect(() => {
+    let mounted = true;
+    void supabase.auth.getSession().then(({ data }) => {
+      if (!mounted) return;
+      const u = data.session?.user ?? null;
+      setUser(u);
+      setAuthLoading(false);
+      if (u) void loadAccount(u);
+    });
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_e, session) => {
+      const u = session?.user ?? null;
+      setUser(u);
+      setAuthLoading(false);
+      if (u)
+        setTimeout(() => {
+          if (mounted) void loadAccount(u);
+        }, 0);
+      else {
+        setProfile(null);
+        setAccountType(null);
+        setRequests([]);
+        setSelected(null);
+      }
+    });
+    return () => {
+      mounted = false;
+      subscription.unsubscribe();
+    };
+  }, [loadAccount]);
+
+  const refreshRequests = useCallback(async () => {
+    const rows = await fetchMyRequests().catch(() => []);
+    setRequests(rows);
+    setSelected((prev) => (prev ? (rows.find((r) => r.id === prev.id) ?? prev) : prev));
+  }, []);
+
+  const isPartner = !!user && !!accountType && accountType !== "customer";
+  const signedInCustomer = !!user && !isPartner && !!profile;
+  const heroStyle = useMemo(
+    () => ({
+      backgroundImage: `linear-gradient(180deg, rgba(11,37,69,.25), rgba(11,37,69,.88)), url(${destinationsGrid})`,
+    }),
+    [],
+  );
+
+  function go(next: Tab) {
+    setTab(next);
+    setSelected(null);
+    setNotice(null);
+  }
+
+  return (
+    <div className="capp-shell">
+      <header className="capp-hero" style={heroStyle}>
+        <div className="capp-hero-inner">
+          <img src="/logo.png" alt="Al-Bahr Horizon Travels" className="capp-logo" />
+          <p className="capp-eyebrow capp-eyebrow-light">AL-BAHR HORIZON TRAVELS</p>
+          <h1>
+            {signedInCustomer && profile
+              ? `Assalam-o-Alaikum, ${profile.full_name.split(" ")[0]}`
+              : "Your Umrah journey, step by step"}
+          </h1>
+          <p>Send a request, receive a clear quote, and travel with everything in one place.</p>
+        </div>
+      </header>
+
+      <main className="capp-main">
+        {error ? <Alert kind="error">{error}</Alert> : null}
+        {notice ? <Alert kind="success">{notice}</Alert> : null}
+
+        {authLoading ? <p className="capp-muted capp-center">Loading…</p> : null}
+
+        {!authLoading && isPartner ? (
+          <div className="capp-card capp-form">
+            <h2>This is a partner account</h2>
+            <p className="capp-muted">
+              This email belongs to a B2B partner or admin account, so it cannot be used in the
+              customer app. Please use a different email here, or continue to the Partner Portal.
+            </p>
+            <a className="capp-btn-primary capp-btn-link" href="/b2b">
+              Go to Partner Portal
+            </a>
+            <button className="capp-btn-ghost" onClick={() => void supabase.auth.signOut()}>
+              Sign out
+            </button>
+          </div>
+        ) : null}
+
+        {!authLoading && !isPartner && tab === "home" ? (
+          <div className="capp-form">
+            <Steps current={0} />
+            <button
+              className="capp-btn-primary"
+              onClick={() => go(signedInCustomer ? "new" : "profile")}
+            >
+              {signedInCustomer ? "Start a New Request" : "Create Account & Start"}
+            </button>
+            <div className="capp-service-grid">
+              {SERVICES.map(({ value, label, hint }) => {
+                const Icon = SERVICE_ICONS[value];
+                return (
+                  <button
+                    key={value}
+                    className={`capp-service capp-service-tall${value === "umrah" ? " capp-service-featured" : ""}`}
+                    onClick={() => go(signedInCustomer ? "new" : "profile")}
+                  >
+                    <Icon size={24} />
+                    <span>{label}</span>
+                    <small>{hint}</small>
+                  </button>
+                );
+              })}
+            </div>
+            <section className="capp-card">
+              <h2 className="capp-h2">How it works</h2>
+              <ol className="capp-how">
+                <li>
+                  <strong>Send your request</strong> — no documents, no payment.
+                </li>
+                <li>
+                  <strong>Receive a clear quote</strong> — every charge written, hotel distance
+                  included.
+                </li>
+                <li>
+                  <strong>Accept, then documents</strong> — only after you accept do we ask for
+                  documents.
+                </li>
+                <li>
+                  <strong>Advance, visa, balance</strong> — advance is {formatPKR(70000)} per
+                  traveller; balance after your visa is shown.
+                </li>
+              </ol>
+            </section>
+            {signedInCustomer && requests.length ? (
+              <section className="capp-card">
+                <div className="capp-row-between">
+                  <h2 className="capp-h2">Latest request</h2>
+                  <button className="capp-text-btn" onClick={() => go("requests")}>
+                    See all
+                  </button>
+                </div>
+                <button
+                  className="capp-request-row"
+                  onClick={() => {
+                    setTab("requests");
+                    setSelected(requests[0]);
+                  }}
+                >
+                  <span>
+                    <strong>{requests[0].reference}</strong>
+                    <small>
+                      {SERVICES.find((s) => s.value === requests[0].service_type)?.label}
+                    </small>
+                  </span>
+                  <StatusChip status={requests[0].status} />
+                </button>
+              </section>
+            ) : null}
+          </div>
+        ) : null}
+
+        {!authLoading && !isPartner && tab === "new" ? (
+          signedInCustomer ? (
+            <DemandForm
+              onSubmitted={(r) => {
+                setNotice(
+                  `Request received. Your reference is ${r.reference}. Our team will send your quote here.`,
+                );
+                void refreshRequests();
+                setTab("requests");
+                setSelected(r);
+              }}
+            />
+          ) : (
+            <AuthPanel
+              onDone={() => {
+                if (user) void loadAccount(user);
+              }}
+            />
+          )
+        ) : null}
+
+        {!authLoading && !isPartner && tab === "requests" ? (
+          !signedInCustomer ? (
+            <AuthPanel
+              onDone={() => {
+                if (user) void loadAccount(user);
+              }}
+            />
+          ) : selected ? (
+            <RequestDetail
+              request={selected}
+              onBack={() => setSelected(null)}
+              onChanged={() => void refreshRequests()}
+            />
+          ) : (
+            <div className="capp-form">
+              <h2 className="capp-h2">My Requests</h2>
+              {requests.length === 0 ? (
+                <div className="capp-card capp-center">
+                  <p className="capp-muted">
+                    No requests yet. Your first quote is one request away.
+                  </p>
+                  <button className="capp-btn-primary" onClick={() => go("new")}>
+                    Start a Request
+                  </button>
+                </div>
+              ) : (
+                requests.map((r) => (
+                  <button
+                    key={r.id}
+                    className="capp-card capp-request-row"
+                    onClick={() => setSelected(r)}
+                  >
+                    <span>
+                      <strong>{r.reference}</strong>
+                      <small>
+                        {SERVICES.find((s) => s.value === r.service_type)?.label}
+                        {r.destination ? ` · ${r.destination}` : ""} · {r.travellers_count}{" "}
+                        traveller{r.travellers_count > 1 ? "s" : ""}
+                      </small>
+                    </span>
+                    <StatusChip status={r.status} />
+                  </button>
+                ))
+              )}
+              <button className="capp-btn-outline" onClick={() => void refreshRequests()}>
+                Refresh
+              </button>
+            </div>
+          )
+        ) : null}
+
+        {!authLoading && !isPartner && tab === "profile" ? (
+          signedInCustomer && profile ? (
+            <div className="capp-card capp-form">
+              <h2>My Profile</h2>
+              <p className="capp-note">
+                <strong>{profile.full_name}</strong>
+              </p>
+              <p className="capp-note">{profile.email ?? user?.email}</p>
+              {profile.whatsapp ? <p className="capp-note">WhatsApp: {profile.whatsapp}</p> : null}
+              {profile.city ? <p className="capp-note">City: {profile.city}</p> : null}
+              <button className="capp-btn-outline" onClick={() => go("requests")}>
+                My Requests
+              </button>
+              <button className="capp-btn-ghost" onClick={() => void supabase.auth.signOut()}>
+                <LogOut size={16} /> Sign out
+              </button>
+            </div>
+          ) : user && !profile ? (
+            <div className="capp-card capp-form">
+              <h2>Finish your profile</h2>
+              <p className="capp-muted">
+                One tap to create your customer profile for this account.
+              </p>
+              <button
+                className="capp-btn-primary"
+                onClick={() => {
+                  const meta = user.user_metadata as Record<string, string> | undefined;
+                  void ensureCustomerProfile(
+                    meta?.full_name || "Customer",
+                    meta?.whatsapp,
+                    meta?.city,
+                  )
+                    .then(() => loadAccount(user))
+                    .catch((e) =>
+                      setError(friendlyCustomerError(e, "Profile could not be created.")),
+                    );
+                }}
+              >
+                Create My Customer Profile
+              </button>
+              <button className="capp-btn-ghost" onClick={() => void supabase.auth.signOut()}>
+                Sign out
+              </button>
+            </div>
+          ) : (
+            <AuthPanel
+              onDone={() => {
+                if (user) void loadAccount(user);
+              }}
+            />
+          )
+        ) : null}
+      </main>
+
+      <nav className="capp-bottombar" aria-label="Customer app">
+        {(
+          [
+            ["home", Home, "Home"],
+            ["new", PlusCircle, "New Request"],
+            ["requests", ClipboardList, "My Requests"],
+            ["profile", UserRound, "Profile"],
+          ] as const
+        ).map(([value, Icon, label]) => (
+          <button
+            key={value}
+            className={tab === value ? "active" : ""}
+            aria-current={tab === value ? "page" : undefined}
+            onClick={() => go(value)}
+          >
+            <Icon size={22} />
+            <span>{label}</span>
+          </button>
+        ))}
+      </nav>
+    </div>
+  );
+}
