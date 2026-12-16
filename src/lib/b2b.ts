@@ -507,8 +507,16 @@ export async function ensureAgentProfile(
     city: metaString(meta, "city"),
     whatsapp: metaString(meta, "whatsapp"),
   };
+  // Slice 0: a customer account must never become an agent by accident.
+  // Explicit non-agent account_type blocks creation outright; creation
+  // otherwise requires the B2B registration form (allowCreate) or
+  // metadata that declares account_type='agent' with valid fields.
+  const declaredType =
+    typeof meta?.account_type === "string" ? meta.account_type.trim() : "";
+  if (declaredType && declaredType !== "agent") return null;
   const hasRegistrationIntent =
-    options?.allowCreate === true || validateRegistrationFields(fields) === null;
+    options?.allowCreate === true ||
+    (declaredType === "agent" && validateRegistrationFields(fields) === null);
   if (!hasRegistrationIntent) return null;
   const validationError = validateRegistrationFields(fields);
   if (validationError) throw new Error(validationError);
