@@ -1495,3 +1495,20 @@ html.b2b-app-mode .global-whatsapp { display: none !important; }
 @media (max-width:700px){.capp-quote-line{grid-template-columns:1fr}}
 .capp-totals{background:#eef2f8;border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
 .capp-totals p{margin:0;display:flex;justify-content:space-between;gap:12px}
+/* Slice 2: documents + advance payment (mockup navy/gold/white) */
+.capp-h3{margin:6px 0 0;font-size:17px;color:#0b2545}
+.capp-doc-traveller{display:flex;flex-direction:column;gap:10px}
+.capp-doc-traveller h3{margin:8px 0 0;font-size:16px;color:#0b2545;text-transform:capitalize}
+.capp-doc-traveller h3 small{color:#68798f;font-weight:600}
+.capp-doc-row{display:flex;flex-direction:column;gap:10px;border:1.5px solid #e4eaf2;border-radius:14px;padding:14px;background:#fff;animation:capp-rise .35s ease both}
+.capp-doc-fix{border-color:#f3c2bd;background:#fffafa}
+.capp-doc-hint{display:block;color:#68798f;font-size:13px;margin-top:2px;line-height:1.45}
+.capp-doc-preview{max-width:100%;max-height:320px;object-fit:contain;border-radius:12px;border:1px solid #e4eaf2;background:#eef2f8}
+.capp-doc-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.capp-doc-actions .capp-input{flex:1;min-width:180px}
+.capp-reference{display:flex;flex-direction:column;align-items:center;gap:8px;background:linear-gradient(120deg,#0b2545,#1c4a7d);color:#fff;border-radius:16px;padding:18px;text-align:center}
+.capp-reference span{color:#c9d8ec;font-size:13px;font-weight:700}
+.capp-reference strong{font-size:34px;letter-spacing:3px;color:#f3d98b}
+.capp-receipt{display:flex;flex-direction:column;gap:10px;border:1.5px dashed #c79a2e;border-radius:14px;padding:14px;background:#fffdf4}
+@media (prefers-reduced-motion:reduce){.capp-doc-row{animation:none}}
+@media print{.capp-bottombar,.capp-hero{display:none}}

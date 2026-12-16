@@ -23,7 +23,11 @@ export type RequestStatus =
   | "accepted"
   | "declined"
   | "expired"
-  | "cancelled";
+  | "cancelled"
+  | "documents_pending"
+  | "documents_submitted"
+  | "advance_pending"
+  | "advance_paid";
 export type Relation = "self" | "spouse" | "child" | "parent" | "sibling" | "other";
 
 export interface CustomerProfile {
@@ -48,6 +52,7 @@ export interface CustomerRequest {
   notes: string | null;
   details: Record<string, string>;
   status: RequestStatus;
+  advance_hold_until: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -198,13 +203,38 @@ export const STATUS_LABEL: Record<RequestStatus, string> = {
   received: "Received",
   under_review: "Under Review",
   quoted: "Quoted",
-  accepted: "Accepted",
+  accepted: "Documents Needed",
   declined: "Declined",
   expired: "Expired",
   cancelled: "Cancelled",
+  documents_pending: "Documents Needed",
+  documents_submitted: "Documents Sent",
+  advance_pending: "Advance Pending",
+  advance_paid: "Advance Paid",
 };
-/** Timeline steps shown to the customer (Slice 1 scope). */
-export const TIMELINE: RequestStatus[] = ["received", "under_review", "quoted", "accepted"];
+/** Timeline steps shown to the customer (Slice 2 scope). */
+export const TIMELINE: { label: string; statuses: RequestStatus[] }[] = [
+  { label: "Received", statuses: ["received"] },
+  { label: "Under Review", statuses: ["under_review"] },
+  { label: "Quoted", statuses: ["quoted", "declined", "expired"] },
+  {
+    label: "Documents",
+    statuses: ["accepted", "documents_pending", "documents_submitted"],
+  },
+  { label: "Advance", statuses: ["advance_pending", "advance_paid"] },
+];
+export function timelineIndex(status: RequestStatus): number {
+  const i = TIMELINE.findIndex((s) => s.statuses.includes(status));
+  return i < 0 ? 0 : i;
+}
+/** Statuses where documents + advance steps are open (quote accepted). */
+export const ACCEPTED_STATUSES: RequestStatus[] = [
+  "accepted",
+  "documents_pending",
+  "documents_submitted",
+  "advance_pending",
+  "advance_paid",
+];
 
 export const CONSENT_TEXT = {
   refund: `Refund policy: ${REFUND_POLICY.summary}`,
@@ -237,6 +267,31 @@ export function friendlyCustomerError(err: unknown, fallback: string): string {
     lines_required: "Add at least one quote line.",
     travellers_required: "Add at least one traveller.",
     rate_limited: "You have sent many requests today. Please try again tomorrow.",
+    documents_not_open: "Documents open after you accept the quote.",
+    doc_type_not_required: "This document is not needed for this traveller.",
+    bad_storage_path: "Upload failed. Please try again.",
+    bad_file_type: "Please upload a JPG, PNG, WebP photo or a PDF file.",
+    file_too_large: "File is too large. Maximum size is 5 MB.",
+    upload_not_found: "Upload did not finish. Please try again.",
+    upload_size_mismatch: "Upload did not finish. Please try again.",
+    traveller_not_found: "Traveller not found. Please refresh and try again.",
+    request_not_found: "Request not found. Please refresh and try again.",
+    document_not_found: "Document not found. Please refresh.",
+    reason_required: "Please write a short reason for the customer.",
+    bad_decision: "Please choose Verified or Fix Needed.",
+    payment_not_open: "Payment opens after you accept the quote.",
+    bad_amount: "Please enter the amount you paid.",
+    amount_above_total: "Amount is more than your quote total. Please check it.",
+    bad_method: "Please choose Bank Transfer or Raast.",
+    sender_required: "Please write the sender account name.",
+    transaction_ref_required: "Please write the transaction reference from your bank.",
+    bad_transaction_date: "Please check the payment date.",
+    duplicate_claim: "This transaction reference was already submitted for this request.",
+    claim_not_found: "Payment claim not found. Please refresh.",
+    claim_not_open: "This payment claim was already reviewed.",
+    payment_mismatch:
+      "Bank credit does not match: amount must equal the claim and the narration must carry the AB reference or transaction reference.",
+    ledger_append_only: "Ledger entries cannot be edited or deleted.",
   };
   for (const [key, text] of Object.entries(known)) if (msg.includes(key)) return text;
   if (/invalid login credentials/i.test(msg))
@@ -323,3 +378,234 @@ export async function fetchRequestDetail(requestId: string) {
   }
   return { travellers: (travellers.data ?? []) as RequestTraveller[], quotes: quoteRows, lines };
 }
+
+/* ---------------- Slice 2: documents, payments, ledger ----------------- */
+
+export type DocType = "passport" | "cnic" | "photo" | "b_form" | "other";
+export type DocumentStatus = "pending" | "uploaded" | "verified" | "needs_fix";
+export type ClaimStatus = "claimed" | "verified" | "rejected";
+export type PaymentMethod = "bank" | "raast";
+
+export interface CustomerDocument {
+  id: string;
+  request_id: string;
+  traveller_id: string;
+  doc_type: DocType;
+  status: DocumentStatus;
+  storage_path: string | null;
+  file_name: string | null;
+  mime_type: string | null;
+  size_bytes: number | null;
+  review_reason: string | null;
+  reviewed_at: string | null;
+  uploaded_at: string | null;
+}
+export interface PaymentClaim {
+  id: string;
+  request_id: string;
+  customer_id: string;
+  amount_pkr: number;
+  method: PaymentMethod;
+  sender_name: string;
+  transaction_ref: string;
+  transaction_date: string;
+  status: ClaimStatus;
+  hold_until: string | null;
+  review_reason: string | null;
+  reviewed_at: string | null;
+  created_at: string;
+}
+export interface LedgerEntry {
+  id: string;
+  request_id: string;
+  entry_type: "advance_verified" | "balance_verified" | "refund" | "adjustment";
+  amount_pkr: number;
+  reference: string;
+  receipt_no: string;
+  claim_id: string | null;
+  note: string | null;
+  created_at: string;
+}
+export interface CustomerReceipt {
+  ledger_id: string;
+  receipt_no: string;
+  request_id: string;
+  reference: string;
+  entry_type: LedgerEntry["entry_type"];
+  amount_pkr: number;
+  claim_id: string | null;
+  method: PaymentMethod | null;
+  sender_name: string | null;
+  transaction_ref: string | null;
+  transaction_date: string | null;
+  note: string | null;
+  issued_at: string;
+}
+
+export const DOC_LABEL: Record<DocType, string> = {
+  passport: "Passport",
+  cnic: "CNIC",
+  photo: "Passport-size Photo",
+  b_form: "B-Form",
+  other: "Other Document",
+};
+export const DOC_HINT: Record<DocType, string> = {
+  passport: "Clear photo of the passport first page",
+  cnic: "Clear photo of the CNIC front side",
+  photo: "Recent photo with white background",
+  b_form: "Clear photo of the B-Form",
+  other: "Any extra document our team asked for",
+};
+/** Required documents per service. Mirrors customer_required_doc_types()
+ *  in supabase/customer-app-slice2.sql — keep both in step. */
+export const DOC_TYPES: Record<ServiceType, DocType[]> = {
+  umrah: ["passport", "cnic", "photo"],
+  visit_visa: ["passport", "cnic", "photo", "other"],
+  air_ticket: ["passport", "cnic"],
+  gamca: ["passport", "cnic", "photo"],
+  jobs_abroad: ["passport", "cnic", "photo"],
+  study_germany: ["passport", "cnic", "photo", "other"],
+  tour: ["passport", "cnic", "photo"],
+  other: ["passport", "cnic", "photo", "other"],
+};
+/** A child traveller gives B-Form instead of CNIC. */
+export function docTypesFor(service: ServiceType, relation: Relation): DocType[] {
+  return DOC_TYPES[service].map((d) => (relation === "child" && d === "cnic" ? "b_form" : d));
+}
+
+export const DOCUMENTS_BUCKET = "customer-documents";
+export const DOCUMENT_MAX_BYTES = 5 * 1024 * 1024; // 5 MB, all types
+export const DOCUMENT_ACCEPT = "image/jpeg,image/png,image/webp,application/pdf";
+/** Signed document URLs live 2 minutes — enough to view, useless to share. */
+export const SIGNED_URL_TTL_SECONDS = 120;
+
+/**
+ * Validate by magic bytes, never by file name or browser-claimed type:
+ * JPEG FFD8, PNG 89504E47, WebP RIFF....WEBP, PDF %PDF.
+ * Returns the detected MIME type, or throws a friendly message.
+ */
+export async function validateDocumentFile(file: File): Promise<string> {
+  if (file.size < 1) throw new Error("This file is empty. Please choose another file.");
+  if (file.size > DOCUMENT_MAX_BYTES)
+    throw new Error("File is too large. Maximum size is 5 MB. Please take a smaller photo.");
+  const head = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+  const hex = [...head].map((b) => b.toString(16).padStart(2, "0")).join("");
+  const ascii = String.fromCharCode(...head);
+  if (hex.startsWith("ffd8")) return "image/jpeg";
+  if (hex.startsWith("89504e47")) return "image/png";
+  if (ascii.startsWith("RIFF") && ascii.slice(8, 12) === "WEBP") return "image/webp";
+  if (ascii.startsWith("%PDF")) return "application/pdf";
+  throw new Error("Please upload a JPG, PNG, WebP photo or a PDF file.");
+}
+
+const EXT_BY_MIME: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "application/pdf": "pdf",
+};
+
+/** Upload to own {uid}/{request}/ prefix, then register via RPC.
+ *  If registration fails the orphaned object is removed best-effort. */
+export async function uploadDocument(args: {
+  userId: string;
+  requestId: string;
+  travellerId: string;
+  docType: DocType;
+  file: File;
+  previousPath?: string | null;
+}): Promise<CustomerDocument> {
+  const mime = await validateDocumentFile(args.file);
+  const path =
+    `${args.userId}/${args.requestId}/` +
+    `${args.travellerId}-${args.docType}-${crypto.randomUUID()}.${EXT_BY_MIME[mime]}`;
+  const { error: upErr } = await customerDb.storage
+    .from(DOCUMENTS_BUCKET)
+    .upload(path, args.file, { contentType: mime, upsert: false });
+  if (upErr) throw upErr;
+  const { data, error } = await customerDb.rpc("register_document_upload", {
+    p_request_id: args.requestId,
+    p_traveller_id: args.travellerId,
+    p_doc_type: args.docType,
+    p_storage_path: path,
+    p_file_name: args.file.name,
+    p_mime_type: mime,
+    p_size_bytes: args.file.size,
+  });
+  if (error) {
+    void customerDb.storage.from(DOCUMENTS_BUCKET).remove([path]);
+    throw error;
+  }
+  if (args.previousPath && args.previousPath !== path)
+    void customerDb.storage.from(DOCUMENTS_BUCKET).remove([args.previousPath]);
+  return data as CustomerDocument;
+}
+
+/** Short-lived (120s) signed URL for viewing one document. */
+export async function signedDocumentUrl(path: string): Promise<string> {
+  const { data, error } = await customerDb.storage
+    .from(DOCUMENTS_BUCKET)
+    .createSignedUrl(path, SIGNED_URL_TTL_SECONDS);
+  if (error || !data?.signedUrl) throw error ?? new Error("signed_url_failed");
+  return data.signedUrl;
+}
+
+export async function fetchDocuments(requestId: string) {
+  const { data, error } = await customerDb
+    .from("customer_documents")
+    .select("*")
+    .eq("request_id", requestId)
+    .order("created_at");
+  if (error) throw error;
+  return (data ?? []) as CustomerDocument[];
+}
+export async function fetchPaymentClaims(requestId: string) {
+  const { data, error } = await customerDb
+    .from("customer_payment_claims")
+    .select("*")
+    .eq("request_id", requestId)
+    .order("created_at", { ascending: false });
+  if (error) throw error;
+  return (data ?? []) as PaymentClaim[];
+}
+export async function fetchLedger(requestId: string) {
+  const { data, error } = await customerDb
+    .from("customer_ledger")
+    .select("*")
+    .eq("request_id", requestId)
+    .order("created_at");
+  if (error) throw error;
+  return (data ?? []) as LedgerEntry[];
+}
+export async function fetchReceipts(requestId: string) {
+  const { data, error } = await customerDb
+    .from("customer_receipts")
+    .select("*")
+    .eq("request_id", requestId)
+    .order("issued_at");
+  if (error) throw error;
+  return (data ?? []) as CustomerReceipt[];
+}
+/** Verified money so far (ledger is the only source of truth). */
+export function verifiedTotal(ledger: LedgerEntry[]): number {
+  return ledger
+    .filter((e) => e.entry_type !== "refund")
+    .reduce((sum, e) => sum + Number(e.amount_pkr), 0);
+}
+
+/**
+ * Company payment account shown in the app. EMPTY until the owner fills
+ * the real company bank/Raast details here (company account pending).
+ * Never invent account numbers — UI shows an honest placeholder while
+ * these are empty.
+ */
+export const PAYMENT_ACCOUNT = {
+  bankName: "",
+  accountTitle: "",
+  accountNumber: "",
+  iban: "",
+  raastId: "",
+} as const;
+export const PAYMENT_DETAILS_CONFIGURED = Boolean(
+  PAYMENT_ACCOUNT.accountNumber || PAYMENT_ACCOUNT.iban || PAYMENT_ACCOUNT.raastId,
+);
