@@ -303,11 +303,9 @@ export function friendlyCustomerError(err: unknown, fallback: string): string {
     payment_mismatch:
       "Bank credit does not match: amount must equal the claim and the narration must carry the AB reference or transaction reference.",
     ledger_append_only: "Ledger entries cannot be edited or deleted.",
-    balance_not_open:
-      "Balance payment opens after your visa proof is shown in the app.",
+    balance_not_open: "Balance payment opens after your visa proof is shown in the app.",
     bad_purpose: "Please refresh and try again.",
-    vault_not_open:
-      "Documents can be delivered after the advance is verified.",
+    vault_not_open: "Documents can be delivered after the advance is verified.",
     bad_vault_kind: "Please choose a document type.",
     title_required: "Please write a reminder title.",
     bad_reminder_time: "Please choose a reminder date and time.",
@@ -316,6 +314,12 @@ export function friendlyCustomerError(err: unknown, fallback: string): string {
     refund_not_found: "Refund not found. Please refresh.",
     refund_not_open: "This refund was already decided.",
     request_not_ready: "This request is not ready to complete yet.",
+    message_required: "Please write your message first.",
+    bad_category: "Please choose a help topic.",
+    review_not_open: "Review opens after your trip is complete.",
+    bad_rating: "Please tap the stars to rate your journey.",
+    review_not_found: "Review not found. Please refresh.",
+    bad_review_status: "Please choose a review status.",
   };
   for (const [key, text] of Object.entries(known)) if (msg.includes(key)) return text;
   if (/invalid login credentials/i.test(msg))
@@ -677,6 +681,18 @@ export interface TripDetails {
   flight_info: string | null;
   daily_program: string | null;
   emergency_note: string | null;
+  /* Slice 4 Flight Day fields (null until slice4 SQL + admin entry) */
+  flight_departure_at?: string | null;
+  flight_return_at?: string | null;
+  leave_home_at?: string | null;
+  return_leave_hotel_at?: string | null;
+  flight_number?: string | null;
+  route_from?: string | null;
+  route_to?: string | null;
+  airport_name?: string | null;
+  terminal?: string | null;
+  baggage_info?: string | null;
+  flight_day_preview?: boolean | null;
   updated_at: string;
 }
 export interface CustomerReminder {
@@ -686,6 +702,7 @@ export interface CustomerReminder {
   body: string | null;
   remind_at: string;
   status: "scheduled" | "sent" | "cancelled";
+  seen_at?: string | null;
   created_at: string;
 }
 export interface CustomerRefund {
@@ -744,4 +761,71 @@ export async function signedVaultUrl(path: string): Promise<string> {
     .createSignedUrl(path, SIGNED_URL_TTL_SECONDS);
   if (error || !data?.signedUrl) throw error ?? new Error("signed_url_failed");
   return data.signedUrl;
+}
+
+/* ------------- Slice 4: support chat, reviews, reminders seen ---------- */
+
+export type SupportCategory =
+  | "general"
+  | "hotel"
+  | "transport"
+  | "health"
+  | "lost_document"
+  | "flight";
+export const SUPPORT_CATEGORY_LABEL: Record<SupportCategory, string> = {
+  general: "General question",
+  hotel: "Hotel problem",
+  transport: "Transport / driver",
+  health: "Health / emergency",
+  lost_document: "Lost document",
+  flight: "Flight problem",
+};
+export interface SupportMessage {
+  id: string;
+  request_id: string;
+  customer_id: string;
+  sender: "customer" | "admin";
+  category: SupportCategory;
+  body: string;
+  read_at: string | null;
+  created_at: string;
+}
+export interface CustomerReview {
+  id: string;
+  request_id: string;
+  customer_id: string;
+  rating: number;
+  body: string | null;
+  status: "submitted" | "published" | "hidden";
+  created_at: string;
+  updated_at: string;
+}
+
+export async function fetchSupportMessages(requestId: string) {
+  const { data, error } = await customerDb
+    .from("customer_support_messages")
+    .select("*")
+    .eq("request_id", requestId)
+    .order("created_at")
+    .limit(200);
+  if (error) throw error;
+  return (data ?? []) as SupportMessage[];
+}
+export async function fetchReview(requestId: string) {
+  const { data, error } = await customerDb
+    .from("customer_reviews")
+    .select("*")
+    .eq("request_id", requestId)
+    .maybeSingle();
+  if (error) throw error;
+  return data as CustomerReview | null;
+}
+export async function fetchAllReviews() {
+  const { data, error } = await customerDb
+    .from("customer_reviews")
+    .select("*")
+    .order("created_at", { ascending: false })
+    .limit(100);
+  if (error) throw error;
+  return (data ?? []) as CustomerReview[];
 }

@@ -1512,3 +1512,50 @@ html.b2b-app-mode .global-whatsapp { display: none !important; }
 .capp-receipt{display:flex;flex-direction:column;gap:10px;border:1.5px dashed #c79a2e;border-radius:14px;padding:14px;background:#fffdf4}
 @media (prefers-reduced-motion:reduce){.capp-doc-row{animation:none}}
 @media print{.capp-bottombar,.capp-hero{display:none}}
+
+/* Slice 4: Flight Day Mode, Umrah guide, support chat, reviews */
+.capp-flightday{padding:0;overflow:hidden}
+.capp-flightday>*:not(.capp-flightday-head){margin-left:20px;margin-right:20px}
+.capp-flightday>*:last-child{margin-bottom:20px}
+.capp-flightday-head{background-size:cover;background-position:center;color:#fff;padding:22px 20px;border-bottom:4px solid #c79a2e;animation:capp-rise .45s ease both}
+.capp-flightday-head h3{margin:6px 0;font-size:24px;line-height:1.2}
+.capp-flightday-head p{margin:0;color:#dbe7f5;line-height:1.5}
+.capp-flightday-sub{font-size:13px;margin-top:8px!important}
+.capp-countdown{display:flex;gap:10px;margin-top:16px}
+.capp-countdown span{flex:1;background:rgba(255,255,255,.12);border:1px solid rgba(243,217,139,.55);border-radius:14px;padding:10px 4px;text-align:center;color:#fff}
+.capp-card .capp-countdown span{background:#0b2545}
+.capp-countdown strong{display:block;font-size:28px;color:#f3d98b;font-variant-numeric:tabular-nums}
+.capp-countdown small{font-size:10px;letter-spacing:2px;font-weight:800;color:#c9d8ec}
+.capp-flight-steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.capp-flight-step-btn{width:100%;display:flex;gap:12px;align-items:flex-start;text-align:left;border:1.5px solid #e4eaf2;border-radius:14px;background:#fff;padding:13px 14px;cursor:pointer;font:inherit;color:#12283f}
+.capp-flight-step-btn strong{display:block;color:#0b2545}
+.capp-flight-step-btn small{display:block;color:#68798f;line-height:1.45;margin-top:2px}
+.capp-flight-step-num{flex:none;width:30px;height:30px;border-radius:50%;background:#dbe7f5;color:#43536a;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px}
+.capp-flight-steps li.done .capp-flight-step-num{background:#1faa55;color:#fff}
+.capp-flight-steps li.done .capp-flight-step-btn{border-color:#b7e4c7;background:#f4fbf7}
+.capp-progress{height:12px;border-radius:999px;background:#e4eaf2;overflow:hidden}
+.capp-progress span{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#c79a2e,#e8c15a);transition:width .4s ease}
+.capp-guide-row{width:100%;display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left;border:1.5px solid #e4eaf2;border-radius:14px;background:#fff;padding:14px;cursor:pointer;font:inherit;color:#12283f;animation:capp-rise .35s ease both}
+.capp-guide-row strong{display:block;color:#0b2545}
+.capp-guide-row small{display:block;color:#68798f;line-height:1.45;margin-top:2px}
+.capp-check{display:flex;gap:10px;align-items:flex-start;line-height:1.5;font-size:15px;cursor:pointer;border:1.5px solid #e4eaf2;border-radius:12px;padding:12px 14px;background:#fff}
+.capp-check input{width:22px;height:22px;flex:none;accent-color:#c79a2e;margin-top:1px}
+.capp-dua{border:1.5px solid #e8c15a;background:#fffdf4;border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:8px}
+.capp-dua strong{color:#0b2545}
+.capp-dua-arabic{margin:0;font-size:24px;line-height:2;text-align:right;color:#0b2545}
+.capp-dua-translit{margin:0;font-style:italic;line-height:1.6;color:#43536a}
+.capp-counter{border:1.5px solid #c9d8ec;border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px;background:#eef2f8}
+.capp-counter strong{color:#0b2545}
+.capp-counter-dots{display:flex;gap:6px}
+.capp-counter-dots span{flex:1;height:40px;border-radius:12px;background:#fff;border:1.5px solid #c9d8ec;color:#68798f;display:flex;align-items:center;justify-content:center;font-weight:800}
+.capp-counter-dots span.now{border-color:#c79a2e;background:#fbf0cd;color:#7a5b00;box-shadow:0 0 0 3px rgba(232,193,90,.3)}
+.capp-counter-dots span.done{background:#1faa55;border-color:#1faa55;color:#fff}
+.capp-chat{display:flex;flex-direction:column;gap:10px;max-height:420px;overflow-y:auto;padding:4px 2px}
+.capp-chat-msg{max-width:88%;align-self:flex-start;background:#eef2f8;border:1px solid #c9d8ec;border-radius:16px 16px 16px 4px;padding:10px 14px;animation:capp-rise .3s ease both}
+.capp-chat-msg.mine{align-self:flex-end;background:#fbf0cd;border-color:#e8c15a;border-radius:16px 16px 4px 16px}
+.capp-chat-msg p{margin:3px 0 0;line-height:1.55;white-space:pre-wrap;word-break:break-word}
+.capp-chat-meta{font-size:11px;font-weight:700;color:#68798f}
+.capp-stars{display:flex;gap:4px}
+.capp-stars button{border:0;background:none;cursor:pointer;color:#c9d8ec;padding:4px}
+.capp-stars button.on{color:#c79a2e}
+@media (prefers-reduced-motion:reduce){.capp-flightday-head,.capp-guide-row,.capp-chat-msg{animation:none}.capp-progress span{transition:none}}

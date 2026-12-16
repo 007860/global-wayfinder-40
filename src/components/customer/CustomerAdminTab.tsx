@@ -28,6 +28,7 @@ import {
 } from "@/lib/customer";
 import { advanceForTravellers } from "@/lib/customer-spec";
 import { AdminTripDesk } from "@/components/customer/CustomerTrip";
+import { AdminReviewsOverview, AdminSupportDesk } from "@/components/customer/CustomerSupport";
 
 interface LineDraft {
   label: string;
@@ -328,6 +329,7 @@ export function CustomerAdminTab() {
         ))}
       </div>
 
+      <AdminReviewsOverview />
       <div className="capp-admin-grid">
         <div className="capp-form">
           {visible.length === 0 ? (
@@ -428,6 +430,10 @@ export function CustomerAdminTab() {
                     ({lines.filter((l) => l.quote_id === q.id).length} lines)
                   </p>
                 ))}
+            </section>
+
+            <section className="capp-card capp-form">
+              <AdminSupportDesk request={selected} />
             </section>
 
             {["received", "under_review", "quoted", "declined", "expired"].includes(
