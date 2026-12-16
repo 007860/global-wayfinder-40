@@ -6,11 +6,23 @@ import {
   customerDb,
   SERVICES,
   STATUS_LABEL,
+  DOC_LABEL,
+  docTypesFor,
   formatPKR,
   friendlyCustomerError,
   fetchRequestDetail,
+  fetchDocuments,
+  fetchPaymentClaims,
+  fetchLedger,
+  fetchReceipts,
+  signedDocumentUrl,
+  verifiedTotal,
+  type CustomerDocument,
+  type CustomerReceipt,
   type CustomerRequest,
   type CustomerQuote,
+  type LedgerEntry,
+  type PaymentClaim,
   type QuoteLine,
   type RequestTraveller,
 } from "@/lib/customer";
@@ -48,6 +60,15 @@ export function CustomerAdminTab() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [filter, setFilter] = useState<string>("all");
+  const [documents, setDocuments] = useState<CustomerDocument[]>([]);
+  const [claims, setClaims] = useState<PaymentClaim[]>([]);
+  const [ledger, setLedger] = useState<LedgerEntry[]>([]);
+  const [receipts, setReceipts] = useState<CustomerReceipt[]>([]);
+  const [docReasons, setDocReasons] = useState<Record<string, string>>({});
+  const [bankMatch, setBankMatch] = useState<Record<string, { amount: string; reference: string }>>(
+    {},
+  );
+  const [rejectReasons, setRejectReasons] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
     const { data, error: err } = await customerDb
@@ -96,6 +117,25 @@ export function CustomerAdminTab() {
       setTravellers(d.travellers);
       setQuotes(d.quotes);
       setLines(d.lines);
+      // Slice 2 desks; empty until slice2 SQL is applied (honest error below).
+      const [docs, cls, led, rec] = await Promise.all([
+        fetchDocuments(r.id),
+        fetchPaymentClaims(r.id),
+        fetchLedger(r.id),
+        fetchReceipts(r.id),
+      ]).catch(
+        () =>
+          [[], [], [], []] as [
+            CustomerDocument[],
+            PaymentClaim[],
+            LedgerEntry[],
+            CustomerReceipt[],
+          ],
+      );
+      setDocuments(docs);
+      setClaims(cls);
+      setLedger(led);
+      setReceipts(rec);
     } catch (e) {
       setError(friendlyCustomerError(e, "Request details could not be loaded."));
     }
@@ -173,7 +213,76 @@ export function CustomerAdminTab() {
     await open({ ...selected, status: "quoted" });
   }
 
+  async function reviewDocument(doc: CustomerDocument, decision: "verified" | "needs_fix") {
+    if (!selected) return;
+    setBusy(true);
+    setError(null);
+    const { error: err } = await customerDb.rpc("admin_review_document", {
+      p_document_id: doc.id,
+      p_decision: decision,
+      p_reason: decision === "needs_fix" ? (docReasons[doc.id] ?? "").trim() : null,
+    });
+    setBusy(false);
+    if (err) {
+      setError(friendlyCustomerError(err, "Document review could not be saved."));
+      return;
+    }
+    setNotice(
+      decision === "verified" ? "Document verified." : "Customer asked to fix the document.",
+    );
+    await load();
+    await open(selected);
+  }
+
+  async function viewDocument(doc: CustomerDocument) {
+    if (!doc.storage_path) return;
+    try {
+      window.open(await signedDocumentUrl(doc.storage_path), "_blank", "noopener");
+    } catch {
+      setError("Document could not be opened. Signed link expires in 2 minutes — try again.");
+    }
+  }
+
+  async function verifyPayment(claim: PaymentClaim) {
+    if (!selected) return;
+    const match = bankMatch[claim.id] ?? { amount: String(claim.amount_pkr), reference: "" };
+    setBusy(true);
+    setError(null);
+    const { error: err } = await customerDb.rpc("admin_verify_payment", {
+      p_claim_id: claim.id,
+      p_bank_amount_pkr: Number(match.amount),
+      p_bank_reference: match.reference.trim(),
+    });
+    setBusy(false);
+    if (err) {
+      setError(friendlyCustomerError(err, "Payment could not be verified."));
+      return;
+    }
+    setNotice(`Payment verified for ${selected.reference}. Ledger entry and receipt created.`);
+    await load();
+    await open(selected);
+  }
+
+  async function rejectPayment(claim: PaymentClaim) {
+    if (!selected) return;
+    setBusy(true);
+    setError(null);
+    const { error: err } = await customerDb.rpc("admin_reject_payment", {
+      p_claim_id: claim.id,
+      p_reason: (rejectReasons[claim.id] ?? "").trim(),
+    });
+    setBusy(false);
+    if (err) {
+      setError(friendlyCustomerError(err, "Payment claim could not be rejected."));
+      return;
+    }
+    setNotice("Payment claim rejected — customer sees the reason in the app.");
+    await load();
+    await open(selected);
+  }
+
   const visible = filter === "all" ? requests : requests.filter((r) => r.status === filter);
+  const acceptedQuote = quotes.find((q) => q.status === "accepted");
 
   return (
     <div className="capp-admin">
@@ -194,7 +303,17 @@ export function CustomerAdminTab() {
         </p>
       ) : null}
       <div className="capp-filter-row" role="tablist" aria-label="Filter by status">
-        {["all", "received", "under_review", "quoted", "accepted", "declined"].map((f) => (
+        {[
+          "all",
+          "received",
+          "under_review",
+          "quoted",
+          "documents_pending",
+          "documents_submitted",
+          "advance_pending",
+          "advance_paid",
+          "declined",
+        ].map((f) => (
           <button
             key={f}
             role="tab"
@@ -310,7 +429,9 @@ export function CustomerAdminTab() {
                 ))}
             </section>
 
-            {selected.status !== "accepted" && selected.status !== "cancelled" ? (
+            {["received", "under_review", "quoted", "declined", "expired"].includes(
+              selected.status,
+            ) ? (
               <section className="capp-card capp-form">
                 <h3 className="capp-h2">Quote builder</h3>
                 {draftLines.map((l, i) => (
@@ -481,6 +602,249 @@ export function CustomerAdminTab() {
                   {busy ? "Sending…" : "Send Quote to Customer"}
                 </button>
               </section>
+            ) : null}
+
+            {acceptedQuote ? (
+              <>
+                <section className="capp-card capp-form">
+                  <h3 className="capp-h2">Documents desk</h3>
+                  {travellers.map((t) => (
+                    <div key={t.id} className="capp-doc-traveller">
+                      <h3>
+                        {t.full_name} <small>· {t.relation}</small>
+                      </h3>
+                      {docTypesFor(selected.service_type, t.relation).map((d) => {
+                        const doc = documents.find(
+                          (x) => x.traveller_id === t.id && x.doc_type === d,
+                        );
+                        return (
+                          <div className="capp-doc-row" key={d}>
+                            <div className="capp-row-between">
+                              <strong>{DOC_LABEL[d]}</strong>
+                              {!doc || doc.status === "pending" ? (
+                                <span className="capp-chip capp-chip-gold">Not Uploaded</span>
+                              ) : doc.status === "uploaded" ? (
+                                <span className="capp-chip capp-chip-gold">Checking</span>
+                              ) : doc.status === "verified" ? (
+                                <span className="capp-chip capp-chip-green">Verified</span>
+                              ) : (
+                                <span className="capp-chip capp-chip-red">Fix Needed</span>
+                              )}
+                            </div>
+                            {doc?.storage_path ? (
+                              <>
+                                <small className="capp-doc-hint">
+                                  {doc.file_name ?? "Uploaded file"} · link opens for 2 minutes
+                                </small>
+                                <div className="capp-doc-actions">
+                                  <button
+                                    type="button"
+                                    className="capp-btn-outline capp-btn-small"
+                                    onClick={() => void viewDocument(doc)}
+                                  >
+                                    View / Download
+                                  </button>
+                                  {doc.status !== "verified" ? (
+                                    <button
+                                      type="button"
+                                      className="capp-btn-primary capp-btn-small"
+                                      disabled={busy}
+                                      onClick={() => void reviewDocument(doc, "verified")}
+                                    >
+                                      Verify
+                                    </button>
+                                  ) : null}
+                                </div>
+                                <div className="capp-doc-actions">
+                                  <input
+                                    className="capp-input"
+                                    placeholder="Fix reason (customer sees this)"
+                                    maxLength={1000}
+                                    value={docReasons[doc.id] ?? ""}
+                                    onChange={(e) =>
+                                      setDocReasons((prev) => ({
+                                        ...prev,
+                                        [doc.id]: e.target.value,
+                                      }))
+                                    }
+                                  />
+                                  <button
+                                    type="button"
+                                    className="capp-btn-outline capp-btn-small"
+                                    disabled={busy}
+                                    onClick={() => void reviewDocument(doc, "needs_fix")}
+                                  >
+                                    Fix Needed
+                                  </button>
+                                </div>
+                                {doc.review_reason ? (
+                                  <p className="capp-note">Reason sent: {doc.review_reason}</p>
+                                ) : null}
+                              </>
+                            ) : (
+                              <small className="capp-doc-hint">Waiting for customer upload.</small>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ))}
+                </section>
+
+                <section className="capp-card capp-form">
+                  <h3 className="capp-h2">Payments desk</h3>
+                  <div className="capp-totals">
+                    <p>
+                      <span>Advance due ({selected.reference})</span>
+                      <strong>{formatPKR(acceptedQuote.advance_pkr)}</strong>
+                    </p>
+                    <p>
+                      <span>Verified in ledger</span>
+                      <strong>{formatPKR(verifiedTotal(ledger))}</strong>
+                    </p>
+                    <p>
+                      <span>Remaining</span>
+                      <strong>
+                        {formatPKR(
+                          Math.max(0, Number(acceptedQuote.advance_pkr) - verifiedTotal(ledger)),
+                        )}
+                      </strong>
+                    </p>
+                    {selected.advance_hold_until ? (
+                      <p>
+                        <span>Partial hold until</span>
+                        <strong>
+                          {new Date(selected.advance_hold_until).toLocaleString("en-GB", {
+                            dateStyle: "medium",
+                            timeStyle: "short",
+                          })}
+                        </strong>
+                      </p>
+                    ) : null}
+                  </div>
+                  {claims.length === 0 ? (
+                    <p className="capp-muted">No payment claims yet.</p>
+                  ) : null}
+                  {claims.map((c) => (
+                    <div className="capp-doc-row" key={c.id}>
+                      <div className="capp-row-between">
+                        <strong>{formatPKR(c.amount_pkr)}</strong>
+                        {c.status === "verified" ? (
+                          <span className="capp-chip capp-chip-green">Verified</span>
+                        ) : c.status === "rejected" ? (
+                          <span className="capp-chip capp-chip-red">Rejected</span>
+                        ) : (
+                          <span className="capp-chip capp-chip-gold">Claimed — check bank</span>
+                        )}
+                      </div>
+                      <small className="capp-doc-hint">
+                        {c.method === "bank" ? "Bank Transfer" : "Raast"} · Sender {c.sender_name} ·
+                        Txn {c.transaction_ref} · {c.transaction_date}
+                      </small>
+                      {c.review_reason ? <p className="capp-note">{c.review_reason}</p> : null}
+                      {c.status === "claimed" ? (
+                        <>
+                          <p className="capp-hint">
+                            Verify only against the actual bank credit. Amount must match exactly
+                            and narration must carry {selected.reference} or the transaction
+                            reference.
+                          </p>
+                          <div className="capp-grid2">
+                            <label className="capp-field">
+                              <span>Bank credit amount (Rs)</span>
+                              <input
+                                className="capp-input"
+                                type="number"
+                                min={1}
+                                inputMode="numeric"
+                                value={bankMatch[c.id]?.amount ?? String(c.amount_pkr)}
+                                onChange={(e) =>
+                                  setBankMatch((prev) => ({
+                                    ...prev,
+                                    [c.id]: {
+                                      amount: e.target.value,
+                                      reference: prev[c.id]?.reference ?? "",
+                                    },
+                                  }))
+                                }
+                              />
+                            </label>
+                            <label className="capp-field">
+                              <span>Bank narration / reference</span>
+                              <input
+                                className="capp-input"
+                                placeholder={selected.reference}
+                                maxLength={200}
+                                value={bankMatch[c.id]?.reference ?? ""}
+                                onChange={(e) =>
+                                  setBankMatch((prev) => ({
+                                    ...prev,
+                                    [c.id]: {
+                                      amount: prev[c.id]?.amount ?? String(c.amount_pkr),
+                                      reference: e.target.value,
+                                    },
+                                  }))
+                                }
+                              />
+                            </label>
+                          </div>
+                          <button
+                            type="button"
+                            className="capp-btn-primary capp-btn-small"
+                            disabled={busy}
+                            onClick={() => void verifyPayment(c)}
+                          >
+                            Verify Against Bank Credit
+                          </button>
+                          <div className="capp-doc-actions">
+                            <input
+                              className="capp-input"
+                              placeholder="Reject reason (customer sees this)"
+                              maxLength={1000}
+                              value={rejectReasons[c.id] ?? ""}
+                              onChange={(e) =>
+                                setRejectReasons((prev) => ({ ...prev, [c.id]: e.target.value }))
+                              }
+                            />
+                            <button
+                              type="button"
+                              className="capp-btn-outline capp-btn-small"
+                              disabled={busy}
+                              onClick={() => void rejectPayment(c)}
+                            >
+                              Reject
+                            </button>
+                          </div>
+                        </>
+                      ) : null}
+                    </div>
+                  ))}
+                  <h3 className="capp-h3">Ledger (append-only)</h3>
+                  {ledger.length === 0 ? (
+                    <p className="capp-muted">No ledger entries yet.</p>
+                  ) : null}
+                  {ledger.map((e) => (
+                    <p className="capp-note" key={e.id}>
+                      {e.receipt_no} · {e.entry_type} · {formatPKR(e.amount_pkr)} · {e.reference} ·{" "}
+                      {new Date(e.created_at).toLocaleString("en-GB", {
+                        dateStyle: "medium",
+                        timeStyle: "short",
+                      })}
+                    </p>
+                  ))}
+                  {receipts.length ? (
+                    <>
+                      <h3 className="capp-h3">Receipts issued</h3>
+                      {receipts.map((r) => (
+                        <p className="capp-note" key={r.ledger_id}>
+                          {r.receipt_no} · {formatPKR(r.amount_pkr)} · {r.sender_name ?? "—"} ·{" "}
+                          {r.transaction_ref ?? "—"}
+                        </p>
+                      ))}
+                    </>
+                  ) : null}
+                </section>
+              </>
             ) : null}
           </div>
         ) : (

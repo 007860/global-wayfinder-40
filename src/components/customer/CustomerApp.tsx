@@ -32,6 +32,8 @@ import {
   SERVICE_FIELDS,
   STATUS_LABEL,
   TIMELINE,
+  timelineIndex,
+  ACCEPTED_STATUSES,
   CONSENT_TEXT,
   formatPKR,
   friendlyCustomerError,
@@ -49,6 +51,7 @@ import {
   type ServiceType,
 } from "@/lib/customer";
 import { advanceForTravellers } from "@/lib/customer-spec";
+import { DocumentsStep, AdvanceStep } from "@/components/customer/CustomerSteps";
 
 type Tab = "home" | "new" | "requests" | "profile";
 const SERVICE_ICONS: Record<ServiceType, typeof Plane> = {
@@ -86,7 +89,7 @@ function Steps({ current }: { current: number }) {
 
 function StatusChip({ status }: { status: CustomerRequest["status"] }) {
   const tone =
-    status === "accepted"
+    status === "advance_paid" || status === "documents_submitted"
       ? "green"
       : status === "declined" || status === "cancelled" || status === "expired"
         ? "red"
@@ -95,21 +98,14 @@ function StatusChip({ status }: { status: CustomerRequest["status"] }) {
 }
 
 function Timeline({ status }: { status: CustomerRequest["status"] }) {
-  const idx =
-    status === "declined" || status === "expired" || status === "cancelled"
-      ? 2
-      : TIMELINE.indexOf(status);
+  const idx = timelineIndex(status);
+  const doneThrough = status === "advance_paid" ? TIMELINE.length : idx;
   return (
     <ol className="capp-timeline" aria-label="Request progress">
-      {TIMELINE.map((s, i) => (
-        <li
-          key={s}
-          className={
-            i < idx || (status === "accepted" && i <= idx) ? "done" : i === idx ? "now" : ""
-          }
-        >
-          <span>{i < idx || status === "accepted" ? <Check size={13} /> : i + 1}</span>
-          {STATUS_LABEL[s]}
+      {TIMELINE.map((step, i) => (
+        <li key={step.label} className={i < doneThrough ? "done" : i === idx ? "now" : ""}>
+          <span>{i < doneThrough ? <Check size={13} /> : i + 1}</span>
+          {step.label}
         </li>
       ))}
     </ol>
@@ -859,7 +855,7 @@ function QuoteView({
 
         {quote.status === "accepted" ? (
           <Alert kind="success">
-            Quote accepted. Next step: document upload — our team will guide you here in the app.
+            Quote accepted. Next steps are below: upload documents, then pay the advance.
           </Alert>
         ) : null}
         {quote.status === "declined" ? (
@@ -915,10 +911,12 @@ function QuoteView({
 /* ---------------- Request detail --------------------------------------- */
 function RequestDetail({
   request,
+  userId,
   onBack,
   onChanged,
 }: {
   request: CustomerRequest;
+  userId: string;
   onBack: () => void;
   onChanged: () => void;
 }) {
@@ -997,6 +995,17 @@ function RequestDetail({
             onChanged();
           }}
         />
+      ) : null}
+      {ACCEPTED_STATUSES.includes(request.status) && latest?.status === "accepted" ? (
+        <>
+          <DocumentsStep
+            request={request}
+            travellers={travellers}
+            userId={userId}
+            onChanged={onChanged}
+          />
+          <AdvanceStep request={request} quote={latest} onChanged={onChanged} />
+        </>
       ) : null}
     </div>
   );
@@ -1232,6 +1241,7 @@ export function CustomerApp() {
           ) : selected ? (
             <RequestDetail
               request={selected}
+              userId={user?.id ?? ""}
               onBack={() => setSelected(null)}
               onChanged={() => void refreshRequests()}
             />
