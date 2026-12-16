@@ -43,7 +43,7 @@ export function CountryModal({ sourceType, onClose }: Props) {
               <p className="text-xs tracking-[0.3em] text-gold mb-2">STEP 1 OF 2</p>
               <h2 className="font-display text-[29px] leading-tight sm:text-[35px]">{heading}</h2>
               <p className="text-muted-foreground mt-2 text-sm">
-                Choose a country — our consultant will reach you within hours.
+                Choose a country — our consultant will reply during office hours (Mon–Fri 10 AM–7 PM, Sat 10 AM–5 PM).
               </p>
             </div>
 

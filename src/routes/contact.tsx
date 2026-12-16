@@ -45,7 +45,7 @@ const LOCAL_BUSINESS_LD = {
   "@type": ["TravelAgency", "LocalBusiness"],
   name: BRAND_NAME,
   description:
-    "Lahore-based premium travel and visa consultancy serving Pakistani travellers with embassy-grade visa appointments, Gulf medical bookings, flight reservations, hotel reservations and study-abroad guidance.",
+    "Lahore-based premium travel and visa consultancy serving Pakistani travellers with visa appointment guidance, Gulf medical bookings, flight reservations, hotel reservations and study-abroad guidance.",
   url: `${SITE_URL}/contact`,
   telephone: "+92 343 4762264",
   email: LEAD_EMAIL,

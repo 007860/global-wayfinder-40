@@ -41,7 +41,7 @@ export function SocialIcons({
   iconClassName?: string;
 }) {
   return (
-    <div className={cn("social-icons flex items-center gap-3", className)}>
+    <div className={cn("social-icons flex flex-wrap items-center gap-2 min-[420px]:gap-3", className)}>
       {SOCIALS.map(({ name, href, Icon }) => (
         <a
           key={name}

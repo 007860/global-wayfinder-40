@@ -53,14 +53,33 @@ self.addEventListener("notificationclick", (event) => {
   const targetUrl = safeNotificationUrl(
     event.notification.data && event.notification.data.url,
   );
+  const targetPath = new URL(targetUrl, self.location.origin).pathname;
   event.waitUntil(
     self.clients
       .matchAll({ type: "window", includeUncontrolled: true })
       .then((clientList) => {
-        for (const client of clientList) {
-          const clientUrl = new URL(client.url);
-          if (clientUrl.origin === self.location.origin && "focus" in client) {
-            if ("navigate" in client && clientUrl.pathname !== targetUrl) {
+        const sameOrigin = clientList.filter((client) => {
+          try {
+            return new URL(client.url).origin === self.location.origin;
+          } catch {
+            return false;
+          }
+        });
+        // Already on the target page (e.g. /b2b typing a requirement, or
+        // /b2b/admin): focus + tell the page to switch tab in-app.
+        // A full navigate here would reload and wipe half-typed forms
+        // (re-audit minor 15) — the old pathname !== targetUrl check
+        // almost always navigated because targetUrl carries ?tab=.
+        const samePage = sameOrigin.find(
+          (client) => new URL(client.url).pathname === targetPath,
+        );
+        if (samePage && "focus" in samePage) {
+          samePage.postMessage({ type: "b2b-notification-click", url: targetUrl });
+          return samePage.focus();
+        }
+        for (const client of sameOrigin) {
+          if ("focus" in client) {
+            if ("navigate" in client) {
               client.navigate(targetUrl).catch(() => undefined);
             }
             return client.focus();

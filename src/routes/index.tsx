@@ -5,11 +5,10 @@ import { Hero } from "@/components/Hero";
 import { SiteFooter } from "@/components/SiteFooter";
 import { PortalSections } from "@/components/PortalSections";
 import { SITE_URL, LOGO_URL, faqLd, jsonScript } from "@/lib/seo";
-import heroImage from "@/assets/travel-istanbul.jpg";
 
-const TITLE = "AL BAHR HORIZON TRAVELS AND CONSULTANTS — Umrah, Visas & Travel Agency in Lahore, Pakistan";
+const TITLE = "Umrah, Visas & Travel Agency in Lahore | AL BAHR HORIZON";
 const DESC =
-  "Umrah packages from Lahore & Karachi, visit visas, GAMCA/Wafid medical appointments, jobs abroad and study in Germany — trusted Lahore travel agency serving travellers across Pakistan. WhatsApp +92 343 4762264.";
+  "Umrah packages, visit visas, GAMCA/Wafid medical appointments, jobs abroad and study in Germany from our Lahore office. WhatsApp +92 343 4762264.";
 
 const HOME_FAQS = [
   {
@@ -52,11 +51,10 @@ export const Route = createFileRoute("/")({
       { name: "twitter:description", content: DESC },
       { name: "twitter:image", content: LOGO_URL },
     ],
-    links: [
-      { rel: "canonical", href: `${SITE_URL}/` },
-      // Preload the LCP hero only — below-fold images stay lazy.
-      { rel: "preload", as: "image", href: heroImage, fetchPriority: "high" },
-    ],
+    // No manual hero preload: the framework already preloads the
+    // fetchPriority="high" hero <img>, and the manual tag duplicated it
+    // (re-audit P3 — 4 image preloads competed on the home page).
+    links: [{ rel: "canonical", href: `${SITE_URL}/` }],
     scripts: jsonScript(faqLd(HOME_FAQS)),
   }),
 });

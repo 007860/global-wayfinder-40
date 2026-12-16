@@ -76,12 +76,12 @@ export const STUDY_DESTINATIONS: StudyDestination[] = [
       "Professor outreach, CSC filing, and X1 visa handling for Bachelor's, Master's and PhD applicants from Pakistan.",
     metaTitle: "Study in China from Pakistan | Fully Funded CSC & Provincial Scholarships",
     metaDescription:
-      "Fully funded CSC and provincial government scholarships in China: 100% tuition waiver, free hostel, RMB 2,500–3,500 monthly stipend and 98%+ visa approval. Free eligibility assessment from AL BAHR HORIZON TRAVELS AND CONSULTANTS, Lahore.",
+      "Fully funded CSC and provincial government scholarships in China: 100% tuition waiver, free hostel, RMB 2,500–3,500 monthly stipend, with guided X1 student visa filing. Free eligibility assessment from AL BAHR HORIZON TRAVELS AND CONSULTANTS, Lahore.",
     benefits: [
       { title: "100% Tuition Waiver", detail: "Complete tuition coverage under CSC and provincial awards." },
       { title: "Free University Hostel", detail: "On-campus accommodation provided by the host university." },
       { title: "Monthly Stipend", detail: "RMB 2,500 to 3,500 per month depending on degree level." },
-      { title: "98%+ Visa Approval Rate", detail: "Strong, documented success rate on X1 student visas." },
+      { title: "Guided X1 Visa Filing", detail: "Step-by-step X1 student visa file preparation — the visa decision rests with the Chinese embassy/consulate and is not guaranteed." },
     ],
     requirements: [
       "Minimum 2.8+ CGPA in the last qualification",
@@ -217,13 +217,13 @@ export const STUDY_DESTINATIONS: StudyDestination[] = [
       "Fully funded government scholarships or affordable private university placements, with clean visa filing at Anatolia.",
     metaTitle: "Study in Turkey from Pakistan | Türkiye Bursları Scholarship & Universities",
     metaDescription:
-      "Study in Turkey with Türkiye Bursları scholarships or top private universities: monthly allowance, health insurance, affordable tuition and no strict bank statement issues. Free assessment from AL BAHR HORIZON TRAVELS AND CONSULTANTS, Lahore.",
+      "Study in Turkey with Türkiye Bursları scholarships or top private universities: monthly allowance, health insurance, affordable tuition and guided financial-document preparation. Free assessment from AL BAHR HORIZON TRAVELS AND CONSULTANTS, Lahore.",
     benefits: [
       { title: "Fully Funded Scholarship Options", detail: "Türkiye Bursları covers tuition, housing and stipend." },
       { title: "Affordable Tuition", detail: "Competitive private university fees for self-funded students." },
       { title: "Monthly Allowance", detail: "Regular living stipend for scholarship holders." },
       { title: "Health Insurance", detail: "State health coverage during your studies." },
-      { title: "No Strict Bank Statement Issues", detail: "Relaxed financial documentation compared to Europe." },
+      { title: "Financial Documentation Guidance", detail: "We confirm the financial documents your university and visa application require before you apply." },
     ],
     requirements: [
       "Minimum 70% for BS / 75% for Master's or MPhil",
@@ -248,8 +248,8 @@ export const STUDY_DESTINATIONS: StudyDestination[] = [
         a: "Minimum 70% for BS and 75% for Master's or MPhil, plus an English MOI letter or IELTS.",
       },
       {
-        q: "Can I study in Turkey without a big bank statement?",
-        a: "Yes — Turkey has no strict bank statement issues compared to Europe, and affordable private universities are also available.",
+        q: "What financial documents do I need to study in Turkey?",
+        a: "Financial document requirements depend on the university and scholarship. We confirm exactly what your application needs before you apply; affordable private universities are also available.",
       },
     ],
   },

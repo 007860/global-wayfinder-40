@@ -48,19 +48,27 @@ export const Route = createFileRoute("/privacy")({
 const SECTIONS: { heading: string; body: string }[] = [
   {
     heading: "What we collect",
-    body: "When you enquire about a visa, Umrah package, ticket, hotel or other service, we collect only the details needed to help you: your name, phone number, email address, and the travel details you share with us (such as destination, travel dates and passport information). If you contact us through a form on this website, by email, or by WhatsApp, we receive the information you send in that message. We do not collect payment card details through this website.",
+    body: "When you enquire about a visa, Umrah package, ticket, hotel, job, study programme or other service, we collect only the details needed to help you: your name, phone/WhatsApp number, email address, city, and the travel details you share (such as destination, travel dates, passport number and expiry, and visa details). For some services we may also ask for copies of your CNIC, passport bio page, photographs, bank statement or other supporting documents — usually sent by you on WhatsApp or email. B2B partner agents additionally provide agency details and business documents (for example NTN or licence copies) when they register. We do not collect payment card details through this website.",
+  },
+  {
+    heading: "Passport photos and MRZ check on this website",
+    body: "If a form on this website asks you to choose a passport bio-page photo, the photo is only previewed and checked in your own browser — it is not uploaded to our server by that form, and our consultant will ask for the copy on WhatsApp if it is needed. The optional MRZ (machine-readable zone) check also runs in your browser: it verifies the ICAO check digits to confirm the passport format, and the result (not the photo) may be included with your enquiry. This is not a NADRA or government database check.",
   },
   {
     heading: "How we use your information",
-    body: "We use your information to answer your enquiry, prepare quotations, make bookings with airlines, hotels and embassies on your behalf, and to keep you updated about your application or booking. We do not sell, rent or share your personal information for marketing by other companies. We only share details with the airlines, hotels, embassies and service providers that need them to fulfil the service you asked for.",
+    body: "We use your information to answer your enquiry, prepare quotations, make bookings and applications with airlines, hotels, embassies, operators and other providers on your behalf, and to keep you updated about your application or booking. We do not sell, rent or share your personal information for marketing by other companies. We only share details with the providers that need them to fulfil the service you asked for, and partner/operator details are shared with you in the written quotation before payment.",
+  },
+  {
+    heading: "Service providers that process your data for us",
+    body: "This website is hosted on Vercel. Enquiry and B2B portal data (such as lead records, partner accounts, rates and requests) is stored in a Supabase database. When you submit a form, the details are emailed to our office inbox through Google Gmail (delivered via the Lovable connector gateway), so the email — including any passport number you entered — is stored in that Gmail mailbox. Homepage and B2B inquiry details (name, phone, city, service and destination) may also be forwarded to Make (make.com), an automation service we use to route leads, when that forwarding is switched on. These providers process data only to run these services for us and under their own privacy policies.",
   },
   {
     heading: "WhatsApp and email messages",
-    body: "Most of our customers reach us on WhatsApp. Messages you send us on WhatsApp are handled under WhatsApp's own privacy policy as well as this one, and we use them only for your enquiry and booking. Our business email is albahrtravelconsultants@gmail.com. Please do not send passwords or one-time codes to us by any channel.",
+    body: "Most of our customers reach us on WhatsApp. Messages and document copies you send us on WhatsApp are handled under WhatsApp's (Meta's) own privacy policy as well as this one, and we use them only for your enquiry and booking. Our business email is albahrtravelconsultants@gmail.com. Please do not send passwords or one-time codes to us by any channel.",
   },
   {
-    heading: "Cookies and analytics",
-    body: "This website may use cookies and basic analytics to understand how visitors use the site — for example, which pages are visited most — so we can improve it. Analytics data is collected in aggregate form and does not identify you personally. You can block cookies in your browser settings; the site will still work.",
+    heading: "Cookies, local storage and analytics",
+    body: "This website uses basic visit counting and the storage needed to keep B2B partner users signed in. We do not use advertising trackers. You can block cookies in your browser settings; public pages will still work, though B2B sign-in may not.",
   },
   {
     heading: "Third-party links",

@@ -10,11 +10,17 @@
 //    for up to 7 days (cap 336 = 7 days × 48/day), until seen.
 //    Cancelled/completed requests and non-approved agents are skipped.
 //
-// Immediate modes are throttled per request (M2): a replay within the
-// cooldown window is skipped, the reminder count is never reset by an
-// immediate send, the agent must be approved, and quote mode verifies a
-// quote actually exists. Failures are logged and never stamp
-// last_notified / consume a reminder unless a push was actually sent (M7).
+// Immediate modes are throttled (M2 + re-audit B7): an immediate send is
+// only allowed shortly after the request/quote was created, at most once
+// per reminder interval per request, and (for new_request) at most a few
+// times per agent in a rolling window — so an approved/compromised agent
+// cannot re-push the admin every minute until seen; the 30-minute cron
+// reminder is the only repeater. The slot is claimed with a conditional
+// UPDATE before sending, so concurrent replays cannot both pass. The
+// reminder count is never reset by an immediate send, the agent must be
+// approved, and quote mode verifies a quote actually exists. Failures are
+// logged and the claimed slot is released unless a push was actually
+// sent (M7), so a failed attempt does not consume a reminder.
 //
 // Auth: header `x-cron-secret` (cron; may run any mode) OR a signed-in
 // user's Supabase JWT (immediate modes only, scoped: approved agents may
@@ -30,15 +36,44 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { sendNotification, setVapidDetails } from "web-push";
 import { VAPID_PUBLIC_KEY as VAPID_PUBLIC_KEY_FALLBACK } from "./vapid";
 import { timingSafeEqual } from "node:crypto";
+import {
+  clientIpFromRequest,
+  rateLimit,
+  rateLimitExceeded,
+} from "./rate-limit.server";
 
 const REMINDER_INTERVAL_MS = 30 * 60 * 1000;
 const REMINDER_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 // 7 days at one reminder per 30 minutes — reminders continue until seen
 // for the whole window instead of stopping after ~24h (M6).
 const REMINDER_CAP = 336;
-// Per-request cooldown for immediate (non-reminder) sends (M2).
-const IMMEDIATE_COOLDOWN_MS = 60 * 1000;
+// Per-request cooldown for immediate (non-reminder) sends (B7): the same
+// 30 minutes as reminders. A fresh quote resets agent_last_notified_at in
+// the admin save path, so a genuinely new quote still pushes at once.
+const IMMEDIATE_COOLDOWN_MS = REMINDER_INTERVAL_MS;
+// Immediate sends only make sense right after creation (B7). Older
+// requests/quotes are covered by the cron reminders, never by replaying
+// the immediate endpoint.
+const IMMEDIATE_WINDOW_MS = 10 * 60 * 1000;
+// Per-agent cap on immediate new_request pushes (B7): one agent creating
+// many requirements at once must not flood admin devices. Requests over
+// the cap still get their cron reminder.
+const AGENT_IMMEDIATE_CAP = 5;
+const AGENT_IMMEDIATE_WINDOW_MS = 10 * 60 * 1000;
+// Per-agent cap per cron run, so a backlog/flood drains a few at a time
+// instead of pushing dozens of reminders in one run.
+const REMINDER_PER_AGENT_PER_RUN = 5;
 const REMINDER_QUERY_LIMIT = 500;
+// HTTP abuse brakes (re-audit S4). Per-instance sliding windows (see
+// rate-limit.server.ts): blunts floods and cron-secret/JWT guessing
+// without touching legit traffic — cron runs every 5-10 min and each
+// immediate send is one small POST per request/quote.
+const NOTIFY_WINDOW_MS = 60 * 1000;
+const MAX_NOTIFY_PER_IP_PER_MINUTE = 60;
+const AUTH_FAILURE_WINDOW_MS = 10 * 60 * 1000;
+const MAX_AUTH_FAILURES_PER_IP = 20;
+// Bodies are {type, requestId} only; anything larger is not a real call.
+const MAX_BODY_BYTES = 4096;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = SupabaseClient<any, "public", any>;
@@ -92,11 +127,19 @@ const REQUEST_SELECT =
   "admin_last_notified_at, agent_last_notified_at, admin_reminder_count, " +
   "agent_reminder_count, agent:b2b_agents!inner(id, user_id, agency_name, role, status)";
 
-function json(body: Record<string, unknown>, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json" },
-  });
+function json(
+  body: Record<string, unknown>,
+  status = 200,
+  retryAfterSeconds = 0,
+): Response {
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    "Cache-Control": "no-store",
+  };
+  if (retryAfterSeconds > 0) {
+    headers["Retry-After"] = String(retryAfterSeconds);
+  }
+  return new Response(JSON.stringify(body), { status, headers });
 }
 
 function logError(context: string, error: unknown): void {
@@ -242,35 +285,130 @@ function isDeadRequest(request: RequestRow): boolean {
   return request.status === "cancelled" || request.status === "completed";
 }
 
+function ageMs(iso: string | null): number | null {
+  if (!iso) return null;
+  const ms = Date.now() - new Date(iso).getTime();
+  return Number.isNaN(ms) ? null : ms;
+}
+
+type NotifySide = "admin" | "agent";
+
+function lastNotifiedColumn(side: NotifySide): string {
+  return side === "admin" ? "admin_last_notified_at" : "agent_last_notified_at";
+}
+
+function lastNotifiedValue(request: RequestRow, side: NotifySide): string | null {
+  return side === "admin"
+    ? request.admin_last_notified_at
+    : request.agent_last_notified_at;
+}
+
 /**
- * Stamp last_notified (and consume one reminder) ONLY after at least one
- * push was actually delivered (M7). Immediate sends never reset the
- * reminder count (M2) — a fresh quote resets it in the admin save path.
+ * Atomically claim the right to push for this request/side (B7): set
+ * last_notified = now only if it is still null or older than the
+ * cooldown. Two concurrent replays cannot both claim — the loser's
+ * conditional UPDATE matches 0 rows. Returns the claim timestamp, or
+ * null when throttled. Throws on DB error (caller returns generic 500).
  */
-async function stampNotified(
+async function claimNotifySlot(
   db: Db,
   request: RequestRow,
-  side: "admin" | "agent",
+  side: NotifySide,
+): Promise<string | null> {
+  const column = lastNotifiedColumn(side);
+  const claimedAt = new Date().toISOString();
+  const cutoff = new Date(Date.now() - IMMEDIATE_COOLDOWN_MS).toISOString();
+  // Two conditional updates (null first, then stale) instead of an .or()
+  // filter — each is atomic, and a fresh claim is never < cutoff, so the
+  // second update cannot steal a slot the first one just took.
+  const first = await db
+    .from("b2b_requests")
+    .update({ [column]: claimedAt })
+    .eq("id", request.id)
+    .is(column, null)
+    .select("id");
+  if (first.error) {
+    logError(`claim ${side} notify slot failed`, first.error);
+    throw new Error("db_error");
+  }
+  if (first.data && first.data.length > 0) return claimedAt;
+  const second = await db
+    .from("b2b_requests")
+    .update({ [column]: claimedAt })
+    .eq("id", request.id)
+    .lt(column, cutoff)
+    .select("id");
+  if (second.error) {
+    logError(`claim ${side} notify slot failed`, second.error);
+    throw new Error("db_error");
+  }
+  return second.data && second.data.length > 0 ? claimedAt : null;
+}
+
+/**
+ * Finish a claimed slot (M7): if nothing was actually delivered, release
+ * the claim (restore the previous stamp) so the cron reminder is not
+ * consumed; if a reminder was delivered, consume one reminder. Immediate
+ * sends never reset/increment the reminder count (M2) — a fresh quote
+ * resets it in the admin save path.
+ */
+async function finishNotifySlot(
+  db: Db,
+  request: RequestRow,
+  side: NotifySide,
+  claimedAt: string,
   reminder: boolean,
   sent: number,
 ): Promise<void> {
-  if (sent <= 0) return;
-  const patch: Record<string, unknown> =
-    side === "admin"
-      ? { admin_last_notified_at: new Date().toISOString() }
-      : { agent_last_notified_at: new Date().toISOString() };
-  if (reminder) {
-    if (side === "admin") {
-      patch.admin_reminder_count = request.admin_reminder_count + 1;
-    } else {
-      patch.agent_reminder_count = request.agent_reminder_count + 1;
-    }
+  const column = lastNotifiedColumn(side);
+  if (sent <= 0) {
+    const { error } = await db
+      .from("b2b_requests")
+      .update({ [column]: lastNotifiedValue(request, side) })
+      .eq("id", request.id)
+      .eq(column, claimedAt);
+    if (error) logError(`release ${side} notify slot failed`, error);
+    return;
   }
+  if (!reminder) return;
+  const countColumn =
+    side === "admin" ? "admin_reminder_count" : "agent_reminder_count";
+  const nextCount =
+    (side === "admin"
+      ? request.admin_reminder_count
+      : request.agent_reminder_count) + 1;
   const { error } = await db
     .from("b2b_requests")
-    .update(patch)
-    .eq("id", request.id);
-  if (error) logError(`stamp ${side} notified failed`, error);
+    .update({ [countColumn]: nextCount })
+    .eq("id", request.id)
+    .eq(column, claimedAt);
+  if (error) logError(`stamp ${side} reminder count failed`, error);
+}
+
+/**
+ * How many of this agent's other requests pushed the admin inside the
+ * rolling window (B7 per-agent cap). Returns null on DB error — the
+ * caller fails closed for immediate sends (cron reminders still cover
+ * the request), never open.
+ */
+async function agentRecentAdminPushes(
+  db: Db,
+  request: RequestRow,
+): Promise<number | null> {
+  const windowStart = new Date(
+    Date.now() - AGENT_IMMEDIATE_WINDOW_MS,
+  ).toISOString();
+  const { count, error } = await db
+    .from("b2b_requests")
+    .select("id", { count: "exact", head: true })
+    .eq("agent_id", request.agent_id)
+    .neq("id", request.id)
+    .gte("admin_last_notified_at", windowStart);
+  if (error) {
+    logError("per-agent notify cap check failed", error);
+    return null;
+  }
+  return count ?? 0;
 }
 
 async function notifyAdminsNewRequest(
@@ -283,16 +421,27 @@ async function notifyAdminsNewRequest(
   if (request.agent?.status !== "approved") {
     return { skipped: "agent_not_approved" };
   }
-  if (!reminder && request.admin_last_notified_at) {
-    const sinceLast =
-      Date.now() - new Date(request.admin_last_notified_at).getTime();
-    if (sinceLast < IMMEDIATE_COOLDOWN_MS) return { skipped: "throttled" };
+  if (!reminder) {
+    // B7: immediate pushes only right after creation, and only a few per
+    // agent per window. Anything older / over the cap is left to the
+    // 30-minute cron reminder — replaying this endpoint cannot re-push.
+    const createdAge = ageMs(request.created_at);
+    if (createdAge === null || createdAge > IMMEDIATE_WINDOW_MS) {
+      return { skipped: "stale_request" };
+    }
+    const recent = await agentRecentAdminPushes(db, request);
+    if (recent === null || recent >= AGENT_IMMEDIATE_CAP) {
+      return { skipped: "agent_throttled" };
+    }
   }
+  const claimedAt = await claimNotifySlot(db, request, "admin");
+  if (!claimedAt) return { skipped: "throttled" };
   const subscriptions = await adminSubscriptions(db);
   if (subscriptions.length === 0) {
-    // Explicit no-subscription outcome: do not stamp or consume a
-    // reminder, so the cron retries once a device is registered (M7).
+    // Explicit no-subscription outcome: release the claim so no reminder
+    // is consumed and the cron retries once a device is registered (M7).
     logError("new_request: no admin push subscriptions", request.id);
+    await finishNotifySlot(db, request, "admin", claimedAt, reminder, 0);
     return { sent: 0, no_subscriptions: true };
   }
   const result = await sendToSubscriptions(db, subscriptions, {
@@ -303,7 +452,7 @@ async function notifyAdminsNewRequest(
     url: "/b2b/admin?tab=requests",
     tag: `b2b-request-${request.id}`,
   });
-  await stampNotified(db, request, "admin", reminder, result.sent);
+  await finishNotifySlot(db, request, "admin", claimedAt, reminder, result.sent);
   return { ...result };
 }
 
@@ -323,15 +472,27 @@ async function notifyAgentQuote(
     new Date(request.agent_seen_at).getTime() >=
       new Date(request.quoted_at).getTime();
   if (seenAfterQuote) return { skipped: "already_seen" };
-  if (!reminder && request.agent_last_notified_at) {
-    const sinceLast =
-      Date.now() - new Date(request.agent_last_notified_at).getTime();
-    if (sinceLast < IMMEDIATE_COOLDOWN_MS) return { skipped: "throttled" };
+  if (!reminder) {
+    // B7 (quote side): immediate push only right after the quote was
+    // saved. A fresh quote resets agent_last_notified_at in the admin
+    // save path, so the legitimate first push is never blocked; replays
+    // of an old quote fall back to the cron reminder. Legacy rows with
+    // no quoted_at may push once (claim below enforces the cooldown).
+    const quotedAge = ageMs(request.quoted_at);
+    if (quotedAge !== null && quotedAge > IMMEDIATE_WINDOW_MS) {
+      return { skipped: "stale_quote" };
+    }
+    if (quotedAge === null && request.agent_last_notified_at) {
+      return { skipped: "stale_quote" };
+    }
   }
   if (!request.agent?.user_id) return { sent: 0, no_agent: true };
+  const claimedAt = await claimNotifySlot(db, request, "agent");
+  if (!claimedAt) return { skipped: "throttled" };
   const subscriptions = await userSubscriptions(db, request.agent.user_id);
   if (subscriptions.length === 0) {
     logError("quote: agent has no push subscriptions", request.id);
+    await finishNotifySlot(db, request, "agent", claimedAt, reminder, 0);
     return { sent: 0, no_subscriptions: true };
   }
   const result = await sendToSubscriptions(db, subscriptions, {
@@ -342,7 +503,7 @@ async function notifyAgentQuote(
     url: "/b2b?tab=requests",
     tag: `b2b-quote-${request.id}`,
   });
-  await stampNotified(db, request, "agent", reminder, result.sent);
+  await finishNotifySlot(db, request, "agent", claimedAt, reminder, result.sent);
   return { ...result };
 }
 
@@ -366,14 +527,23 @@ async function runReminders(db: Db): Promise<Record<string, unknown>> {
     .order("created_at", { ascending: false })
     .limit(REMINDER_QUERY_LIMIT);
   if (adminQueryError) logError("admin reminders query failed", adminQueryError);
+  const adminRemindersByAgent = new Map<string, number>();
   for (const request of (unseenByAdmin ?? []) as unknown as RequestRow[]) {
     const last = request.admin_last_notified_at
       ? new Date(request.admin_last_notified_at).getTime()
       : 0;
     if (now - last < REMINDER_INTERVAL_MS) continue;
+    // B7: a flood/backlog from one agent drains a few per cron run.
+    if ((adminRemindersByAgent.get(request.agent_id) ?? 0) >= REMINDER_PER_AGENT_PER_RUN) {
+      continue;
+    }
     const result = await notifyAdminsNewRequest(db, request, true);
     if (typeof result.sent === "number" && result.sent > 0) {
       adminReminders += 1;
+      adminRemindersByAgent.set(
+        request.agent_id,
+        (adminRemindersByAgent.get(request.agent_id) ?? 0) + 1,
+      );
     }
   }
 
@@ -388,6 +558,7 @@ async function runReminders(db: Db): Promise<Record<string, unknown>> {
     .order("quoted_at", { ascending: false })
     .limit(REMINDER_QUERY_LIMIT);
   if (agentQueryError) logError("agent reminders query failed", agentQueryError);
+  const agentRemindersByAgent = new Map<string, number>();
   for (const request of (quotedUnseen ?? []) as unknown as RequestRow[]) {
     if (!hasQuote(request)) continue;
     const seenAfterQuote =
@@ -400,9 +571,16 @@ async function runReminders(db: Db): Promise<Record<string, unknown>> {
       ? new Date(request.agent_last_notified_at).getTime()
       : 0;
     if (now - last < REMINDER_INTERVAL_MS) continue;
+    if ((agentRemindersByAgent.get(request.agent_id) ?? 0) >= REMINDER_PER_AGENT_PER_RUN) {
+      continue;
+    }
     const result = await notifyAgentQuote(db, request, true);
     if (typeof result.sent === "number" && result.sent > 0) {
       agentReminders += 1;
+      agentRemindersByAgent.set(
+        request.agent_id,
+        (agentRemindersByAgent.get(request.agent_id) ?? 0) + 1,
+      );
     }
   }
 
@@ -411,6 +589,42 @@ async function runReminders(db: Db): Promise<Record<string, unknown>> {
 
 export async function handleB2BNotify(request: Request): Promise<Response> {
   try {
+    const ip = clientIpFromRequest(request);
+    const overall = rateLimit(
+      `b2b-notify:${ip}`,
+      MAX_NOTIFY_PER_IP_PER_MINUTE,
+      NOTIFY_WINDOW_MS,
+    );
+    if (!overall.allowed) {
+      return json(
+        { ok: false, error: "rate_limited" },
+        429,
+        overall.retryAfterSeconds,
+      );
+    }
+    // Stop spending Supabase auth calls on an IP that keeps failing
+    // auth (JWT / cron-secret guessing). Failures are recorded below;
+    // successful and cron calls are never counted here.
+    const failures = rateLimitExceeded(
+      `b2b-notify-auth-fail:${ip}`,
+      MAX_AUTH_FAILURES_PER_IP,
+      AUTH_FAILURE_WINDOW_MS,
+    );
+    if (!failures.allowed) {
+      return json(
+        { ok: false, error: "rate_limited" },
+        429,
+        failures.retryAfterSeconds,
+      );
+    }
+    const recordAuthFailure = () => {
+      rateLimit(
+        `b2b-notify-auth-fail:${ip}`,
+        MAX_AUTH_FAILURES_PER_IP,
+        AUTH_FAILURE_WINDOW_MS,
+      );
+    };
+
     const { missing, values } = getEnv();
     if (missing.length > 0) {
       // Env var names are server-side diagnostics only — never returned
@@ -419,11 +633,38 @@ export async function handleB2BNotify(request: Request): Promise<Response> {
       return json({ ok: false, error: "server_error" }, 500);
     }
 
-    let body: { type?: string; requestId?: string };
+    // Body-size cap before parsing (re-audit S4): reject on the
+    // declared length first, then on the actual bytes read.
+    const declaredLength = Number(request.headers.get("content-length"));
+    if (Number.isFinite(declaredLength) && declaredLength > MAX_BODY_BYTES) {
+      return json({ ok: false, error: "body_too_large" }, 413);
+    }
+    let body: {
+      type?: string;
+      requestId?: string;
+      company_website?: string;
+      website?: string;
+    };
     try {
-      body = (await request.json()) as { type?: string; requestId?: string };
+      const text = await request.text();
+      if (text.length > MAX_BODY_BYTES) {
+        return json({ ok: false, error: "body_too_large" }, 413);
+      }
+      body = JSON.parse(text) as typeof body;
     } catch {
       return json({ ok: false, error: "invalid_json" }, 400);
+    }
+    // Honeypot: real callers (portal + cron) never send these fields.
+    // A filled honeypot means a bot probing the endpoint — answer with
+    // a bland success and do nothing (no auth call, no push).
+    if (body.company_website?.trim() || body.website?.trim()) {
+      return json({ ok: true, skipped: "honeypot" });
+    }
+    if (
+      body.requestId !== undefined &&
+      (typeof body.requestId !== "string" || body.requestId.length > 64)
+    ) {
+      return json({ ok: false, error: "invalid_request_id" }, 400);
     }
     const type = body.type;
     if (type !== "new_request" && type !== "quote" && type !== "reminders") {
@@ -443,12 +684,18 @@ export async function handleB2BNotify(request: Request): Promise<Response> {
     if (!isCron) {
       const authHeader = request.headers.get("authorization") || "";
       const token = authHeader.replace(/^Bearer\s+/i, "").trim();
-      if (!token) return json({ ok: false, error: "unauthorized" }, 401);
+      if (!token) {
+        recordAuthFailure();
+        return json({ ok: false, error: "unauthorized" }, 401);
+      }
       const {
         data: { user },
         error,
       } = await db.auth.getUser(token);
-      if (error || !user) return json({ ok: false, error: "unauthorized" }, 401);
+      if (error || !user) {
+        recordAuthFailure();
+        return json({ ok: false, error: "unauthorized" }, 401);
+      }
       const { data: agentRow, error: agentError } = await db
         .from("b2b_agents")
         .select("id, user_id, agency_name, role, status")
@@ -459,8 +706,12 @@ export async function handleB2BNotify(request: Request): Promise<Response> {
         return json({ ok: false, error: "server_error" }, 500);
       }
       caller = (agentRow as AgentRow | null) ?? null;
-      if (!caller) return json({ ok: false, error: "not_a_b2b_user" }, 403);
+      if (!caller) {
+        recordAuthFailure();
+        return json({ ok: false, error: "not_a_b2b_user" }, 403);
+      }
       if (caller.status !== "approved") {
+        recordAuthFailure();
         return json({ ok: false, error: "agent_not_approved" }, 403);
       }
     }

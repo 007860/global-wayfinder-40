@@ -2,6 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } fro
 import type { FormEvent, ReactNode } from "react";
 import type { User } from "@supabase/supabase-js";
 import {
+  ArrowLeft,
   BadgeCheck,
   Building2,
   ClipboardList,
@@ -24,7 +25,12 @@ import { supabase } from "@/integrations/supabase/client";
 import { BrandLogo } from "@/components/BrandLogo";
 import { EnableNotifications } from "@/components/b2b/EnableNotifications";
 import { PulseAdminTab } from "@/components/b2b/Pulse";
-import { notifyB2B, playNotificationBeep, signOutB2B } from "@/lib/push";
+import {
+  notifyB2B,
+  onB2BNotificationClick,
+  playNotificationBeep,
+  signOutB2B,
+} from "@/lib/push";
 import {
   B2B_AGENT_STATUS_LABELS,
   B2B_RATE_CATEGORIES,
@@ -66,6 +72,12 @@ import type {
 /* ------------------------------------------------------------------ */
 const B2B_SECTION_STYLE = { display: "block" } as const;
 
+/** Local today as yyyy-mm-dd (rate validity is a local calendar date). */
+function todayLocalISO(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+}
+
 /* ------------------------------------------------------------------ */
 /* Small shared pieces                                                 */
 /* ------------------------------------------------------------------ */
@@ -106,11 +118,41 @@ function Spinner({ label }: { label: string }) {
   );
 }
 
+/** Admin screens: fixed app shell in the installed app (re-audit B3),
+ *  normal website wrap otherwise. */
+function AdminScreen({
+  appMode = false,
+  children,
+}: {
+  appMode?: boolean;
+  children: ReactNode;
+}) {
+  if (appMode) {
+    return (
+      <div className="b2b-app-shell">
+        <header className="b2b-app-topbar">
+          <a className="b2b-app-back" href="/b2b?app=1" aria-label="Back to Partner Portal">
+            <ArrowLeft size={18} aria-hidden="true" /> Portal
+          </a>
+          <div className="b2b-app-topbar-text">
+            <p className="b2b-eyebrow">AL BAHR HORIZON</p>
+            <h1 className="b2b-app-topbar-title">B2B Admin</h1>
+          </div>
+        </header>
+        <main className="b2b-app-scroll b2b-app-scroll-admin b2b-app-scroll-center">
+          <div className="b2b-app-pane-in">{children}</div>
+        </main>
+      </div>
+    );
+  }
+  return <div className="b2b-wrap">{children}</div>;
+}
+
 /* ------------------------------------------------------------------ */
 /* Admin login / access screens                                        */
 /* ------------------------------------------------------------------ */
 
-function AdminLogin() {
+function AdminLogin({ appMode = false }: { appMode?: boolean }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -156,7 +198,7 @@ function AdminLogin() {
   }
 
   return (
-    <div className="b2b-wrap">
+    <AdminScreen appMode={appMode}>
       <section className="b2b-status-screen b2b-admin-login">
         <div className="b2b-logo-plate b2b-logo-plate-sm">
           <BrandLogo />
@@ -210,13 +252,21 @@ function AdminLogin() {
           creates an admin account.
         </p>
       </section>
-    </div>
+    </AdminScreen>
   );
 }
 
-function AccessDenied({ agent, onSignOut }: { agent: B2BAgent; onSignOut: () => void }) {
+function AccessDenied({
+  agent,
+  onSignOut,
+  appMode = false,
+}: {
+  agent: B2BAgent;
+  onSignOut: () => void;
+  appMode?: boolean;
+}) {
   return (
-    <div className="b2b-wrap">
+    <AdminScreen appMode={appMode}>
       <section className="b2b-status-screen">
         <span className="b2b-pill b2b-pill-rejected">
           <ShieldCheck size={14} aria-hidden="true" /> Admin access required
@@ -228,7 +278,7 @@ function AccessDenied({ agent, onSignOut }: { agent: B2BAgent; onSignOut: () => 
           approved Al-Bahr admin accounts.
         </p>
         <div className="b2b-status-actions">
-          <a className="b2b-btn b2b-btn-gold" href="/b2b">
+          <a className="b2b-btn b2b-btn-gold" href={appMode ? "/b2b?app=1" : "/b2b"}>
             Go to Partner Portal
           </a>
           <button type="button" className="b2b-btn b2b-btn-ghost" onClick={onSignOut}>
@@ -236,7 +286,7 @@ function AccessDenied({ agent, onSignOut }: { agent: B2BAgent; onSignOut: () => 
           </button>
         </div>
       </section>
-    </div>
+    </AdminScreen>
   );
 }
 
@@ -509,8 +559,8 @@ function draftToPatch(draft: RateDraft): Record<string, unknown> {
     category: draft.category,
     title: draft.title.trim(),
     subtitle: draft.subtitle.trim() || null,
-    price: price === null || Number.isNaN(price) ? null : price,
-    currency: draft.currency.trim() || "PKR",
+    price: price === null || Number.isNaN(price) || price <= 0 ? null : price,
+    currency: draft.currency.trim().toUpperCase() || "PKR",
     unit_label: draft.unit_label.trim() || null,
     notes: draft.notes.trim() || null,
     sort_order: Number.isNaN(sortOrder) ? 0 : sortOrder,
@@ -591,18 +641,30 @@ function RatesTab({
   function validateRateFields(fields: {
     title: string;
     price: string;
+    currency?: string;
     valid_from: string;
     valid_until: string;
+    is_published?: boolean;
   }): string | null {
     if (!fields.title.trim()) return "Rate title is required.";
     if (fields.price.trim() !== "") {
       const price = Number(fields.price);
-      if (Number.isNaN(price) || price < 0) {
-        return `Price for “${fields.title.trim()}” must be 0 or more, or left blank for “on request”.`;
+      // 0 is not a price (minor 6): agents would see "PKR 0".
+      if (Number.isNaN(price) || price <= 0) {
+        return `Price for “${fields.title.trim()}” must be more than 0, or left blank for “Price on request”.`;
       }
+    }
+    if (fields.currency !== undefined && !/^[A-Za-z]{3}$/.test(fields.currency.trim())) {
+      return `Currency for “${fields.title.trim()}” must be a 3-letter code, e.g. PKR.`;
     }
     if (fields.valid_from && fields.valid_until && fields.valid_until < fields.valid_from) {
       return `“${fields.title.trim()}”: valid-until date cannot be before valid-from date.`;
+    }
+    if (fields.is_published && fields.valid_until) {
+      const today = todayLocalISO();
+      if (fields.valid_until < today) {
+        return `“${fields.title.trim()}” is published but its valid-until date has passed, so agents cannot see it. Extend the date or unpublish it first.`;
+      }
     }
     return null;
   }
@@ -674,6 +736,19 @@ function RatesTab({
   }
 
   async function handleTogglePublish(draft: RateDraft) {
+    // Never flip publish state over unsaved edits (minor 6): the agent
+    // would see the old saved values while the screen shows new ones.
+    if (draft.dirty) {
+      setError(`Save your changes to “${draft.title}” first, then publish/unpublish it.`);
+      return;
+    }
+    if (!draft.is_published) {
+      const validationError = validateRateFields({ ...draft, is_published: true });
+      if (validationError) {
+        setError(validationError);
+        return;
+      }
+    }
     setBusy(true);
     setError(null);
     setNotice(null);
@@ -744,8 +819,8 @@ function RatesTab({
       category: newRate.category,
       title: newRate.title.trim(),
       subtitle: newRate.subtitle.trim() || null,
-      price: price === null || Number.isNaN(price) ? null : price,
-      currency: newRate.currency.trim() || "PKR",
+      price: price === null || Number.isNaN(price) || price <= 0 ? null : price,
+      currency: newRate.currency.trim().toUpperCase() || "PKR",
       unit_label: newRate.unit_label.trim() || null,
       notes: newRate.notes.trim() || null,
       valid_from: newRate.valid_from || null,
@@ -826,19 +901,22 @@ function RatesTab({
               id="b2b-rate-new-price"
               className="b2b-input"
               type="number"
-              min={0}
+              min={1}
               step="any"
               value={newRate.price}
               onChange={(e) => setNewRate((p) => ({ ...p, price: e.target.value }))}
-              placeholder="0"
+              placeholder="Blank = on request"
             />
           </Field>
           <Field label="Currency" htmlFor="b2b-rate-new-currency">
             <input
               id="b2b-rate-new-currency"
               className="b2b-input"
+              maxLength={3}
               value={newRate.currency}
-              onChange={(e) => setNewRate((p) => ({ ...p, currency: e.target.value }))}
+              onChange={(e) =>
+                setNewRate((p) => ({ ...p, currency: e.target.value.toUpperCase() }))
+              }
             />
           </Field>
           <Field label="Unit label" htmlFor="b2b-rate-new-unit">
@@ -962,6 +1040,20 @@ function RatesTab({
                   {draft.is_published ? "Published" : "Draft"}
                 </span>
                 {draft.dirty ? <span className="b2b-pill b2b-pill-quoted">Unsaved changes</span> : null}
+                {draft.is_published &&
+                draft.valid_until &&
+                draft.valid_until < todayLocalISO() ? (
+                  <span className="b2b-pill b2b-pill-rejected">
+                    Expired — agents cannot see this rate
+                  </span>
+                ) : null}
+                {draft.is_published &&
+                draft.valid_from &&
+                draft.valid_from > todayLocalISO() ? (
+                  <span className="b2b-pill b2b-pill-pending">
+                    Starts {formatDate(draft.valid_from)} — not visible yet
+                  </span>
+                ) : null}
                 <span className="b2b-small b2b-muted">
                   {formatPrice(
                     draft.price.trim() === "" ? null : Number(draft.price),
@@ -1009,7 +1101,7 @@ function RatesTab({
                     id={`b2b-rate-price-${draft.id}`}
                     className="b2b-input"
                     type="number"
-                    min={0}
+                    min={1}
                     step="any"
                     value={draft.price}
                     onChange={(e) => updateDraft(draft.id, { price: e.target.value })}
@@ -1019,8 +1111,11 @@ function RatesTab({
                   <input
                     id={`b2b-rate-cur-${draft.id}`}
                     className="b2b-input"
+                    maxLength={3}
                     value={draft.currency}
-                    onChange={(e) => updateDraft(draft.id, { currency: e.target.value })}
+                    onChange={(e) =>
+                      updateDraft(draft.id, { currency: e.target.value.toUpperCase() })
+                    }
                   />
                 </Field>
                 <Field label="Unit label" htmlFor={`b2b-rate-unit-${draft.id}`}>
@@ -1173,14 +1268,48 @@ function RequestsTab({
     const draft = draftFor(request);
     const amount =
       draft.quote_amount.trim() === "" ? null : Number(draft.quote_amount);
-    // Quote validation (M11): no negative/zero amounts, and "Quoted"
-    // requires an amount or a message — never an empty quote.
+    const currency = draft.quote_currency.trim().toUpperCase() || "PKR";
+    const quoteText = draft.quote_text.trim() || null;
+    const hasQuote = Boolean(quoteText) || (amount !== null && amount > 0);
+    // Quote validation (M11 + re-audit minor 5).
     if (amount !== null && (Number.isNaN(amount) || amount <= 0)) {
       setError("Quote amount must be more than 0, or left blank if you are only sending a message.");
       return;
     }
-    if (draft.status === "quoted" && amount === null && !draft.quote_text.trim()) {
-      setError("Enter a quote amount or a quote message before marking this request Quoted.");
+    if (!/^[A-Z]{3}$/.test(currency)) {
+      setError("Quote currency must be a 3-letter code, e.g. PKR, USD or AED.");
+      return;
+    }
+    if (quoteText && quoteText.length > 4000) {
+      setError("Quote message is too long. Please shorten it and try again.");
+      return;
+    }
+    if (
+      (draft.status === "quoted" ||
+        draft.status === "confirmed" ||
+        draft.status === "completed") &&
+      !hasQuote
+    ) {
+      setError(
+        `Enter a quote amount or a quote message before marking this request ${B2B_REQUEST_STATUS_LABELS[draft.status]}.`,
+      );
+      return;
+    }
+    if (draft.status === "pending" && hasQuote) {
+      // A quote left on a pending request would show to the agent with
+      // no quoted status/reminders. Make the admin choose explicitly.
+      setError(
+        "This request still has a quote. Choose Quoted to send it, or clear the quote amount and message to keep it Pending.",
+      );
+      return;
+    }
+    if (
+      (draft.status === "cancelled" || draft.status === "completed") &&
+      draft.status !== request.status &&
+      !window.confirm(
+        `Mark “${request.title}” as ${B2B_REQUEST_STATUS_LABELS[draft.status]}? The agent will see this status in their portal.`,
+      )
+    ) {
       return;
     }
     setBusyId(request.id);
@@ -1189,14 +1318,27 @@ function RequestsTab({
     const patch: Record<string, unknown> = {
       status: draft.status,
       quote_amount: amount === null || Number.isNaN(amount) ? null : amount,
-      quote_currency: draft.quote_currency.trim() || "PKR",
-      quote_text: draft.quote_text.trim() || null,
+      quote_currency: currency,
+      quote_text: quoteText,
+      // Saving a quote/status means the admin has seen this request —
+      // never send the admin reminders for their own quoted request.
+      admin_seen_at: request.admin_seen_at ?? new Date().toISOString(),
     };
+    // Currency-only changes are quote changes too (minor 5).
     const quoteChanged =
-      patch.quote_text !== request.quote_text ||
-      patch.quote_amount !== request.quote_amount;
-    const hasQuote = Boolean(patch.quote_text) || patch.quote_amount !== null;
-    if (draft.status === "quoted" && (request.status !== "quoted" || quoteChanged)) {
+      quoteText !== request.quote_text ||
+      patch.quote_amount !== request.quote_amount ||
+      currency !== (request.quote_currency ?? "PKR").trim().toUpperCase();
+    const actionableStatus =
+      draft.status === "quoted" || draft.status === "confirmed";
+    const freshQuote =
+      hasQuote &&
+      (quoteChanged ||
+        !request.quoted_at ||
+        (actionableStatus &&
+          request.status !== "quoted" &&
+          request.status !== "confirmed"));
+    if (freshQuote && actionableStatus) {
       patch.quoted_at = new Date().toISOString();
       // A fresh/updated quote is unseen again — badge + reminders restart.
       // (Immediate notify sends never reset the count; only a genuinely
@@ -1204,6 +1346,8 @@ function RequestsTab({
       patch.agent_seen_at = null;
       patch.agent_reminder_count = 0;
       patch.agent_last_notified_at = null;
+    } else if (freshQuote && quoteChanged) {
+      patch.quoted_at = new Date().toISOString();
     }
     const { data: updated, error } = await b2bDb
       .from("b2b_requests")
@@ -1224,9 +1368,15 @@ function RequestsTab({
       delete next[request.id];
       return next;
     });
-    // Push-notify the agent right away (fire-and-forget).
-    if (draft.status === "quoted" && hasQuote && (request.status !== "quoted" || quoteChanged)) {
-      notifyB2B("quote", request.id);
+    // Push-notify the agent right away (fire-and-forget). The dedupe key
+    // identifies this exact quote, so a changed quote re-notifies while
+    // a replayed save of the same quote does not (B7 client throttle).
+    if (actionableStatus && freshQuote) {
+      notifyB2B(
+        "quote",
+        request.id,
+        `${patch.quote_amount ?? ""}|${currency}|${quoteText ?? ""}`,
+      );
     }
     setNotice(
       `Request “${request.title}” updated to ${B2B_REQUEST_STATUS_LABELS[draft.status]}. The agent sees this in their portal.`,
@@ -1316,7 +1466,7 @@ function RequestsTab({
                 {request.notes ? (
                   <p className="b2b-request-notes">Agent notes: {request.notes}</p>
                 ) : null}
-                {request.quote_amount !== null ? (
+                {request.quote_amount !== null && request.quote_amount > 0 ? (
                   <p className="b2b-small b2b-muted">
                     Current quote:{" "}
                     {formatPrice(request.quote_amount, request.quote_currency ?? "PKR")}
@@ -1359,8 +1509,13 @@ function RequestsTab({
                     <input
                       id={`b2b-req-currency-${request.id}`}
                       className="b2b-input"
+                      maxLength={3}
                       value={draft.quote_currency}
-                      onChange={(e) => updateDraft(request, { quote_currency: e.target.value })}
+                      onChange={(e) =>
+                        updateDraft(request, {
+                          quote_currency: e.target.value.toUpperCase(),
+                        })
+                      }
                     />
                   </Field>
                 </div>
@@ -1369,6 +1524,7 @@ function RequestsTab({
                     id={`b2b-req-quote-${request.id}`}
                     className="b2b-textarea"
                     rows={3}
+                    maxLength={4000}
                     value={draft.quote_text}
                     onChange={(e) => updateDraft(request, { quote_text: e.target.value })}
                     placeholder="Fare / package details, validity, payment instructions…"
@@ -1402,7 +1558,7 @@ type AdminTab = "agents" | "rates" | "requests" | "pulse" | "vouchers";
 // the Voucher Studio tab.
 const VoucherStudio = lazy(() => import("./VoucherStudio"));
 
-export function B2BAdmin() {
+export function B2BAdmin({ appMode = false }: { appMode?: boolean }) {
   const [user, setUser] = useState<User | null>(null);
   const [agent, setAgent] = useState<B2BAgent | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
@@ -1420,6 +1576,15 @@ export function B2BAdmin() {
   const [ratesTotal, setRatesTotal] = useState(0);
   const [requests, setRequests] = useState<B2BRequestWithAgent[]>([]);
   const [requestsTotal, setRequestsTotal] = useState(0);
+  // Exact stat-card totals (minor 16): head-count queries, so cards are
+  // never just "of the loaded 500". Null = fall back to loaded counts.
+  const [exactStats, setExactStats] = useState<{
+    pendingAgents: number;
+    approvedAgents: number;
+    publishedRates: number;
+    pendingRequests: number;
+    unseenRequests: number;
+  } | null>(null);
   const [dataLoading, setDataLoading] = useState(false);
   const [noProfile, setNoProfile] = useState(false);
   const hasLoadedRef = useRef(false);
@@ -1445,6 +1610,20 @@ export function B2BAdmin() {
   useEffect(() => {
     scrollActiveTabIntoView(tabsRef.current);
   }, [tab]);
+  // Push tap while already in admin: switch tab in-app, no reload
+  // wiping quote/rate drafts (minor 15).
+  useEffect(
+    () =>
+      onB2BNotificationClick((url) => {
+        if (url.pathname !== "/b2b/admin") return;
+        const next = url.searchParams.get("tab");
+        if (next && (ADMIN_TABS as readonly string[]).includes(next)) {
+          setTab(next as AdminTab);
+        }
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -1536,7 +1715,17 @@ export function B2BAdmin() {
   const loadData = useCallback(async () => {
     // Silent after first load so refresh/realtime never unmounts forms (M9).
     if (!hasLoadedRef.current) setDataLoading(true);
-    const [agentsResult, ratesResult, requestsResult] = await Promise.all([
+    const countOnly = { count: "exact" as const, head: true };
+    const [
+      agentsResult,
+      ratesResult,
+      requestsResult,
+      pendingAgentsCount,
+      approvedAgentsCount,
+      publishedRatesCount,
+      pendingRequestsCount,
+      unseenRequestsCount,
+    ] = await Promise.all([
       b2bDb
         .from("b2b_agents")
         .select(B2B_AGENT_SELECT, { count: "exact" })
@@ -1556,6 +1745,11 @@ export function B2BAdmin() {
         })
         .order("created_at", { ascending: false })
         .limit(B2B_LIST_LIMIT),
+      b2bDb.from("b2b_agents").select("id", countOnly).eq("status", "pending"),
+      b2bDb.from("b2b_agents").select("id", countOnly).eq("status", "approved"),
+      b2bDb.from("b2b_rates").select("id", countOnly).eq("is_published", true),
+      b2bDb.from("b2b_requests").select("id", countOnly).eq("status", "pending"),
+      b2bDb.from("b2b_requests").select("id", countOnly).is("admin_seen_at", null),
     ]);
     setDataLoading(false);
     hasLoadedRef.current = true;
@@ -1571,6 +1765,27 @@ export function B2BAdmin() {
     setRatesTotal(ratesResult.count ?? (ratesResult.data ?? []).length);
     setRequests((requestsResult.data ?? []) as B2BRequestWithAgent[]);
     setRequestsTotal(requestsResult.count ?? (requestsResult.data ?? []).length);
+    const countResults = [
+      pendingAgentsCount,
+      approvedAgentsCount,
+      publishedRatesCount,
+      pendingRequestsCount,
+      unseenRequestsCount,
+    ];
+    if (countResults.every((result) => !result.error && result.count !== null)) {
+      setExactStats({
+        pendingAgents: pendingAgentsCount.count ?? 0,
+        approvedAgents: approvedAgentsCount.count ?? 0,
+        publishedRates: publishedRatesCount.count ?? 0,
+        pendingRequests: pendingRequestsCount.count ?? 0,
+        unseenRequests: unseenRequestsCount.count ?? 0,
+      });
+    } else {
+      countResults.forEach((result) => {
+        if (result.error) console.error("[b2b] exact stat count failed", result.error);
+      });
+      setExactStats(null);
+    }
   }, []);
 
   const admin = isB2BAdmin(agent);
@@ -1643,6 +1858,12 @@ export function B2BAdmin() {
           ),
         );
         toast.error("Could not mark requests as seen — reminders may repeat. Please tap Refresh.");
+      } else {
+        setExactStats((prev) =>
+          prev
+            ? { ...prev, unseenRequests: Math.max(0, prev.unseenRequests - ids.length) }
+            : prev,
+        );
       }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1657,19 +1878,19 @@ export function B2BAdmin() {
 
   if (authLoading || (user && agentLoading && !agent)) {
     return (
-      <div className="b2b-wrap">
+      <AdminScreen appMode={appMode}>
         <section className="b2b-section" style={B2B_SECTION_STYLE}>
           <Spinner label="Loading B2B Admin Panel…" />
         </section>
-      </div>
+      </AdminScreen>
     );
   }
 
-  if (!user) return <AdminLogin />;
+  if (!user) return <AdminLogin appMode={appMode} />;
 
   if (!agent && noProfile) {
     return (
-      <div className="b2b-wrap">
+      <AdminScreen appMode={appMode}>
         <section className="b2b-status-screen">
           <h1>No B2B profile for this account</h1>
           <p>
@@ -1678,7 +1899,7 @@ export function B2BAdmin() {
             partner portal never creates an admin account.
           </p>
           <div className="b2b-status-actions">
-            <a className="b2b-btn b2b-btn-gold" href="/b2b">
+            <a className="b2b-btn b2b-btn-gold" href={appMode ? "/b2b?app=1" : "/b2b"}>
               Go to Partner Portal
             </a>
             <button type="button" className="b2b-btn b2b-btn-ghost" onClick={handleSignOut}>
@@ -1686,13 +1907,13 @@ export function B2BAdmin() {
             </button>
           </div>
         </section>
-      </div>
+      </AdminScreen>
     );
   }
 
   if (!agent) {
     return (
-      <div className="b2b-wrap">
+      <AdminScreen appMode={appMode}>
         <section className="b2b-status-screen">
           <h1>We could not load your account profile</h1>
           {agentError ? <Alert kind="error">{agentError}</Alert> : null}
@@ -1709,37 +1930,41 @@ export function B2BAdmin() {
             </button>
           </div>
         </section>
-      </div>
+      </AdminScreen>
     );
   }
 
-  if (!admin) return <AccessDenied agent={agent} onSignOut={handleSignOut} />;
+  if (!admin) {
+    return <AccessDenied agent={agent} onSignOut={handleSignOut} appMode={appMode} />;
+  }
 
   const stats = [
     {
       label: "Pending agents",
-      value: agents.filter((a) => a.status === "pending").length,
+      value: exactStats?.pendingAgents ?? agents.filter((a) => a.status === "pending").length,
       icon: <Users size={20} aria-hidden="true" />,
     },
     {
       label: "Approved agents",
-      value: agents.filter((a) => a.status === "approved").length,
+      value: exactStats?.approvedAgents ?? agents.filter((a) => a.status === "approved").length,
       icon: <BadgeCheck size={20} aria-hidden="true" />,
     },
     {
       label: "Published rates",
-      value: rates.filter((r) => r.is_published).length,
+      value: exactStats?.publishedRates ?? rates.filter((r) => r.is_published).length,
       icon: <Tags size={20} aria-hidden="true" />,
     },
     {
       label: "Pending requests",
-      value: requests.filter((r) => r.status === "pending").length,
+      value: exactStats?.pendingRequests ?? requests.filter((r) => r.status === "pending").length,
       icon: <Inbox size={20} aria-hidden="true" />,
     },
   ];
 
-  return (
-    <div className="b2b-wrap">
+  const unseenCount = exactStats?.unseenRequests ?? unseenRequests.length;
+
+  const content = (
+    <>
       <section className="b2b-dash-head">
         <div className="b2b-dash-head-inner">
           <div>
@@ -1753,7 +1978,10 @@ export function B2BAdmin() {
           </div>
           <div className="b2b-dash-actions">
             <EnableNotifications agentId={agent.id} />
-            <a className="b2b-btn b2b-btn-ghost-light" href="/b2b">
+            <a
+              className="b2b-btn b2b-btn-ghost-light"
+              href={appMode ? "/b2b?app=1" : "/b2b"}
+            >
               Partner Portal
             </a>
             <a
@@ -1820,9 +2048,9 @@ export function B2BAdmin() {
             onClick={() => setTab("requests")}
           >
             <ClipboardList size={15} aria-hidden="true" /> Requests
-            {unseenRequests.length > 0 ? (
+            {unseenCount > 0 ? (
               <span className="b2b-tab-count b2b-tab-count-alert">
-                {unseenRequests.length} new
+                {unseenCount} new
               </span>
             ) : stats[3].value > 0 ? (
               <span className="b2b-tab-count">{stats[3].value}</span>
@@ -1857,7 +2085,7 @@ export function B2BAdmin() {
             {agentsTotal > agents.length ? ` · agents ${agents.length}/${agentsTotal}` : ""}
             {ratesTotal > rates.length ? ` · rates ${rates.length}/${ratesTotal}` : ""}
             {requestsTotal > requests.length ? ` · requests ${requests.length}/${requestsTotal}` : ""}.
-            Counts above cover the loaded records only.
+            Stat cards show exact totals; the lists below show the latest loaded records.
           </Alert>
         ) : null}
 
@@ -1903,6 +2131,30 @@ export function B2BAdmin() {
           </div>
         ) : null}
       </section>
-    </div>
+    </>
   );
+
+  // Installed app (B3): fixed shell, own top bar with back-to-portal,
+  // only the inner pane scrolls — no website header/footer/scroll.
+  if (appMode) {
+    return (
+      <div className="b2b-app-shell">
+        <header className="b2b-app-topbar">
+          <a className="b2b-app-back" href="/b2b?app=1" aria-label="Back to Partner Portal">
+            <ArrowLeft size={18} aria-hidden="true" /> Portal
+          </a>
+          <div className="b2b-app-topbar-text">
+            <p className="b2b-eyebrow">AL BAHR HORIZON</p>
+            <h1 className="b2b-app-topbar-title">B2B Admin</h1>
+          </div>
+          {unseenCount > 0 ? (
+            <span className="b2b-tab-count b2b-tab-count-alert">{unseenCount} new</span>
+          ) : null}
+        </header>
+        <main className="b2b-app-scroll b2b-app-scroll-admin">{content}</main>
+      </div>
+    );
+  }
+
+  return <div className="b2b-wrap">{content}</div>;
 }

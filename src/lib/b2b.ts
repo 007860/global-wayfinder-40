@@ -322,7 +322,9 @@ export function formatPrice(
   price: number | null | undefined,
   currency: string | null | undefined,
 ): string {
-  if (price === null || price === undefined || Number.isNaN(price)) {
+  // 0 / negative is never a real price — show "Price on request"
+  // instead of "PKR 0" (re-audit minor 6).
+  if (price === null || price === undefined || Number.isNaN(price) || price <= 0) {
     return "Price on request";
   }
   const amount = new Intl.NumberFormat("en-PK", {
@@ -380,6 +382,22 @@ export function requestSummaryLines(request: B2BRequest): string[] {
 }
 
 /**
+ * A quote the agent may act on (re-audit minor 4): status quoted or
+ * confirmed AND a positive amount or a non-blank message. Legacy
+ * residue (0/negative amount, whitespace text, quote left on a
+ * cancelled/completed/pending request) never shows Confirm.
+ */
+export function hasValidB2BQuote(
+  request: Pick<B2BRequest, "status" | "quote_amount" | "quote_text">,
+): boolean {
+  return (
+    (request.status === "quoted" || request.status === "confirmed") &&
+    ((request.quote_amount !== null && request.quote_amount > 0) ||
+      Boolean(request.quote_text?.trim()))
+  );
+}
+
+/**
  * WhatsApp deep link for an agent confirming a quoted request. The
  * prefilled message carries the full request details + quoted price so
  * the Al-Bahr desk receives a ready-to-book confirm message.
@@ -407,7 +425,7 @@ export function quoteConfirmWhatsAppLink(
   if (request.notes?.trim()) {
     lines.push(`Notes: ${request.notes.trim()}`);
   }
-  if (request.quote_amount !== null) {
+  if (request.quote_amount !== null && request.quote_amount > 0) {
     lines.push(
       `Quoted price: ${formatPrice(request.quote_amount, request.quote_currency ?? "PKR")}`,
     );

@@ -35,6 +35,7 @@ export function LeadForm({
 }: Props) {
   const submit = useServerFn(submitLead);
   const [loading, setLoading] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [mrz, setMrz] = useState({ line1: "", line2: "" });
 
   // Derive passport/visa requirements from serviceKey when provided.
@@ -85,6 +86,7 @@ export function LeadForm({
     e.preventDefault();
     if (loading) return;
     setLoading(true);
+    setSubmitError(null);
     try {
       const extrasList = serializeExtras(serviceKey, extras);
       const mrzSummary = mrzResult
@@ -104,14 +106,23 @@ export function LeadForm({
           extras: extrasList,
         },
       });
-      if (res.email?.sent) {
-        toast.success("Request received — our consultant will contact you shortly.");
+      // Honest success (re-audit F4): only claim receipt when the server
+      // confirmed delivery (saved and/or emailed). Otherwise keep the
+      // form open with an error and a WhatsApp fallback.
+      if (res.ok) {
+        toast.success("Request received — our consultant will contact you during office hours.");
+        onDone();
       } else {
-        toast.success("Request saved — our consultant will reach out shortly.");
+        setSubmitError(
+          "Sorry — your request could not be delivered just now, so we have NOT received it. Please send it on WhatsApp instead using the button below, or try again.",
+        );
+        toast.error("Request not delivered — please use WhatsApp below.");
       }
-      onDone();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Submission failed.");
+      setSubmitError(
+        "Sorry — your request could not be delivered just now, so we have NOT received it. Please send it on WhatsApp instead using the button below, or try again.",
+      );
+      toast.error(err instanceof Error ? err.message : "Submission failed — please use WhatsApp below.");
     } finally {
       setLoading(false);
     }
@@ -266,6 +277,22 @@ export function LeadForm({
           className={inputClass}
         />
       </Labeled>
+
+      {submitError && (
+        <div role="alert" className="mt-6 rounded-md border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700">
+          <p>{submitError}</p>
+          <a
+            href={`https://wa.me/923434762264?text=${encodeURIComponent(
+              `Assalam-o-Alaikum AL BAHR HORIZON TRAVELS AND CONSULTANTS,\n\nI tried the website form for: ${subject}\nName: ${core.first_name} ${core.last_name}\nPhone: ${core.phone}\n${core.message ? `Message: ${core.message}` : ""}`,
+            )}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-3 inline-flex min-h-11 items-center justify-center rounded-md bg-[#25D366] px-5 py-2.5 font-bold text-[var(--midnight)]"
+          >
+            Send on WhatsApp +92 343 4762264
+          </a>
+        </div>
+      )}
 
       <button
         type="submit"

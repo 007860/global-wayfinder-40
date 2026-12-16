@@ -17,7 +17,7 @@ export const Route = createFileRoute("/countries")({
       {
         name: "description",
         content:
-          "Browse every country we serve. Pick a destination, choose a service — visa, flight, hotel or medical appointment — and our Lahore consultants will reach you.",
+          "Pick a destination and request a service — visa, flight, hotel or medical appointment. Availability depends on the country and service; our Lahore consultants reply during office hours.",
       },
       { property: "og:title", content: "Countries We Serve — AL BAHR HORIZON" },
       {
@@ -82,8 +82,9 @@ function CountriesPage() {
           Choose your <span className="text-gold-gradient">country</span> — we handle the rest.
         </h1>
         <p className="mt-4 max-w-2xl text-muted-foreground">
-          Tap any destination to view the services we offer there. Pick a service and submit
-          your details — our consultants will get in touch within hours.
+          Tap any destination to request a service there — availability depends on the
+          country and service. Pick a service and submit your details — our consultants
+          will get in touch during office hours (Mon–Fri 10 AM–7 PM, Sat 10 AM–5 PM).
         </p>
 
         <div className="mt-12 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
