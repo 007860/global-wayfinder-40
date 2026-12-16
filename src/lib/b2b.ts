@@ -226,7 +226,24 @@ export function friendlyB2BError(error: unknown, fallback: string): string {
     return "Email or password is incorrect. Please check and try again, or use “Forgot password”.";
   }
   if (msg.includes("email not confirmed")) {
-    return "Your email is not confirmed yet. Open the confirmation link in your inbox, then sign in.";
+    return "Your email is not confirmed yet. Enter the 6-digit code sent to your inbox, then sign in.";
+  }
+  if (
+    e.code === "otp_expired" ||
+    msg.includes("token has expired") ||
+    msg.includes("otp expired") ||
+    msg.includes("invalid token")
+  ) {
+    return "Ye code expire ho gaya hai ya sahi nahi hai. “Code dobara bhejein” se naya code mangwayein.";
+  }
+  if (
+    e.code === "email_address_not_authorized" ||
+    msg.includes("email address not authorized")
+  ) {
+    return "Email bhejna abhi setup nahi hua. Barah-e-karam WhatsApp par B2B desk se rabta karein.";
+  }
+  if (e.code === "over_email_send_rate_limit") {
+    return "Bohat zyada codes bheje gaye hain. Kuch dair intezar karke dobara try karein.";
   }
   if (msg.includes("password should be") || msg.includes("weak password") || msg.includes("password is too")) {
     return "That password is too weak. Use at least 12 characters with letters and numbers.";

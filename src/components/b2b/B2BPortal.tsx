@@ -181,7 +181,172 @@ function WhatsAppButton({ text }: { text: string }) {
 /* Auth forms (logged-out landing)                                     */
 /* ------------------------------------------------------------------ */
 
+
+/* ------------------------------------------------------------------ */
+/* Email OTP (16 Dec 2026, owner-approved flow)                        */
+/* Registration: signUp -> 6-digit code emailed -> verifyOtp(signup)   */
+/* -> pending-approval screen. Password reset: resetPasswordForEmail   */
+/* -> code emailed -> verifyOtp(recovery) -> set new password.         */
+/* The code only appears in the email once the Supabase email          */
+/* templates include {{ .Token }} and custom SMTP is configured;      */
+/* until then the same emails carry a link that keeps working          */
+/* (confirmation link / RecoveryForm), so merging this code first      */
+/* breaks nothing. OTP expiry is the Supabase Email OTP Expiration     */
+/* setting (default 1 hour; 10 minutes recommended). Resend is         */
+/* cooled down 60s here, matching Supabase's per-user limit.           */
+/* ------------------------------------------------------------------ */
+
+const OTP_RESEND_COOLDOWN_SECONDS = 60;
+
+/** Set before a recovery OTP is verified: verifyOtp creates a session,
+ *  which would otherwise drop the partner straight into the portal
+ *  without setting a new password. B2BPortal sees this flag and shows
+ *  RecoveryForm (set-new-password) first. Cleared when done/sign-out. */
+const OTP_RECOVERY_FLAG = "b2b-otp-recovery-pending";
+
+function OtpEntryForm({
+  email,
+  type,
+  heading,
+  intro,
+  onVerified,
+  onBack,
+}: {
+  email: string;
+  type: "signup" | "recovery";
+  heading: string;
+  intro: string;
+  onVerified: (user: User) => Promise<void> | void;
+  onBack: () => void;
+}) {
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [cooldown, setCooldown] = useState(OTP_RESEND_COOLDOWN_SECONDS);
+
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const t = window.setTimeout(() => setCooldown((n) => n - 1), 1000);
+    return () => window.clearTimeout(t);
+  }, [cooldown]);
+
+  async function handleVerify(event: FormEvent) {
+    event.preventDefault();
+    const token = code.replace(/\D/g, "");
+    if (token.length !== 6) {
+      setError("6-digit code likhein jo email par aaya hai.");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    if (type === "recovery") {
+      try { window.sessionStorage.setItem(OTP_RECOVERY_FLAG, "1"); } catch { /* private mode */ }
+    }
+    const { data, error: verifyError } = await supabase.auth.verifyOtp({
+      email,
+      token,
+      type,
+    });
+    if (verifyError || !data.user) {
+      try { window.sessionStorage.removeItem(OTP_RECOVERY_FLAG); } catch { /* ignore */ }
+      setBusy(false);
+      setError(
+        friendlyB2BError(
+          verifyError,
+          "Code sahi nahi hai ya expire ho gaya hai. Naya code mangwa kar dobara try karein.",
+        ),
+      );
+      return;
+    }
+    try {
+      await onVerified(data.user);
+    } catch (err) {
+      setBusy(false);
+      setError(
+        friendlyB2BError(
+          err,
+          "Code verify ho gaya, lekin profile save nahi ho saka. Dobara sign in karein ya WhatsApp par rabta karein.",
+        ),
+      );
+      return;
+    }
+    setBusy(false);
+  }
+
+  async function handleResend() {
+    if (cooldown > 0 || busy) return;
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    const { error: resendError } =
+      type === "signup"
+        ? await supabase.auth.resend({ type: "signup", email })
+        : await supabase.auth.resetPasswordForEmail(email, {
+            redirectTo: `${window.location.origin}/b2b`,
+          });
+    setBusy(false);
+    if (resendError) {
+      setError(
+        friendlyB2BError(resendError, "Code dobara nahi bheja ja saka. Thodi dair baad try karein."),
+      );
+      return;
+    }
+    setCooldown(OTP_RESEND_COOLDOWN_SECONDS);
+    setNotice(`Naya code ${email} par bhej diya gaya hai.`);
+  }
+
+  return (
+    <form className="b2b-form" onSubmit={handleVerify}>
+      <h2 className="b2b-center" style={{ margin: "0 0 4px" }}>{heading}</h2>
+      <p className="b2b-hint b2b-center" style={{ marginTop: 0 }}>{intro}</p>
+      <Field label="Email code (6 digit)" htmlFor={`b2b-otp-${type}`}>
+        <input
+          id={`b2b-otp-${type}`}
+          className="b2b-input"
+          style={{ textAlign: "center", letterSpacing: "0.45em", fontSize: "1.25rem", fontWeight: 700 }}
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          autoFocus
+          required
+          maxLength={6}
+          value={code}
+          onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+          placeholder="------"
+        />
+      </Field>
+      {error ? <Alert kind="error">{error}</Alert> : null}
+      {notice ? <Alert kind="success">{notice}</Alert> : null}
+      <button type="submit" className="b2b-btn b2b-btn-gold b2b-btn-block" disabled={busy}>
+        {busy ? "Verify ho raha hai…" : "Code verify karein"}
+      </button>
+      <div className="b2b-form-links">
+        <button
+          type="button"
+          className="b2b-text-link"
+          onClick={handleResend}
+          disabled={busy || cooldown > 0}
+        >
+          {cooldown > 0 ? `Code dobara bhejein (${cooldown}s)` : "Code dobara bhejein"}
+        </button>
+        <button type="button" className="b2b-text-link" onClick={onBack} disabled={busy}>
+          Wapas
+        </button>
+      </div>
+      <p className="b2b-hint b2b-center">
+        Code na aaye to spam/junk folder bhi check karein. Email mein agar link
+        aaya hai to wo bhi chalega.
+      </p>
+    </form>
+  );
+}
+
 function LoginForm({ onSwitchToRegister }: { onSwitchToRegister: () => void }) {
+  // login -> otp (recovery code, or signup code if email unconfirmed).
+  // After a recovery code verifies, B2BPortal shows the
+  // set-new-password screen (OTP_RECOVERY_FLAG), then the portal.
+  const [step, setStep] = useState<"login" | "otp-recovery" | "otp-signup">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -219,13 +384,28 @@ function LoginForm({ onSwitchToRegister }: { onSwitchToRegister: () => void }) {
       password,
     });
     setBusy(false);
-    if (signInError) setError(friendlyB2BError(signInError, "Sign-in failed. Please check your email and password and try again."));
+    if (signInError) {
+      const msg = signInError.message.toLowerCase();
+      if (msg.includes("email not confirmed")) {
+        // Registered but never verified: send a fresh signup code and
+        // go straight to the OTP screen instead of a dead end.
+        const { error: resendError } = await supabase.auth.resend({
+          type: "signup",
+          email: email.trim(),
+        });
+        if (!resendError) {
+          setStep("otp-signup");
+          return;
+        }
+      }
+      setError(friendlyB2BError(signInError, "Sign-in failed. Please check your email and password and try again."));
+    }
     // On success the auth-state listener in B2BPortal swaps the view.
   }
 
   async function handleForgotPassword() {
     if (!email.trim()) {
-      setError("Enter your email address above first, then tap “Forgot password”.");
+      setError("Pehle upar apni email likhein, phir “Password bhool gaye?” dabayein.");
       return;
     }
     setBusy(true);
@@ -242,10 +422,40 @@ function LoginForm({ onSwitchToRegister }: { onSwitchToRegister: () => void }) {
     if (resetError) {
       setError(friendlyB2BError(resetError, "Password reset email could not be sent. Please try again."));
     } else {
-      setNotice(
-        "Password reset email sent. Open the link in your inbox to set a new password, then sign in here.",
-      );
+      // OTP screen: code from the email, then set a new password.
+      // (The email link also still works via RecoveryForm.)
+      setStep("otp-recovery");
     }
+  }
+
+  if (step === "otp-recovery") {
+    return (
+      <OtpEntryForm
+        email={email.trim()}
+        type="recovery"
+        heading="Password reset code"
+        intro={`Hum ne 6-digit code ${email.trim()} par bheja hai. Code daalein, phir naya password set karein.`}
+        onVerified={() => {
+          // Session created; B2BPortal sees OTP_RECOVERY_FLAG and
+          // shows the set-new-password screen before the portal.
+        }}
+        onBack={() => setStep("login")}
+      />
+    );
+  }
+  if (step === "otp-signup") {
+    return (
+      <OtpEntryForm
+        email={email.trim()}
+        type="signup"
+        heading="Email verify karein"
+        intro={`Aap ki email abhi verify nahi hui. Hum ne 6-digit code ${email.trim()} par bheja hai.`}
+        onVerified={async (verifiedUser) => {
+          await ensureAgentProfile(verifiedUser, undefined, { allowCreate: true });
+        }}
+        onBack={() => setStep("login")}
+      />
+    );
   }
 
   return (
@@ -287,7 +497,7 @@ function LoginForm({ onSwitchToRegister }: { onSwitchToRegister: () => void }) {
       </button>
       <div className="b2b-form-links">
         <button type="button" className="b2b-text-link" onClick={handleForgotPassword} disabled={busy}>
-          Forgot password?
+          Password bhool gaye?
         </button>
         <button type="button" className="b2b-text-link" onClick={onSwitchToRegister}>
           New partner? Register your agency
@@ -298,6 +508,11 @@ function LoginForm({ onSwitchToRegister }: { onSwitchToRegister: () => void }) {
 }
 
 function RegisterForm({ onSwitchToLogin }: { onSwitchToLogin: () => void }) {
+  // form -> otp: after signUp with email confirmation on, the 6-digit
+  // code from the inbox is entered here; verifying creates the
+  // session and the portal shows "Pending Approval".
+  const [step, setStep] = useState<"form" | "otp">("form");
+  const [pendingMetadata, setPendingMetadata] = useState<Record<string, string> | null>(null);
   const [form, setForm] = useState({
     agency_name: "",
     owner_name: "",
@@ -403,10 +618,42 @@ function RegisterForm({ onSwitchToLogin }: { onSwitchToLogin: () => void }) {
       return;
     }
 
-    // No session: email confirmation is required before first sign-in.
+    // Already-registered email: Supabase returns a user with no
+    // identities and sends nothing (anti-enumeration). Point the
+    // partner at sign-in / password reset instead of an OTP screen
+    // where no code will ever arrive.
+    if (data.user && (data.user.identities?.length ?? 0) === 0) {
+      setBusy(false);
+      setNotice(
+        "Ye email pehle se registered hai. Sign in karein, ya password bhool gaye hain to sign-in screen se “Password bhool gaye?” dabayein.",
+      );
+      return;
+    }
+
+    // No session: email confirmation is on. A 6-digit OTP code was
+    // emailed; entering it verifies the email and signs the partner
+    // in to the "Pending Approval" screen.
+    setPendingMetadata(metadata);
     setBusy(false);
-    setNotice(
-      "Registration received. We have sent a confirmation email to your inbox — open the link to confirm your email, then sign in here. Your agency account will stay “Pending Approval” until our team verifies your details.",
+    setStep("otp");
+  }
+
+  if (step === "otp") {
+    return (
+      <OtpEntryForm
+        email={form.email.trim()}
+        type="signup"
+        heading="Email verify karein"
+        intro={`Hum ne 6-digit code ${form.email.trim()} par bheja hai. Code daalein — account ban jayega aur “Pending Approval” mein chala jayega, rates office approval ke baad khulenge.`}
+        onVerified={async (verifiedUser) => {
+          await ensureAgentProfile(
+            verifiedUser,
+            pendingMetadata ?? undefined,
+            { allowCreate: true },
+          );
+        }}
+        onBack={() => setStep("form")}
+      />
     );
   }
 
@@ -530,8 +777,8 @@ function RegisterForm({ onSwitchToLogin }: { onSwitchToLogin: () => void }) {
         {busy ? "Submitting registration…" : "Register as B2B Partner"}
       </button>
       <p className="b2b-hint b2b-center">
-        Registration is free. Accounts are verified by our Lahore office before
-        daily rates are unlocked.
+        Registration is free. Email par 6-digit code aayega — wo daalne se
+        account banega. Daily rates Lahore office ki approval ke baad khulenge.
       </p>
       <div className="b2b-form-links">
         <button type="button" className="b2b-text-link" onClick={onSwitchToLogin}>
@@ -2265,7 +2512,8 @@ export function B2BPortal({ appMode = false }: { appMode?: boolean }) {
     () =>
       typeof window !== "undefined" &&
       (window.location.hash.includes("type=recovery") ||
-        new URLSearchParams(window.location.search).get("type") === "recovery"),
+        new URLSearchParams(window.location.search).get("type") === "recovery" ||
+        window.sessionStorage.getItem(OTP_RECOVERY_FLAG) === "1"),
   );
 
   const loadAgent = useCallback(async (currentUser: User) => {
@@ -2302,6 +2550,15 @@ export function B2BPortal({ appMode = false }: { appMode?: boolean }) {
     } = supabase.auth.onAuthStateChange((event, session) => {
       const sessionUser = session?.user ?? null;
       if (event === "PASSWORD_RECOVERY") setRecoveryMode(true);
+      // Recovery OTP verified in the login form: session exists, but
+      // the new password must be set before the portal opens.
+      if (
+        sessionUser &&
+        typeof window !== "undefined" &&
+        window.sessionStorage.getItem(OTP_RECOVERY_FLAG) === "1"
+      ) {
+        setRecoveryMode(true);
+      }
       setUser(sessionUser);
       setAuthLoading(false);
       if (sessionUser) {
@@ -2372,6 +2629,7 @@ export function B2BPortal({ appMode = false }: { appMode?: boolean }) {
   }, [user?.id, agent?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function handleSignOut() {
+    try { window.sessionStorage.removeItem(OTP_RECOVERY_FLAG); } catch { /* ignore */ }
     // Unsubscribe this device from push first (M12).
     await signOutB2B();
     setUser(null);
@@ -2396,6 +2654,7 @@ export function B2BPortal({ appMode = false }: { appMode?: boolean }) {
       <RecoveryForm
         appMode={appMode}
         onDone={() => {
+          try { window.sessionStorage.removeItem(OTP_RECOVERY_FLAG); } catch { /* ignore */ }
           setRecoveryMode(false);
           void loadAgent(user);
         }}
