@@ -126,6 +126,7 @@ function withPrivateHtmlCache(request: Request, response: Response): Response {
 const KNOWN_PATHS = new Set([
   "/",
   "/about",
+  "/app",
   "/b2b",
   "/b2b/admin",
   "/blogs",

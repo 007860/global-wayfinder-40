@@ -32,6 +32,7 @@ import {
   TURNSTILE_FAILED_MESSAGE,
 } from "@/components/Turnstile";
 import { PulseAdminTab } from "@/components/b2b/Pulse";
+import { CustomerAdminTab } from "@/components/customer/CustomerAdminTab";
 import {
   notifyB2B,
   onB2BNotificationClick,
@@ -1591,7 +1592,7 @@ function RequestsTab({
 /* Admin root                                                          */
 /* ------------------------------------------------------------------ */
 
-type AdminTab = "agents" | "rates" | "requests" | "pulse" | "vouchers";
+type AdminTab = "agents" | "rates" | "requests" | "customers" | "pulse" | "vouchers";
 
 // Lazy so the self-contained studio app only downloads when an admin opens
 // the Voucher Studio tab.
@@ -1604,7 +1605,7 @@ export function B2BAdmin({ appMode = false }: { appMode?: boolean }) {
   const [agentLoading, setAgentLoading] = useState(false);
   const [agentError, setAgentError] = useState<string | null>(null);
 
-  const ADMIN_TABS = ["agents", "rates", "requests", "pulse", "vouchers"] as const;
+  const ADMIN_TABS = ["agents", "rates", "requests", "customers", "pulse", "vouchers"] as const;
   const [tab, setTabState] = useState<AdminTab>(() => readTabParam(ADMIN_TABS, "agents"));
   const [visitedTabs, setVisitedTabs] = useState<ReadonlySet<AdminTab>>(
     () => new Set([readTabParam(ADMIN_TABS, "agents")]),
@@ -2098,6 +2099,15 @@ export function B2BAdmin({ appMode = false }: { appMode?: boolean }) {
           <button
             type="button"
             role="tab"
+            aria-selected={tab === "customers"}
+            className={tab === "customers" ? "b2b-tab b2b-tab-active" : "b2b-tab"}
+            onClick={() => setTab("customers")}
+          >
+            <Inbox size={15} aria-hidden="true" /> Customers
+          </button>
+          <button
+            type="button"
+            role="tab"
             aria-selected={tab === "pulse"}
             className={tab === "pulse" ? "b2b-tab b2b-tab-active" : "b2b-tab"}
             onClick={() => setTab("pulse")}
@@ -2157,6 +2167,11 @@ export function B2BAdmin({ appMode = false }: { appMode?: boolean }) {
             setNotice={setNotice}
           />
         </div>
+        {visitedTabs.has("customers") ? (
+          <div hidden={tab !== "customers"} style={tab !== "customers" ? { display: "none" } : undefined}>
+            <CustomerAdminTab />
+          </div>
+        ) : null}
         {visitedTabs.has("pulse") ? (
           <div hidden={tab !== "pulse"} style={tab !== "pulse" ? { display: "none" } : undefined}>
             <PulseAdminTab createdBy={user.id} />

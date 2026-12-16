@@ -1393,3 +1393,105 @@ html.b2b-app-mode .global-whatsapp { display: none !important; }
 .b2b-install-later{min-height:44px;background:none;border:none;padding:0;font:inherit;font-size:13px;font-weight:600;color:var(--gold-deep);cursor:pointer}
 .b2b-install-close{position:absolute;top:6px;right:8px;width:36px;height:36px;background:none;border:none;font-size:22px;line-height:1;color:var(--muted-foreground);cursor:pointer}
 @media (prefers-reduced-motion: reduce){.b2b-install-card{animation:none}}
+
+/* Customer app Slice 1 (/app) — mockup design lock: navy #0b2545,
+   gold #e8c15a/#c79a2e, white cards, large buttons, bottom bar. */
+.capp-shell{min-height:100dvh;background:#eef2f8;color:#12283f;font-family:inherit}
+.capp-hero{background-size:300% 200%;background-position:0 0;color:#fff;border-bottom:4px solid #c79a2e}
+.capp-hero-inner{max-width:560px;margin:auto;padding:28px 20px 34px;animation:capp-rise .45s ease both}
+.capp-logo{width:64px;height:64px;object-fit:contain;background:rgba(255,255,255,.94);border-radius:16px;padding:6px}
+.capp-hero h1{font-size:30px;line-height:1.15;margin:10px 0 8px;font-weight:800}
+.capp-hero p{margin:0;color:#dbe7f5;font-size:16px;line-height:1.5}
+.capp-eyebrow{font-size:11px;letter-spacing:2px;font-weight:800;color:#7a5b00;margin:0}
+.capp-eyebrow-light{color:#f3d98b;margin-top:14px}
+.capp-main{max-width:560px;margin:auto;padding:18px 16px 110px;animation:capp-rise .45s ease both}
+@keyframes capp-rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.capp-hero-inner,.capp-main{animation:none}}
+.capp-form{display:flex;flex-direction:column;gap:14px}
+.capp-card{background:#fff;border:1px solid #e4eaf2;border-radius:18px;padding:20px;box-shadow:0 8px 24px rgba(11,37,69,.07)}
+.capp-card h2{margin:0;font-size:24px;color:#0b2545}
+.capp-h2{margin:4px 0 0;font-size:21px;color:#0b2545}
+.capp-muted{color:#5a6b82;line-height:1.55;margin:0}
+.capp-center{text-align:center}
+.capp-hint{color:#68798f;font-size:13px;line-height:1.55;margin:0;display:flex;gap:6px;align-items:flex-start}
+.capp-note{margin:0;line-height:1.55;color:#43536a}
+.capp-field{display:flex;flex-direction:column;gap:6px;font-weight:700;font-size:14px;color:#0b2545}
+.capp-input{min-height:52px;border:1.5px solid #c9d8ec;border-radius:12px;padding:12px 14px;font-size:16px;background:#fff;color:#12283f;width:100%;box-sizing:border-box}
+.capp-input:focus{outline:3px solid rgba(232,193,90,.55);border-color:#c79a2e}
+.capp-otp{text-align:center;letter-spacing:.45em;font-size:24px;font-weight:800}
+.capp-grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:430px){.capp-grid2{grid-template-columns:1fr}}
+.capp-btn-primary{min-height:58px;border:0;border-radius:14px;padding:14px 20px;background:linear-gradient(180deg,#f3d98b,#e8c15a);color:#231a02;font-size:17px;font-weight:800;cursor:pointer;box-shadow:0 8px 18px rgba(199,154,46,.35);display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
+.capp-btn-primary:active{transform:translateY(1px)}
+.capp-btn-primary:disabled{opacity:.5;cursor:not-allowed;box-shadow:none}
+.capp-btn-outline{min-height:54px;border:2px solid #0b2545;border-radius:14px;background:#fff;color:#0b2545;font-size:16px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:12px 16px}
+.capp-btn-small{min-height:44px;font-size:14px}
+.capp-btn-ghost{min-height:48px;border:0;background:transparent;color:#9c2418;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.capp-btn-link{width:100%;box-sizing:border-box}
+.capp-sticky-btn{position:sticky;bottom:86px}
+.capp-links{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.capp-links button,.capp-text-btn{border:0;background:none;color:#1c4a7d;font-weight:700;cursor:pointer;padding:6px 0;font-size:14px}
+.capp-links button:disabled{color:#7a8aa0;cursor:default}
+.capp-alert{margin:0;border-radius:12px;padding:12px 14px;line-height:1.5;font-size:14px}
+.capp-alert-error{background:#fdecea;color:#9c2418;border:1px solid #f3c2bd}
+.capp-alert-success{background:#e7f7ee;color:#116b36;border:1px solid #b7e4c7}
+.capp-alert-info{background:#eef2f8;color:#43536a;border:1px solid #c9d8ec}
+.capp-steps,.capp-timeline{display:flex;list-style:none;margin:0;padding:0;gap:4px}
+.capp-steps li,.capp-timeline li{flex:1;display:flex;flex-direction:column;align-items:center;gap:5px;font-size:11px;font-weight:700;color:#7a8aa0;text-align:center}
+.capp-steps span,.capp-timeline span{width:28px;height:28px;border-radius:50%;background:#dbe7f5;color:#43536a;display:flex;align-items:center;justify-content:center;font-size:13px}
+.capp-steps li.now,.capp-timeline li.now{color:#0b2545}
+.capp-steps li.now span,.capp-timeline li.now span{background:#e8c15a;color:#231a02;box-shadow:0 0 0 4px rgba(232,193,90,.3)}
+.capp-steps li.done,.capp-timeline li.done{color:#116b36}
+.capp-steps li.done span,.capp-timeline li.done span{background:#1faa55;color:#fff}
+.capp-service-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.capp-service{min-height:76px;border:1.5px solid #e4eaf2;border-radius:16px;background:#fff;color:#0b2545;font-weight:800;font-size:15px;cursor:pointer;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:7px;padding:14px;text-align:left}
+.capp-service svg{color:#c79a2e}
+.capp-service small{font-weight:500;color:#68798f;line-height:1.4}
+.capp-service.selected{border-color:#c79a2e;background:#fbf0cd;box-shadow:0 0 0 3px rgba(232,193,90,.35)}
+.capp-service-featured{grid-column:span 2;background:linear-gradient(120deg,#0b2545,#1c4a7d);color:#fff;border-color:#0b2545}
+.capp-service-featured small{color:#c9d8ec}
+.capp-service-featured.selected{background:linear-gradient(120deg,#0b2545,#1c4a7d);color:#fff}
+.capp-how{margin:10px 0 0;padding-left:20px;line-height:1.7;color:#43536a}
+.capp-traveller{gap:12px;display:flex;flex-direction:column}
+.capp-remove{border:0;background:none;color:#9c2418;font-weight:700;cursor:pointer;display:inline-flex;gap:6px;align-items:center;align-self:flex-start;padding:4px 0}
+.capp-bottombar{position:fixed;left:0;right:0;bottom:0;z-index:40;background:rgba(255,255,255,.97);border-top:1px solid #e4eaf2;display:grid;grid-template-columns:repeat(4,1fr);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+.capp-bottombar button{border:0;background:none;min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:#68798f;font-size:11px;font-weight:700;cursor:pointer;border-radius:12px}
+.capp-bottombar button.active{color:#0b2545;background:#fbf0cd}
+.capp-bottombar button.active svg{color:#c79a2e}
+.capp-request-row{width:100%;display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left;cursor:pointer;font:inherit;color:inherit}
+.capp-request-row span{display:flex;flex-direction:column;gap:3px}
+.capp-request-row small{color:#68798f}
+.capp-selected{border-color:#c79a2e!important;box-shadow:0 0 0 3px rgba(232,193,90,.3)}
+.capp-chip{flex:none;border-radius:999px;padding:6px 11px;font-size:12px;font-weight:800}
+.capp-chip-green{background:#e7f7ee;color:#116b36}
+.capp-chip-gold{background:#fbf0cd;color:#7a5b00}
+.capp-chip-red{background:#fdecea;color:#9c2418}
+.capp-row-between{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.capp-back{border:0;background:none;color:#1c4a7d;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:4px;padding:6px 0;font-size:15px}
+.capp-traveller-chips{display:flex;flex-wrap:wrap;gap:8px}
+.capp-traveller-chips span{background:#eef2f8;border-radius:999px;padding:6px 11px;font-size:13px;font-weight:600;color:#43536a;text-transform:capitalize}
+.capp-ticket{background:#fff;border-radius:20px;overflow:hidden;border:1px solid #e4eaf2;box-shadow:0 12px 30px rgba(11,37,69,.12)}
+.capp-ticket-head{background:linear-gradient(120deg,#0b2545,#1c4a7d);color:#fff;padding:20px;display:flex;justify-content:space-between;align-items:center}
+.capp-ticket-head h3{margin:4px 0;font-size:23px}
+.capp-ticket-head p{margin:0;color:#c9d8ec}
+.capp-ticket-head .capp-eyebrow{color:#f3d98b}
+.capp-ticket-body{padding:20px;display:flex;flex-direction:column;gap:12px}
+.capp-line{display:flex;justify-content:space-between;gap:14px;border-bottom:1px dashed #c9d8ec;padding-bottom:10px}
+.capp-line small{display:block;color:#68798f;margin-top:2px}
+.capp-line-total{font-size:19px;color:#0b2545}
+.capp-hotels{background:#eef2f8;border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+.capp-hotels p{margin:0}
+.capp-consent{border:1.5px solid #e8c15a;background:#fffdf4;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:12px;margin:0}
+.capp-consent legend{font-weight:800;color:#0b2545;padding:0 6px}
+.capp-consent label{display:flex;gap:10px;align-items:flex-start;line-height:1.5;font-size:14px;cursor:pointer}
+.capp-consent input{width:22px;height:22px;flex:none;accent-color:#c79a2e;margin-top:1px}
+.capp-admin{padding:6px 0 20px}
+.capp-filter-row{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.capp-filter{border:1.5px solid #c9d8ec;background:#fff;border-radius:999px;padding:8px 13px;font-weight:700;cursor:pointer;color:#43536a}
+.capp-filter.active{background:#0b2545;color:#fff;border-color:#0b2545}
+.capp-admin-grid{display:grid;grid-template-columns:minmax(300px,1fr) 1.4fr;gap:16px;align-items:start}
+@media (max-width:900px){.capp-admin-grid{grid-template-columns:1fr}}
+.capp-quote-line{display:grid;grid-template-columns:1.2fr 1fr .8fr auto;gap:8px;align-items:center}
+@media (max-width:700px){.capp-quote-line{grid-template-columns:1fr}}
+.capp-totals{background:#eef2f8;border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.capp-totals p{margin:0;display:flex;justify-content:space-between;gap:12px}
