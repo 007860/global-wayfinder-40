@@ -74,7 +74,7 @@ export default {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       const normalized = await normalizeCatastrophicSsrResponse(response);
-      return withPublicHtmlCache(request, await rewriteSoft404(request, normalized));
+      return withPrivateHtmlCache(request, await rewriteSoft404(request, normalized));
     } catch (error) {
       console.error(error);
       return brandedErrorResponse();
@@ -83,14 +83,15 @@ export default {
 };
 
 
-// Public SSR pages were served `max-age=0, must-revalidate` with a CDN MISS
-// on every request, so DB-backed pages (/umrah-packages, /blogs) paid a
-// Supabase loader round-trip per visitor (re-audit P4: TTFB 0.85–1.24s).
-// Public HTML carries no per-user data, so let the CDN hold it briefly:
-// 60s fresh + 5min stale-while-revalidate bounds package/blog staleness to
-// minutes (booking cutoff is 48h, so this cannot sell a departed group).
-// B2B/API/auth surfaces and anything setting cookies are never cached.
-function withPublicHtmlCache(request: Request, response: Response): Response {
+// HTML is never shared-cached. Public pages used to get a 60s CDN
+// cache (re-audit P4 TTFB), but every HTML response now carries a
+// per-request CSP nonce (src/lib/csp.ts): serving one visitor's
+// nonced page to the next visitor would publish a known nonce and
+// defeat script-src nonce protection. The TTFB cost is accepted —
+// DB-backed pages pay their loader round-trip per visitor again —
+// until/unless nonce-free prerendering with hashed inline scripts
+// replaces this.
+function withPrivateHtmlCache(request: Request, response: Response): Response {
   if (request.method !== "GET" && request.method !== "HEAD") return response;
   if (response.status !== 200) return response;
   if (!(response.headers.get("content-type") ?? "").includes("text/html")) return response;
@@ -101,18 +102,16 @@ function withPublicHtmlCache(request: Request, response: Response): Response {
   } catch {
     return response;
   }
-  if (
-    pathname === "/b2b" ||
-    pathname.startsWith("/b2b/") ||
-    pathname.startsWith("/api/") ||
-    pathname.startsWith("/_")
-  ) {
+  // API documents (Voucher Studio) set their own no-store header;
+  // every other HTML page — public and B2B alike — carries the
+  // per-request nonce and must stay out of shared caches.
+  if (pathname.startsWith("/api/") || pathname.startsWith("/_")) {
     return response;
   }
   const headers = new Headers(response.headers);
   headers.set(
     "Cache-Control",
-    "public, max-age=0, s-maxage=60, stale-while-revalidate=300",
+    "private, no-store",
   );
   return new Response(response.body, {
     status: response.status,
@@ -143,6 +142,7 @@ const KNOWN_PATHS = new Set([
   // Authenticated API document (approved-admin JWT); returns HTML, so it
   // must be a known path or the soft-404 rewrite below 404s it.
   "/api/voucher-studio",
+  "/api/turnstile-verify",
   "/study-in-china",
   "/study-in-germany",
   "/study-in-hungary",

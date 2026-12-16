@@ -19,6 +19,7 @@
 
 import { createClient } from "@supabase/supabase-js";
 import studioHtml from "../components/b2b/voucher-studio.html?raw";
+import { CSP_NONCE_PATTERN } from "./csp";
 import {
   clientIpFromRequest,
   rateLimit,
@@ -129,7 +130,24 @@ export async function handleVoucherStudio(
     return jsonError("forbidden", 403);
   }
 
-  return new Response(studioHtml, {
+  // The studio renders in a sandboxed srcDoc iframe, which inherits
+  // the admin page's nonce CSP (script-src has no 'unsafe-inline'
+  // and no CDN host allowlist any more — src/lib/csp.ts). The admin
+  // UI echoes its page nonce in x-csp-nonce; stamp it onto every
+  // script/style tag so the studio's inline script and its four
+  // SRI-pinned CDN libraries are allowed by that policy. The value
+  // is charset-gated, and only an approved admin ever receives this
+  // document, so this cannot inject markup. Without a valid nonce
+  // (e.g. local dev, where no CSP header is emitted) the document is
+  // served unstamped, exactly as before.
+  const pageNonce = request.headers.get("x-csp-nonce") ?? "";
+  const document = CSP_NONCE_PATTERN.test(pageNonce)
+    ? studioHtml
+        .replace(/<script(?=[\s>])/g, `<script nonce="${pageNonce}"`)
+        .replace(/<style(?=[\s>])/g, `<style nonce="${pageNonce}"`)
+    : studioHtml;
+
+  return new Response(document, {
     status: 200,
     headers: {
       "Content-Type": "text/html; charset=utf-8",
@@ -137,9 +155,12 @@ export async function handleVoucherStudio(
       "Cache-Control": "private, no-store, max-age=0",
       "X-Content-Type-Options": "nosniff",
       "Referrer-Policy": "no-referrer",
-      // Defence in depth for direct navigation (the srcDoc iframe also
-      // inherits the parent page CSP). Script hosts are path-pinned to
-      // the exact SRI'd files the studio loads; see voucher-studio.html.
+      // Defence in depth for direct navigation. In the srcDoc iframe
+      // this header is not applied — the parent page's nonce CSP is
+      // inherited instead, and the nonce stamping above is what lets
+      // the studio scripts run under it. For direct navigation the
+      // script hosts stay path-pinned to the exact SRI'd files the
+      // studio loads; see voucher-studio.html.
       "Content-Security-Policy": [
         "default-src 'none'",
         "script-src 'unsafe-inline' https://cdn.tailwindcss.com/3.4.17 https://unpkg.com/lucide@0.460.0/ https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/ https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/",

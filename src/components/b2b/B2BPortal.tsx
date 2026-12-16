@@ -30,6 +30,13 @@ import { supabase } from "@/integrations/supabase/client";
 import { BrandLogo } from "@/components/BrandLogo";
 import { WhatsAppIcon } from "@/components/SocialIcons";
 import { EnableNotifications } from "@/components/b2b/EnableNotifications";
+import {
+  TurnstileWidget,
+  turnstileEnabled,
+  verifyTurnstileTokenClient,
+  TURNSTILE_REQUIRED_MESSAGE,
+  TURNSTILE_FAILED_MESSAGE,
+} from "@/components/Turnstile";
 import { PartnerVoucher } from "@/components/b2b/PartnerVoucher";
 import {
   PulseFeed,
@@ -180,12 +187,33 @@ function LoginForm({ onSwitchToRegister }: { onSwitchToRegister: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileReset, setTurnstileReset] = useState(0);
+
+  // Turnstile gate (no-op until the env keys are set): the token is
+  // verified by our server before the direct browser -> Supabase
+  // auth call. Tokens are single-use, so reset after every attempt.
+  async function passCaptcha(): Promise<boolean> {
+    if (!turnstileEnabled) return true;
+    if (!turnstileToken) {
+      setError(TURNSTILE_REQUIRED_MESSAGE);
+      return false;
+    }
+    const verified = await verifyTurnstileTokenClient(turnstileToken, "b2b-login");
+    setTurnstileReset((n) => n + 1);
+    if (!verified) setError(TURNSTILE_FAILED_MESSAGE);
+    return verified;
+  }
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
     setError(null);
     setNotice(null);
+    if (!(await passCaptcha())) {
+      setBusy(false);
+      return;
+    }
     const { error: signInError } = await supabase.auth.signInWithPassword({
       email: email.trim(),
       password,
@@ -203,6 +231,10 @@ function LoginForm({ onSwitchToRegister }: { onSwitchToRegister: () => void }) {
     setBusy(true);
     setError(null);
     setNotice(null);
+    if (!(await passCaptcha())) {
+      setBusy(false);
+      return;
+    }
     const { error: resetError } = await supabase.auth.resetPasswordForEmail(email.trim(), {
       redirectTo: `${window.location.origin}/b2b`,
     });
@@ -243,6 +275,11 @@ function LoginForm({ onSwitchToRegister }: { onSwitchToRegister: () => void }) {
           placeholder="Your password"
         />
       </Field>
+      <TurnstileWidget
+        action="b2b-login"
+        onToken={setTurnstileToken}
+        resetSignal={turnstileReset}
+      />
       {error ? <Alert kind="error">{error}</Alert> : null}
       {notice ? <Alert kind="success">{notice}</Alert> : null}
       <button type="submit" className="b2b-btn b2b-btn-gold b2b-btn-block" disabled={busy}>
@@ -275,6 +312,8 @@ function RegisterForm({ onSwitchToLogin }: { onSwitchToLogin: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileReset, setTurnstileReset] = useState(0);
 
   function set(key: keyof typeof form) {
     return (e: { target: { value: string } }) =>
@@ -308,6 +347,25 @@ function RegisterForm({ onSwitchToLogin }: { onSwitchToLogin: () => void }) {
       setBusy(false);
       setError("Please enter your email and a password of at least 12 characters.");
       return;
+    }
+    // Turnstile gate (no-op until the env keys are set), verified
+    // server-side before the Supabase sign-up call.
+    if (turnstileEnabled) {
+      if (!turnstileToken) {
+        setBusy(false);
+        setError(TURNSTILE_REQUIRED_MESSAGE);
+        return;
+      }
+      const verified = await verifyTurnstileTokenClient(
+        turnstileToken,
+        "b2b-register",
+      );
+      setTurnstileReset((n) => n + 1);
+      if (!verified) {
+        setBusy(false);
+        setError(TURNSTILE_FAILED_MESSAGE);
+        return;
+      }
     }
 
     const { data, error: signUpError } = await supabase.auth.signUp({
@@ -461,6 +519,11 @@ function RegisterForm({ onSwitchToLogin }: { onSwitchToLogin: () => void }) {
           />
         </Field>
       </div>
+      <TurnstileWidget
+        action="b2b-register"
+        onToken={setTurnstileToken}
+        resetSignal={turnstileReset}
+      />
       {error ? <Alert kind="error">{error}</Alert> : null}
       {notice ? <Alert kind="success">{notice}</Alert> : null}
       <button type="submit" className="b2b-btn b2b-btn-gold b2b-btn-block" disabled={busy}>

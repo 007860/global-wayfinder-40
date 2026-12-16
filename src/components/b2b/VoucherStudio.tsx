@@ -59,8 +59,19 @@ export default function VoucherStudio() {
         setError("Your session has expired. Sign in again to open the Voucher Studio.");
         return;
       }
+      // Echo this page's CSP nonce so the server can stamp it onto
+      // the studio's script tags: the srcDoc iframe inherits this
+      // page's nonce CSP (no 'unsafe-inline', no CDN allowlist), so
+      // unstamped studio scripts would be blocked. See
+      // src/lib/csp.ts and src/lib/voucher-studio.server.ts.
+      const pageNonce = document
+        .querySelector('meta[property="csp-nonce"]')
+        ?.getAttribute("content");
       const response = await fetch("/api/voucher-studio", {
-        headers: { Authorization: `Bearer ${session.access_token}` },
+        headers: {
+          Authorization: `Bearer ${session.access_token}`,
+          ...(pageNonce ? { "x-csp-nonce": pageNonce } : {}),
+        },
         cache: "no-store",
       });
       if (!response.ok) {

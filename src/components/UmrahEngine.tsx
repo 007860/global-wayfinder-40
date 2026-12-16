@@ -6,6 +6,13 @@ import { BadgeCheck, Hotel, Plane, ShieldCheck, Bus, BookOpen, BedDouble, X, Mes
 import { OCCS, DISTANCE_BANDS, MAKKAH_HOTELS, MADINAH_HOTELS, fmtPKR, type Occ, type UmrahPkg, type Hotel as HotelT } from "@/lib/umrah-packages";
 import { umrahPackagesQuery, toUmrahPkg, fmtDate } from "@/lib/listings";
 import { useModalA11y } from "@/hooks/use-modal-a11y";
+import {
+  TurnstileWidget,
+  turnstileEnabled,
+  verifyTurnstileTokenClient,
+  TURNSTILE_REQUIRED_MESSAGE,
+  TURNSTILE_FAILED_MESSAGE,
+} from "./Turnstile";
 
 const WA = "923434762264";
 const FEATURES = [
@@ -221,16 +228,43 @@ function BookingModal({ s, onClose }: { s: Summary; onClose: () => void }) {
   const [f, setF] = useState({ name: "", phone: "", city: "", date: "", pax: "1" });
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
   const [to, setTo] = useState(WA);
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileReset, setTurnstileReset] = useState(0);
+  const [waFallback, setWaFallback] = useState<string | null>(null);
   const dialogRef = useModalA11y<HTMLFormElement>(onClose);
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!f.name.trim() || !f.phone.trim() || !f.city.trim()) return toast.error("Please fill name, WhatsApp number and city.");
+    if (turnstileEnabled && !turnstileToken) return toast.error(TURNSTILE_REQUIRED_MESSAGE);
     const msg = `Assalamualaikum AL BAHR HORIZON, I am interested in Umrah Package ${s.ref}, departing on ${s.date === "On request" ? "a flexible date" : s.date}. Please confirm the current rate and availability.\n\n📌 PACKAGE SUMMARY:\n- Package: ${s.type}\n- Airline: ${s.airline}\n- Makkah Hotel: ${s.makkah}\n- Madinah Hotel: ${s.madinah}\n- Room Occupancy: ${s.occ}\n- Advertised Rate: ${s.rate === "Quote requested" ? s.rate : `PKR ${s.rate}/-`}\n\n👤 CLIENT INFO:\n- Name: ${f.name}\n- Phone: ${f.phone}\n- City: ${f.city}\n- Preferred Travel Date: ${f.date || "Flexible"}\n- Total Persons: ${f.pax}\n\nKripya Mujhse Jald Rabta Karein.`;
-    window.open(`https://wa.me/${to}?text=${encodeURIComponent(msg)}`, "_blank", "noopener,noreferrer");
-    // Honest wording: nothing is sent until the user presses Send in
-    // WhatsApp. Keep the form open so details are not lost if the
-    // WhatsApp tab was blocked or closed.
-    toast.info("WhatsApp opened — press Send there to complete your booking request.");
+    const waUrl = `https://wa.me/${to}?text=${encodeURIComponent(msg)}`;
+    if (!turnstileEnabled) {
+      window.open(waUrl, "_blank", "noopener,noreferrer");
+      // Honest wording: nothing is sent until the user presses Send
+      // in WhatsApp. Keep the form open so details are not lost if
+      // the WhatsApp tab was blocked or closed.
+      toast.info("WhatsApp opened — press Send there to complete your booking request.");
+      return;
+    }
+    // Turnstile on: the token must be verified server-side before we
+    // hand over to WhatsApp. Open the tab inside the click gesture
+    // (popup blockers), verify, then navigate it — or close it and
+    // ask for a fresh security check.
+    const opened = window.open("about:blank", "_blank");
+    const verified = await verifyTurnstileTokenClient(turnstileToken, "umrah-booking");
+    setTurnstileReset((n) => n + 1); // token is single-use
+    if (!verified) {
+      opened?.close();
+      return toast.error(TURNSTILE_FAILED_MESSAGE);
+    }
+    if (opened) {
+      opened.opener = null;
+      opened.location.href = waUrl;
+      toast.info("WhatsApp opened — press Send there to complete your booking request.");
+    } else {
+      setWaFallback(waUrl);
+      toast.error("WhatsApp could not open automatically — please use the button below.");
+    }
   };
   const inp = "min-h-11 w-full rounded-md border border-input bg-background px-3 py-2.5 text-base text-foreground outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-ring/30";
   return (
@@ -251,7 +285,13 @@ function BookingModal({ s, onClose }: { s: Summary; onClose: () => void }) {
           </div>
         </div>
         <div className="mt-4 grid grid-cols-2 gap-2 text-xs">{[["923434762264", "Office 03434762264"], ["923257938125", "CEO 03257938125"]].map(([n, l]) => <button key={n} type="button" onClick={() => setTo(n)} className={`min-h-11 rounded-md border px-2 py-2 font-semibold transition-colors ${to === n ? "border-gold bg-accent text-foreground" : "border-control bg-card text-muted-foreground hover:border-gold hover:text-foreground"}`}>{l}</button>)}</div>
+        <TurnstileWidget action="umrah-booking" onToken={setTurnstileToken} resetSignal={turnstileReset} className="mt-3" />
         <button type="submit" className="btn-book mt-3 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-md bg-[#25D366] py-3 font-bold text-[var(--midnight)]"><MessageCircle className="size-5" />Confirm &amp; Send on WhatsApp</button>
+        {waFallback && (
+          <a href={waFallback} target="_blank" rel="noopener noreferrer" className="btn-book mt-2 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-md border border-control bg-card px-4 py-2.5 text-sm font-bold text-foreground">
+            <MessageCircle className="size-4" /> Open WhatsApp
+          </a>
+        )}
       </form>
     </div>
   );

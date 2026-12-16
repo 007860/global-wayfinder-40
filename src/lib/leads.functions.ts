@@ -24,6 +24,11 @@ const LeadSchema = z.object({
   // Honeypot (audit M3): hidden form field humans never see or fill.
   // A non-empty value means a bot — the submission is silently dropped.
   company_website: z.string().trim().max(200).optional().default(""),
+  // Cloudflare Turnstile token (single-use). Verified in the handler
+  // when both Turnstile env keys are configured; ignored (graceful
+  // off) otherwise. See src/lib/turnstile.server.ts.
+  turnstile_token: z.string().trim().max(2048).optional().default(""),
+  turnstile_action: z.enum(["lead", "job-booking"]).optional().default("lead"),
 });
 
 type Lead = z.infer<typeof LeadSchema>;
@@ -278,9 +283,22 @@ export const submitLead = createServerFn({ method: "POST" })
     if (data.company_website) {
       return { ok: true, email: { sent: false, reason: "honeypot" as const } };
     }
-    if (!withinRateLimit(`submitLead:${await clientIp()}`, 10, 10 * 60 * 1000)) {
+    const ip = await clientIp();
+    if (!withinRateLimit(`submitLead:${ip}`, 10, 10 * 60 * 1000)) {
       throw new Error(
         "Too many submissions from this connection. Please wait a few minutes, or message us on WhatsApp instead.",
+      );
+    }
+    // Turnstile (no-op until both env keys are set): verify before
+    // anything is stored or emailed.
+    const { verifyTurnstileToken } = await import("./turnstile.server");
+    const captcha = await verifyTurnstileToken(data.turnstile_token, {
+      action: data.turnstile_action,
+      remoteIp: ip,
+    });
+    if (!captcha.ok) {
+      throw new Error(
+        "Security check failed or expired. Please complete it again and resubmit — or message us on WhatsApp instead.",
       );
     }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -336,6 +354,10 @@ const InquirySchema = z.object({
   b2b: z.boolean().optional().default(false),
   // Honeypot: hidden field humans never fill (see LeadSchema).
   company_website: z.string().trim().max(200).optional().default(""),
+  // Turnstile token for the server copy (the visitor's own WhatsApp
+  // message cannot be gated server-side). Verified below when
+  // Turnstile is configured; ignored otherwise.
+  turnstile_token: z.string().trim().max(2048).optional().default(""),
 });
 
 export const submitInquiryLead = createServerFn({ method: "POST" })
@@ -343,8 +365,18 @@ export const submitInquiryLead = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     // Honeypot: pretend success so the bot learns nothing.
     if (data.company_website) return { ok: true, forwarded: false };
-    if (!withinRateLimit(`inquiry:${await clientIp()}`, 10, 10 * 60 * 1000)) {
+    const ip = await clientIp();
+    if (!withinRateLimit(`inquiry:${ip}`, 10, 10 * 60 * 1000)) {
       console.error("[leads] inquiry forward skipped: rate limited");
+      return { ok: false, forwarded: false };
+    }
+    const { verifyTurnstileToken } = await import("./turnstile.server");
+    const captcha = await verifyTurnstileToken(data.turnstile_token, {
+      action: "whatsapp-inquiry",
+      remoteIp: ip,
+    });
+    if (!captcha.ok) {
+      console.error("[leads] inquiry forward skipped: turnstile failed");
       return { ok: false, forwarded: false };
     }
     const webhookUrl = process.env.MAKE_WEBHOOK_URL;

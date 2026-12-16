@@ -15,6 +15,11 @@ import {
 } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { submitLead } from "@/lib/leads.functions";
+import {
+  TurnstileWidget,
+  turnstileEnabled,
+  TURNSTILE_REQUIRED_MESSAGE,
+} from "./Turnstile";
 import { JOB_OFFERS, JOB_COUNTRIES, type JobOffer, type JobCountry } from "@/lib/job-offers";
 
 export function JobOffers({ fixedCountry }: { fixedCountry?: JobCountry }) {
@@ -189,11 +194,16 @@ function BookingModal({ o, onClose }: { o: JobOffer; onClose: () => void }) {
   const [to, setTo] = useState("923434762264");
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileReset, setTurnstileReset] = useState(0);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!f.name.trim() || !f.phone.trim() || !f.city.trim()) {
       return toast.error("Please fill name, WhatsApp number and city.");
+    }
+    if (turnstileEnabled && !turnstileToken) {
+      return toast.error(TURNSTILE_REQUIRED_MESSAGE);
     }
     setSending(true);
     setSendError(null);
@@ -209,6 +219,8 @@ function BookingModal({ o, onClose }: { o: JobOffer; onClose: () => void }) {
           target_country: `${o.country} — ${o.title}`,
           source_type: "job_offer_booking",
           service_key: "jobs",
+          turnstile_token: turnstileToken,
+          turnstile_action: "job-booking" as const,
           extras: [
             { label: "Job Offer", value: o.title },
             { label: "Roles", value: o.roles.join(", ") },
@@ -227,6 +239,7 @@ function BookingModal({ o, onClose }: { o: JobOffer; onClose: () => void }) {
     const waUrl = `https://wa.me/${to}?text=${encodeURIComponent(msg)}`;
     const opened = window.open(waUrl, "_blank", "noopener,noreferrer");
     setSending(false);
+    setTurnstileReset((n) => n + 1); // token is single-use
     // Honest result (re-audit F4): success only when the office copy was
     // confirmed saved/emailed AND WhatsApp opened. Otherwise keep the
     // modal open with an error and a WhatsApp fallback link.
@@ -290,6 +303,12 @@ function BookingModal({ o, onClose }: { o: JobOffer; onClose: () => void }) {
             </button>
           ))}
         </div>
+        <TurnstileWidget
+          action="job-booking"
+          onToken={setTurnstileToken}
+          resetSignal={turnstileReset}
+          className="mt-3"
+        />
         <button
           type="submit"
           disabled={sending}

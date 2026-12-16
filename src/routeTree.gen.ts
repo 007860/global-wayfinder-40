@@ -36,6 +36,7 @@ import { Route as UmrahFromSahiwalRouteImport } from './routes/umrah-from-sahiwa
 import { Route as UmrahPackagesRouteImport } from './routes/umrah-packages'
 import { Route as VisitVisasRouteImport } from './routes/visit-visas'
 import { Route as ApiB2bNotifyRouteImport } from './routes/api.b2b-notify'
+import { Route as ApiTurnstileVerifyRouteImport } from './routes/api.turnstile-verify'
 import { Route as ApiVoucherStudioRouteImport } from './routes/api.voucher-studio'
 import { Route as B2bAdminRouteImport } from './routes/b2b_.admin'
 import { Route as BlogsIdRouteImport } from './routes/blogs_.$id'
@@ -178,6 +179,11 @@ const ApiB2bNotifyRoute = ApiB2bNotifyRouteImport.update({
   path: '/api/b2b-notify',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiTurnstileVerifyRoute = ApiTurnstileVerifyRouteImport.update({
+  id: '/api/turnstile-verify',
+  path: '/api/turnstile-verify',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiVoucherStudioRoute = ApiVoucherStudioRouteImport.update({
   id: '/api/voucher-studio',
   path: '/api/voucher-studio',
@@ -237,6 +243,7 @@ export interface FileRoutesByFullPath {
   '/umrah-packages': typeof UmrahPackagesRoute
   '/visit-visas': typeof VisitVisasRoute
   '/api/b2b-notify': typeof ApiB2bNotifyRoute
+  '/api/turnstile-verify': typeof ApiTurnstileVerifyRoute
   '/api/voucher-studio': typeof ApiVoucherStudioRoute
   '/b2b/admin': typeof B2bAdminRoute
   '/blogs/$id': typeof BlogsIdRoute
@@ -272,6 +279,7 @@ export interface FileRoutesByTo {
   '/umrah-packages': typeof UmrahPackagesRoute
   '/visit-visas': typeof VisitVisasRoute
   '/api/b2b-notify': typeof ApiB2bNotifyRoute
+  '/api/turnstile-verify': typeof ApiTurnstileVerifyRoute
   '/api/voucher-studio': typeof ApiVoucherStudioRoute
   '/b2b/admin': typeof B2bAdminRoute
   '/blogs/$id': typeof BlogsIdRoute
@@ -308,6 +316,7 @@ export interface FileRoutesById {
   '/umrah-packages': typeof UmrahPackagesRoute
   '/visit-visas': typeof VisitVisasRoute
   '/api/b2b-notify': typeof ApiB2bNotifyRoute
+  '/api/turnstile-verify': typeof ApiTurnstileVerifyRoute
   '/api/voucher-studio': typeof ApiVoucherStudioRoute
   '/b2b_/admin': typeof B2bAdminRoute
   '/blogs_/$id': typeof BlogsIdRoute
@@ -345,6 +354,7 @@ export interface FileRouteTypes {
     | '/umrah-packages'
     | '/visit-visas'
     | '/api/b2b-notify'
+    | '/api/turnstile-verify'
     | '/api/voucher-studio'
     | '/b2b/admin'
     | '/blogs/$id'
@@ -380,6 +390,7 @@ export interface FileRouteTypes {
     | '/umrah-packages'
     | '/visit-visas'
     | '/api/b2b-notify'
+    | '/api/turnstile-verify'
     | '/api/voucher-studio'
     | '/b2b/admin'
     | '/blogs/$id'
@@ -415,6 +426,7 @@ export interface FileRouteTypes {
     | '/umrah-packages'
     | '/visit-visas'
     | '/api/b2b-notify'
+    | '/api/turnstile-verify'
     | '/api/voucher-studio'
     | '/b2b_/admin'
     | '/blogs_/$id'
@@ -451,6 +463,7 @@ export interface RootRouteChildren {
   UmrahPackagesRoute: typeof UmrahPackagesRoute
   VisitVisasRoute: typeof VisitVisasRoute
   ApiB2bNotifyRoute: typeof ApiB2bNotifyRoute
+  ApiTurnstileVerifyRoute: typeof ApiTurnstileVerifyRoute
   ApiVoucherStudioRoute: typeof ApiVoucherStudioRoute
   B2bAdminRoute: typeof B2bAdminRoute
   BlogsIdRoute: typeof BlogsIdRoute
@@ -650,6 +663,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiB2bNotifyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/turnstile-verify': {
+      id: '/api/turnstile-verify'
+      path: '/api/turnstile-verify'
+      fullPath: '/api/turnstile-verify'
+      preLoaderRoute: typeof ApiTurnstileVerifyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/voucher-studio': {
       id: '/api/voucher-studio'
       path: '/api/voucher-studio'
@@ -723,6 +743,7 @@ const rootRouteChildren: RootRouteChildren = {
   UmrahPackagesRoute: UmrahPackagesRoute,
   VisitVisasRoute: VisitVisasRoute,
   ApiB2bNotifyRoute: ApiB2bNotifyRoute,
+  ApiTurnstileVerifyRoute: ApiTurnstileVerifyRoute,
   ApiVoucherStudioRoute: ApiVoucherStudioRoute,
   B2bAdminRoute: B2bAdminRoute,
   BlogsIdRoute: BlogsIdRoute,
