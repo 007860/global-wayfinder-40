@@ -10,6 +10,11 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(self.clients.claim());
 });
 
+// Pass-through fetch handler (no respondWith, no caching): older Chrome
+// versions require a fetch handler before offering PWA install, and the
+// live site must never be served stale from a cache.
+self.addEventListener("fetch", () => {});
+
 // Notification click targets are allowlisted (audit minor 7): only
 // same-origin /b2b paths may be opened, whatever the payload says.
 // Anything else (external URL, other path, malformed) falls back to /b2b,

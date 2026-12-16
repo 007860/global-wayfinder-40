@@ -1381,3 +1381,15 @@ html.b2b-app-mode .global-whatsapp { display: none !important; }
 @media (prefers-reduced-motion: reduce) {
   .b2b-app-landing-hero, .b2b-app-landing-card { animation: none; }
 }
+
+/* B2B PWA install popup: white card, gold accent, bottom of screen. */
+.b2b-install-card{position:fixed;left:12px;right:12px;bottom:12px;z-index:90;display:flex;gap:14px;align-items:flex-start;max-width:480px;margin:0 auto;background:#fff;color:var(--foreground);border:1px solid var(--border);border-top:3px solid #d4af37;border-radius:14px;box-shadow:0 18px 44px -16px rgba(10,22,40,.4);padding:16px 40px 16px 16px;animation:b2b-install-in .35s ease both}
+@keyframes b2b-install-in{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+.b2b-install-icon{border-radius:12px;flex-shrink:0}
+.b2b-install-copy{min-width:0}
+.b2b-install-copy>strong{font-size:15px;line-height:1.35}
+.b2b-install-copy p{font-size:12.5px;line-height:1.6;color:var(--muted-foreground);margin:5px 0 12px}
+.b2b-install-actions{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.b2b-install-later{min-height:44px;background:none;border:none;padding:0;font:inherit;font-size:13px;font-weight:600;color:var(--gold-deep);cursor:pointer}
+.b2b-install-close{position:absolute;top:6px;right:8px;width:36px;height:36px;background:none;border:none;font-size:22px;line-height:1;color:var(--muted-foreground);cursor:pointer}
+@media (prefers-reduced-motion: reduce){.b2b-install-card{animation:none}}
