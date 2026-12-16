@@ -218,6 +218,7 @@ as $$
     select 1
     from public.b2b_agents
     where user_id = auth.uid()
+      and role in ('agent', 'admin')
       and status = 'approved'
   );
 $$;
@@ -257,6 +258,7 @@ set search_path = ''
 as $$
 begin
   if new.raw_user_meta_data is null
+     or coalesce(new.raw_user_meta_data ->> 'account_type', '') <> 'agent'
      or not (new.raw_user_meta_data ? 'agency_name') then
     return new;
   end if;

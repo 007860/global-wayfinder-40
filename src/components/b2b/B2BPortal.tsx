@@ -542,6 +542,7 @@ function RegisterForm({ onSwitchToLogin }: { onSwitchToLogin: () => void }) {
     setNotice(null);
 
     const metadata = {
+      account_type: "agent",
       agency_name: form.agency_name.trim(),
       owner_name: form.owner_name.trim(),
       cnic: normalizeCnic(form.cnic) ?? form.cnic.trim(),
