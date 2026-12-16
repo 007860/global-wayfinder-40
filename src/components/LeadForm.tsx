@@ -5,6 +5,11 @@ import { useServerFn } from "@tanstack/react-start";
 import { submitLead } from "@/lib/leads.functions";
 import { WORLD_COUNTRIES } from "@/lib/countries";
 import { LaserDropzone } from "./LaserDropzone";
+import {
+  TurnstileWidget,
+  turnstileEnabled,
+  TURNSTILE_REQUIRED_MESSAGE,
+} from "./Turnstile";
 import { validateMrz, isPakistanPassportNumber } from "@/lib/mrz";
 
 export type LeadServiceKey = "medical" | "visa" | "flight" | "hotel";
@@ -36,6 +41,8 @@ export function LeadForm({
   const submit = useServerFn(submitLead);
   const [loading, setLoading] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileReset, setTurnstileReset] = useState(0);
   const [mrz, setMrz] = useState({ line1: "", line2: "" });
 
   // Derive passport/visa requirements from serviceKey when provided.
@@ -85,6 +92,11 @@ export function LeadForm({
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (loading) return;
+    if (turnstileEnabled && !turnstileToken) {
+      setSubmitError(TURNSTILE_REQUIRED_MESSAGE);
+      toast.error(TURNSTILE_REQUIRED_MESSAGE);
+      return;
+    }
     setLoading(true);
     setSubmitError(null);
     try {
@@ -104,6 +116,8 @@ export function LeadForm({
           source_type: sourceType,
           service_key: serviceKey ?? "",
           extras: extrasList,
+          turnstile_token: turnstileToken,
+          turnstile_action: "lead" as const,
         },
       });
       // Honest success (re-audit F4): only claim receipt when the server
@@ -113,12 +127,14 @@ export function LeadForm({
         toast.success("Request received — our consultant will contact you during office hours.");
         onDone();
       } else {
+        setTurnstileReset((n) => n + 1);
         setSubmitError(
           "Sorry — your request could not be delivered just now, so we have NOT received it. Please send it on WhatsApp instead using the button below, or try again.",
         );
         toast.error("Request not delivered — please use WhatsApp below.");
       }
     } catch (err) {
+      setTurnstileReset((n) => n + 1);
       setSubmitError(
         "Sorry — your request could not be delivered just now, so we have NOT received it. Please send it on WhatsApp instead using the button below, or try again.",
       );
@@ -293,6 +309,13 @@ export function LeadForm({
           </a>
         </div>
       )}
+
+      <TurnstileWidget
+        action="lead"
+        onToken={setTurnstileToken}
+        resetSignal={turnstileReset}
+        className="mt-6"
+      />
 
       <button
         type="submit"

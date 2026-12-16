@@ -24,6 +24,13 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { BrandLogo } from "@/components/BrandLogo";
 import { EnableNotifications } from "@/components/b2b/EnableNotifications";
+import {
+  TurnstileWidget,
+  turnstileEnabled,
+  verifyTurnstileTokenClient,
+  TURNSTILE_REQUIRED_MESSAGE,
+  TURNSTILE_FAILED_MESSAGE,
+} from "@/components/Turnstile";
 import { PulseAdminTab } from "@/components/b2b/Pulse";
 import {
   notifyB2B,
@@ -158,12 +165,35 @@ function AdminLogin({ appMode = false }: { appMode?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileReset, setTurnstileReset] = useState(0);
+
+  // Turnstile gate (no-op until the env keys are set), verified
+  // server-side before the direct browser -> Supabase auth call.
+  async function passCaptcha(): Promise<boolean> {
+    if (!turnstileEnabled) return true;
+    if (!turnstileToken) {
+      setError(TURNSTILE_REQUIRED_MESSAGE);
+      return false;
+    }
+    const verified = await verifyTurnstileTokenClient(
+      turnstileToken,
+      "b2b-admin-login",
+    );
+    setTurnstileReset((n) => n + 1);
+    if (!verified) setError(TURNSTILE_FAILED_MESSAGE);
+    return verified;
+  }
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
     setError(null);
     setNotice(null);
+    if (!(await passCaptcha())) {
+      setBusy(false);
+      return;
+    }
     const { error: signInError } = await supabase.auth.signInWithPassword({
       email: email.trim(),
       password,
@@ -182,6 +212,10 @@ function AdminLogin({ appMode = false }: { appMode?: boolean }) {
     setBusy(true);
     setError(null);
     setNotice(null);
+    if (!(await passCaptcha())) {
+      setBusy(false);
+      return;
+    }
     // Recovery links land on /b2b, which now has the set-new-password
     // form (M5); after saving, sign in here again.
     const { error: resetError } = await supabase.auth.resetPasswordForEmail(email.trim(), {
@@ -235,6 +269,11 @@ function AdminLogin({ appMode = false }: { appMode?: boolean }) {
               placeholder="Your password"
             />
           </Field>
+          <TurnstileWidget
+            action="b2b-admin-login"
+            onToken={setTurnstileToken}
+            resetSignal={turnstileReset}
+          />
           {error ? <Alert kind="error">{error}</Alert> : null}
           {notice ? <Alert kind="success">{notice}</Alert> : null}
           <button type="submit" className="b2b-btn b2b-btn-gold b2b-btn-block" disabled={busy}>

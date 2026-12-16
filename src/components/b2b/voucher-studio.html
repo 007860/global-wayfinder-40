@@ -9,7 +9,22 @@
        so a compromised CDN cannot alter the voucher UI/PDF. Hashes are
        for the exact URLs below; updating a version means updating its
        hash in the same change. This document is only served to an
-       approved admin (see src/lib/voucher-studio.server.ts). -->
+       approved admin (see src/lib/voucher-studio.server.ts).
+
+       Self-hosting was evaluated 16 Dec 2026 and deferred: the four
+       files total 1,326,406 bytes (Tailwind Play 3.4.17: 407,279;
+       Lucide 0.460.0: 355,975; jsPDF 2.5.1: 364,463; html2canvas
+       1.4.1: 198,689) — over the ~1 MB budget, each a single very
+       long minified line that the text-only snapshot-push path may
+       reject. Licences would permit vendoring (Tailwind MIT, Lucide
+       ISC, jsPDF MIT, html2canvas MIT), so this is a size/tooling
+       decision, not a legal one. SRI + the parent page nonce CSP
+       (scripts are nonce-stamped server-side; no CDN host is
+       allowlisted in the site CSP) is the current control. Revisit
+       if the push path handles large files, or replace Tailwind
+       Play with precompiled CSS and Lucide with the few icons used,
+       which would cut most of the weight. Full record:
+       docs/security-hardening.md. -->
   <script src="https://cdn.tailwindcss.com/3.4.17" integrity="sha256-F26JRmGqnNyaXLpscgBEy797i9gNHJoUKnwksbbFDRU=" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js" integrity="sha256-GyLGwEocabdaQcZMfqmSZX6PYo2r1jJJhP/GHDdhpWo=" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" integrity="sha512-BNaRQnYJYiPSqHHDb58B0yaPfCu+Wgds8Gp/gU33kqBtgNS4tSPHuGibyoeqMV/TJlSKda6FXzoEyYGjTe+vXA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>

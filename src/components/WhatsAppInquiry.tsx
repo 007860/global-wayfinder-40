@@ -3,6 +3,7 @@ import { ArrowUpRight, LockKeyhole } from 'lucide-react';
 import { Button } from './ui/button';
 import { WHATSAPP_BASE } from '@/lib/countries';
 import { submitInquiryLead } from '@/lib/leads.functions';
+import { TurnstileWidget, turnstileEnabled, TURNSTILE_REQUIRED_MESSAGE } from './Turnstile';
 
 type Status =
   | { kind: 'idle' }
@@ -17,10 +18,15 @@ type Status =
 export function WhatsAppInquiry({ destination = '', b2b = false }: { destination?: string; b2b?: boolean }) {
   const [status, setStatus] = useState<Status>({ kind: 'idle' });
   const [submitting, setSubmitting] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileReset, setTurnstileReset] = useState(0);
+  const [captchaError, setCaptchaError] = useState<string | null>(null);
   const submittingRef = useRef(false);
   return <form className="inquiry-form" aria-busy={submitting} onSubmit={e => {
     e.preventDefault();
     if (submittingRef.current) return; // double-submit guard
+    if (turnstileEnabled && !turnstileToken) { setCaptchaError(TURNSTILE_REQUIRED_MESSAGE); return; }
+    setCaptchaError(null);
     submittingRef.current = true;
     setSubmitting(true);
     const form = e.currentTarget;
@@ -42,6 +48,7 @@ export function WhatsAppInquiry({ destination = '', b2b = false }: { destination
       agency: String(data.get('Agency') || ''),
       b2b,
       company_website: String(data.get('company_website') || ''),
+      turnstile_token: turnstileToken,
     } }).then(res => {
       if (!opened) setStatus({ kind: 'blocked', waUrl });
       else if (res.forwarded) setStatus({ kind: 'opened-forwarded', waUrl });
@@ -52,6 +59,7 @@ export function WhatsAppInquiry({ destination = '', b2b = false }: { destination
     }).finally(() => {
       submittingRef.current = false;
       setSubmitting(false);
+      setTurnstileReset(n => n + 1); // token is single-use
     });
   }}>
     <span className="eyebrow">LET’S PLAN YOUR NEXT CHAPTER</span><h2>{b2b ? 'Become a travel partner' : 'Where do you want to go?'}</h2><p>{b2b ? 'Connect with our wholesale travel desk.' : 'Tell us a little. We’ll take it from here.'}</p>
@@ -64,6 +72,8 @@ export function WhatsAppInquiry({ destination = '', b2b = false }: { destination
       <label>City<input name="City" placeholder="Your city" required minLength={2} autoComplete="address-level2" /></label>
     </div>
     <div className="form-pair"><label>Destination<select name="Destination" defaultValue={destination} required><option value="" disabled>Select destination</option>{['Saudi Arabia','UAE','Turkey','UK','USA','Europe/Schengen','Malaysia','Thailand','Other'].map(d => <option key={d}>{d}</option>)}</select></label><label>Service<select name="Service" required defaultValue=""><option value="" disabled>Select service</option>{['Visit Visa','Umrah Package','Work/Study File Prep','Air Ticket',...(b2b ? ['B2B Partnership'] : [])].map(d => <option key={d}>{d}</option>)}</select></label></div>
+    <TurnstileWidget action="whatsapp-inquiry" onToken={setTurnstileToken} resetSignal={turnstileReset} />
+    {captchaError && <small role="alert">{captchaError}</small>}
     <Button type="submit" className="consultation-submit" disabled={submitting}>{submitting ? 'Opening WhatsApp…' : b2b ? 'Request B2B Partnership' : 'Get Free Visa Consultation'}<ArrowUpRight /></Button>
     {status.kind === 'idle' && <small><LockKeyhole size={12}/>Your details stay private. No obligation, just guidance.</small>}
     {status.kind === 'opened-forwarded' && <small role="status">WhatsApp khul gaya hai — please press send there so our team gets your message. A copy of your inquiry was also saved with our office.</small>}
