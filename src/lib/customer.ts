@@ -27,7 +27,10 @@ export type RequestStatus =
   | "documents_pending"
   | "documents_submitted"
   | "advance_pending"
-  | "advance_paid";
+  | "advance_paid"
+  | "visa_ready"
+  | "documents_ready"
+  | "completed";
 export type Relation = "self" | "spouse" | "child" | "parent" | "sibling" | "other";
 
 export interface CustomerProfile {
@@ -211,6 +214,9 @@ export const STATUS_LABEL: Record<RequestStatus, string> = {
   documents_submitted: "Documents Sent",
   advance_pending: "Advance Pending",
   advance_paid: "Advance Paid",
+  visa_ready: "Visa Ready — Balance Due",
+  documents_ready: "Documents Ready",
+  completed: "Completed",
 };
 /** Timeline steps shown to the customer (Slice 2 scope). */
 export const TIMELINE: { label: string; statuses: RequestStatus[] }[] = [
@@ -222,6 +228,8 @@ export const TIMELINE: { label: string; statuses: RequestStatus[] }[] = [
     statuses: ["accepted", "documents_pending", "documents_submitted"],
   },
   { label: "Advance", statuses: ["advance_pending", "advance_paid"] },
+  { label: "Visa & Balance", statuses: ["visa_ready"] },
+  { label: "Documents Ready", statuses: ["documents_ready", "completed"] },
 ];
 export function timelineIndex(status: RequestStatus): number {
   const i = TIMELINE.findIndex((s) => s.statuses.includes(status));
@@ -234,6 +242,9 @@ export const ACCEPTED_STATUSES: RequestStatus[] = [
   "documents_submitted",
   "advance_pending",
   "advance_paid",
+  "visa_ready",
+  "documents_ready",
+  "completed",
 ];
 
 export const CONSENT_TEXT = {
@@ -292,6 +303,19 @@ export function friendlyCustomerError(err: unknown, fallback: string): string {
     payment_mismatch:
       "Bank credit does not match: amount must equal the claim and the narration must carry the AB reference or transaction reference.",
     ledger_append_only: "Ledger entries cannot be edited or deleted.",
+    balance_not_open:
+      "Balance payment opens after your visa proof is shown in the app.",
+    bad_purpose: "Please refresh and try again.",
+    vault_not_open:
+      "Documents can be delivered after the advance is verified.",
+    bad_vault_kind: "Please choose a document type.",
+    title_required: "Please write a reminder title.",
+    bad_reminder_time: "Please choose a reminder date and time.",
+    reminder_not_found: "Reminder not found. Please refresh.",
+    refund_above_paid: "Refund is more than the verified paid amount.",
+    refund_not_found: "Refund not found. Please refresh.",
+    refund_not_open: "This refund was already decided.",
+    request_not_ready: "This request is not ready to complete yet.",
   };
   for (const [key, text] of Object.entries(known)) if (msg.includes(key)) return text;
   if (/invalid login credentials/i.test(msg))
@@ -409,6 +433,7 @@ export interface PaymentClaim {
   sender_name: string;
   transaction_ref: string;
   transaction_date: string;
+  purpose: "advance" | "balance";
   status: ClaimStatus;
   hold_until: string | null;
   review_reason: string | null;
@@ -588,9 +613,8 @@ export async function fetchReceipts(requestId: string) {
 }
 /** Verified money so far (ledger is the only source of truth). */
 export function verifiedTotal(ledger: LedgerEntry[]): number {
-  return ledger
-    .filter((e) => e.entry_type !== "refund")
-    .reduce((sum, e) => sum + Number(e.amount_pkr), 0);
+  // Ledger amounts are signed: payments positive, refunds negative.
+  return ledger.reduce((sum, e) => sum + Number(e.amount_pkr), 0);
 }
 
 /**
@@ -609,3 +633,115 @@ export const PAYMENT_ACCOUNT = {
 export const PAYMENT_DETAILS_CONFIGURED = Boolean(
   PAYMENT_ACCOUNT.accountNumber || PAYMENT_ACCOUNT.iban || PAYMENT_ACCOUNT.raastId,
 );
+
+/* ------------- Slice 3: visa proof, balance, vault, trip, refunds ------- */
+
+export type VaultKind =
+  | "visa_masked"
+  | "visa"
+  | "ticket"
+  | "hotel_voucher"
+  | "transport_voucher"
+  | "other";
+export const VAULT_LABEL: Record<VaultKind, string> = {
+  visa_masked: "Visa Proof (Masked)",
+  visa: "Visa",
+  ticket: "Air Ticket",
+  hotel_voucher: "Hotel Voucher",
+  transport_voucher: "Transport Voucher",
+  other: "Other Document",
+};
+export interface VaultDocument {
+  id: string;
+  request_id: string;
+  traveller_id: string | null;
+  kind: VaultKind;
+  storage_path: string;
+  file_name: string | null;
+  mime_type: string | null;
+  size_bytes: number | null;
+  note: string | null;
+  created_at: string;
+}
+export interface TripDetails {
+  request_id: string;
+  hotel_makkah: string | null;
+  hotel_makkah_address: string | null;
+  hotel_makkah_maps_url: string | null;
+  hotel_madinah: string | null;
+  hotel_madinah_address: string | null;
+  hotel_madinah_maps_url: string | null;
+  driver_name: string | null;
+  driver_phone: string | null;
+  driver_vehicle: string | null;
+  flight_info: string | null;
+  daily_program: string | null;
+  emergency_note: string | null;
+  updated_at: string;
+}
+export interface CustomerReminder {
+  id: string;
+  request_id: string;
+  title: string;
+  body: string | null;
+  remind_at: string;
+  status: "scheduled" | "sent" | "cancelled";
+  created_at: string;
+}
+export interface CustomerRefund {
+  id: string;
+  request_id: string;
+  amount_pkr: number;
+  reason: string;
+  status: "proposed" | "approved" | "rejected";
+  decided_at: string | null;
+  created_at: string;
+}
+
+export const VAULT_BUCKET = "customer-vault";
+export const VAULT_MAX_BYTES = 10 * 1024 * 1024;
+
+export async function fetchVaultDocuments(requestId: string) {
+  const { data, error } = await customerDb
+    .from("customer_vault_documents")
+    .select("*")
+    .eq("request_id", requestId)
+    .order("created_at");
+  if (error) throw error;
+  return (data ?? []) as VaultDocument[];
+}
+export async function fetchTripDetails(requestId: string) {
+  const { data, error } = await customerDb
+    .from("customer_trip_details")
+    .select("*")
+    .eq("request_id", requestId)
+    .maybeSingle();
+  if (error) throw error;
+  return data as TripDetails | null;
+}
+export async function fetchReminders(requestId: string) {
+  const { data, error } = await customerDb
+    .from("customer_reminders")
+    .select("*")
+    .eq("request_id", requestId)
+    .order("remind_at");
+  if (error) throw error;
+  return (data ?? []) as CustomerReminder[];
+}
+export async function fetchRefunds(requestId: string) {
+  const { data, error } = await customerDb
+    .from("customer_refunds")
+    .select("*")
+    .eq("request_id", requestId)
+    .order("created_at", { ascending: false });
+  if (error) throw error;
+  return (data ?? []) as CustomerRefund[];
+}
+/** Short-lived signed URL for one vault document (RLS decides access). */
+export async function signedVaultUrl(path: string): Promise<string> {
+  const { data, error } = await customerDb.storage
+    .from(VAULT_BUCKET)
+    .createSignedUrl(path, SIGNED_URL_TTL_SECONDS);
+  if (error || !data?.signedUrl) throw error ?? new Error("signed_url_failed");
+  return data.signedUrl;
+}

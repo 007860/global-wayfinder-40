@@ -27,6 +27,7 @@ import {
   type RequestTraveller,
 } from "@/lib/customer";
 import { advanceForTravellers } from "@/lib/customer-spec";
+import { AdminTripDesk } from "@/components/customer/CustomerTrip";
 
 interface LineDraft {
   label: string;
@@ -843,6 +844,14 @@ export function CustomerAdminTab() {
                       ))}
                     </>
                   ) : null}
+                </section>
+
+                <section className="capp-card capp-form">
+                  <AdminTripDesk
+                    request={selected}
+                    travellers={travellers}
+                    onChanged={() => void open(selected)}
+                  />
                 </section>
               </>
             ) : null}
