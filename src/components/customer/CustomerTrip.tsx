@@ -1,0 +1,931 @@
+// Slice 3: masked visa proof + balance, documents vault, trip guidance
+// (hotel / driver / program / reminders) for the customer, and the
+// admin Trip & Vault desk + refund approval. Design lock: mockup
+// navy/gold/white, one gold primary button, English only, status
+// colours green = done, gold = waiting, red = action needed.
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  Bell,
+  Car,
+  Check,
+  Copy,
+  Download,
+  FileText,
+  Hotel,
+  MapPin,
+  Plane,
+  ShieldCheck,
+  TriangleAlert,
+  Upload,
+} from "lucide-react";
+import {
+  customerDb,
+  PAYMENT_ACCOUNT,
+  PAYMENT_DETAILS_CONFIGURED,
+  VAULT_BUCKET,
+  VAULT_LABEL,
+  VAULT_MAX_BYTES,
+  DOCUMENT_ACCEPT,
+  fetchLedger,
+  fetchPaymentClaims,
+  fetchReceipts,
+  fetchRefunds,
+  fetchReminders,
+  fetchTripDetails,
+  fetchVaultDocuments,
+  formatPKR,
+  friendlyCustomerError,
+  signedVaultUrl,
+  validateDocumentFile,
+  verifiedTotal,
+  type CustomerQuote,
+  type CustomerReceipt,
+  type CustomerRefund,
+  type CustomerReminder,
+  type CustomerRequest,
+  type LedgerEntry,
+  type PaymentClaim,
+  type RequestTraveller,
+  type TripDetails,
+  type VaultDocument,
+  type VaultKind,
+} from "@/lib/customer";
+
+function Alert({ kind, children }: { kind: "error" | "success" | "info"; children: string }) {
+  return (
+    <p className={`capp-alert capp-alert-${kind}`} role={kind === "error" ? "alert" : "status"}>
+      {children}
+    </p>
+  );
+}
+
+async function openVault(doc: VaultDocument) {
+  const url = await signedVaultUrl(doc.storage_path);
+  window.open(url, "_blank", "noopener");
+}
+
+/* ---------------- Customer: visa proof + balance + vault ---------------- */
+export function VisaBalanceVaultStep({
+  request,
+  quote,
+  travellers,
+  onChanged,
+}: {
+  request: CustomerRequest;
+  quote: CustomerQuote;
+  travellers: RequestTraveller[];
+  onChanged: () => void;
+}) {
+  const [vault, setVault] = useState<VaultDocument[]>([]);
+  const [claims, setClaims] = useState<PaymentClaim[]>([]);
+  const [ledger, setLedger] = useState<LedgerEntry[]>([]);
+  const [receipts, setReceipts] = useState<CustomerReceipt[]>([]);
+  const [refunds, setRefunds] = useState<CustomerRefund[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [form, setForm] = useState({
+    amount: "",
+    method: "bank",
+    sender: "",
+    ref: "",
+    date: new Date().toISOString().slice(0, 10),
+  });
+
+  const load = useCallback(async () => {
+    const [v, c, l, r, f] = await Promise.all([
+      fetchVaultDocuments(request.id),
+      fetchPaymentClaims(request.id),
+      fetchLedger(request.id),
+      fetchReceipts(request.id),
+      fetchRefunds(request.id),
+    ]).catch(() => [[], [], [], [], []] as const);
+    setVault(v as VaultDocument[]);
+    setClaims(c as PaymentClaim[]);
+    setLedger(l as LedgerEntry[]);
+    setReceipts(r as CustomerReceipt[]);
+    setRefunds(f as CustomerRefund[]);
+  }, [request.id]);
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const paid = verifiedTotal(ledger);
+  const balanceDue = Math.max(0, Number(quote.total_pkr) - paid);
+  const masked = vault.filter((d) => d.kind === "visa_masked");
+  const fullDocs = vault.filter((d) => d.kind !== "visa_masked");
+  const unlocked = ["documents_ready", "completed"].includes(request.status);
+  const balanceClaims = claims.filter((c) => c.purpose === "balance");
+
+  async function submitBalance(e: FormEvent) {
+    e.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const { error: err } = await customerDb.rpc("submit_payment_claim", {
+        p_request_id: request.id,
+        p_amount_pkr: Number(form.amount),
+        p_method: form.method,
+        p_sender_name: form.sender,
+        p_transaction_ref: form.ref,
+        p_transaction_date: form.date,
+        p_purpose: "balance",
+      });
+      if (err) throw err;
+      setNotice(
+        "Balance payment submitted. We will verify it against our bank credit and confirm here. A screenshot is never needed.",
+      );
+      setForm({ ...form, amount: "", ref: "" });
+      await load();
+      onChanged();
+    } catch (err) {
+      setError(friendlyCustomerError(err, "Balance payment could not be submitted."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function downloadAll() {
+    // Offline pack: open each document one by one for saving on the phone.
+    for (const doc of fullDocs) {
+      try {
+        await openVault(doc);
+      } catch {
+        setError("One document could not be opened. Please tap it individually.");
+      }
+    }
+  }
+
+  if (!["advance_paid", "visa_ready", "documents_ready", "completed"].includes(request.status))
+    return null;
+
+  return (
+    <section className="capp-card" aria-label="Visa, balance and documents">
+      <span className="capp-eyebrow">Step 3 · Visa &amp; Balance</span>
+      <h3 className="capp-h3">Your visa and remaining payment</h3>
+
+      {request.status === "advance_paid" ? (
+        <p className="capp-hint">
+          Your advance is verified. Our team is processing your visa. When it is issued, a masked
+          proof will appear here first — then you pay the remaining balance and receive all
+          documents.
+        </p>
+      ) : null}
+
+      {masked.length ? (
+        <div className="capp-doc-traveller">
+          <div className="capp-row-between">
+            <strong>
+              <ShieldCheck size={16} /> Visa issued — masked proof
+            </strong>
+            <span className="capp-chip capp-chip-green">Issued</span>
+          </div>
+          <p className="capp-note">
+            For your safety, personal numbers are hidden in this proof. The full visa opens in your
+            documents after the balance is verified.
+          </p>
+          {masked.map((d) => (
+            <div className="capp-doc-row" key={d.id}>
+              <span>
+                <FileText size={16} /> {d.file_name ?? VAULT_LABEL[d.kind]}
+                {d.traveller_id
+                  ? ` · ${travellers.find((t) => t.id === d.traveller_id)?.full_name ?? ""}`
+                  : ""}
+              </span>
+              <button
+                className="capp-btn-outline capp-btn-small"
+                onClick={() => void openVault(d).catch(() => setError("Could not open the proof."))}
+              >
+                View proof
+              </button>
+            </div>
+          ))}
+        </div>
+      ) : null}
+
+      <div className="capp-totals">
+        <div className="capp-row-between">
+          <span>Total package</span>
+          <strong>{formatPKR(quote.total_pkr)}</strong>
+        </div>
+        <div className="capp-row-between">
+          <span>Verified paid</span>
+          <strong>{formatPKR(paid)}</strong>
+        </div>
+        <div className="capp-row-between">
+          <span>Balance remaining</span>
+          <strong>{formatPKR(balanceDue)}</strong>
+        </div>
+      </div>
+
+      {request.status === "visa_ready" ? (
+        <>
+          <div className="capp-reference">
+            <span>Write this reference in your payment narration</span>
+            <strong>{request.reference}</strong>
+            <button
+              className="capp-btn-outline capp-btn-small"
+              onClick={() => void navigator.clipboard?.writeText(request.reference)}
+            >
+              <Copy size={14} /> Copy
+            </button>
+          </div>
+          {PAYMENT_DETAILS_CONFIGURED ? (
+            <p className="capp-note">
+              Pay only to the company account: {PAYMENT_ACCOUNT.bankName}{" "}
+              {PAYMENT_ACCOUNT.accountTitle} {PAYMENT_ACCOUNT.accountNumber}{" "}
+              {PAYMENT_ACCOUNT.iban}
+              {PAYMENT_ACCOUNT.raastId ? ` · Raast ${PAYMENT_ACCOUNT.raastId}` : ""}
+            </p>
+          ) : (
+            <Alert kind="info">
+              Company account details will be shown here when configured. Do not pay any personal
+              account.
+            </Alert>
+          )}
+          <p className="capp-note">
+            <TriangleAlert size={14} /> Al-Bahr will never ask for your card number, password or
+            OTP.
+          </p>
+          <form className="capp-form" onSubmit={submitBalance}>
+            <label className="capp-field">
+              <span>Balance amount paid (Rs)</span>
+              <input
+                className="capp-input"
+                inputMode="numeric"
+                required
+                value={form.amount}
+                onChange={(e) => setForm({ ...form, amount: e.target.value })}
+                placeholder={String(Math.round(balanceDue))}
+              />
+            </label>
+            <div className="capp-grid2">
+              <label className="capp-field">
+                <span>Method</span>
+                <select
+                  className="capp-input"
+                  value={form.method}
+                  onChange={(e) => setForm({ ...form, method: e.target.value })}
+                >
+                  <option value="bank">Bank Transfer</option>
+                  <option value="raast">Raast</option>
+                </select>
+              </label>
+              <label className="capp-field">
+                <span>Payment date</span>
+                <input
+                  className="capp-input"
+                  type="date"
+                  required
+                  value={form.date}
+                  onChange={(e) => setForm({ ...form, date: e.target.value })}
+                />
+              </label>
+            </div>
+            <label className="capp-field">
+              <span>Sender account name</span>
+              <input
+                className="capp-input"
+                required
+                value={form.sender}
+                onChange={(e) => setForm({ ...form, sender: e.target.value })}
+              />
+            </label>
+            <label className="capp-field">
+              <span>Transaction reference</span>
+              <input
+                className="capp-input"
+                required
+                value={form.ref}
+                onChange={(e) => setForm({ ...form, ref: e.target.value })}
+              />
+            </label>
+            <button className="capp-btn-primary" disabled={busy}>
+              {busy ? "Submitting…" : "Submit Balance Payment"}
+            </button>
+          </form>
+          {balanceClaims.map((c) => (
+            <div className="capp-doc-row" key={c.id}>
+              <span>
+                {formatPKR(c.amount_pkr)} · {c.transaction_ref}
+              </span>
+              <span
+                className={`capp-chip ${
+                  c.status === "verified"
+                    ? "capp-chip-green"
+                    : c.status === "rejected"
+                      ? "capp-chip-red"
+                      : "capp-chip-gold"
+                }`}
+              >
+                {c.status === "verified"
+                  ? "Verified"
+                  : c.status === "rejected"
+                    ? "Not Matched"
+                    : "Checking"}
+              </span>
+              {c.review_reason ? <p className="capp-doc-fix">{c.review_reason}</p> : null}
+            </div>
+          ))}
+        </>
+      ) : null}
+
+      {unlocked ? (
+        <>
+          <span className="capp-eyebrow">Step 4 · Your Documents</span>
+          <h3 className="capp-h3">All documents ready</h3>
+          <p className="capp-hint">
+            Payment complete. Download your visa, ticket and vouchers, and save them on your phone
+            for offline use during travel.
+          </p>
+          {fullDocs.length === 0 ? (
+            <p className="capp-note">Our team is adding your documents here.</p>
+          ) : (
+            fullDocs.map((d) => (
+              <div className="capp-doc-row" key={d.id}>
+                <span>
+                  {d.kind === "ticket" ? <Plane size={16} /> : <FileText size={16} />}{" "}
+                  {VAULT_LABEL[d.kind]}
+                  {d.traveller_id
+                    ? ` · ${travellers.find((t) => t.id === d.traveller_id)?.full_name ?? ""}`
+                    : ""}
+                  {d.note ? ` — ${d.note}` : ""}
+                </span>
+                <button
+                  className="capp-btn-outline capp-btn-small"
+                  onClick={() =>
+                    void openVault(d).catch(() => setError("Could not open this document."))
+                  }
+                >
+                  <Download size={14} /> Open
+                </button>
+              </div>
+            ))
+          )}
+          {fullDocs.length > 1 ? (
+            <button className="capp-btn-primary" onClick={() => void downloadAll()}>
+              <Download size={16} /> Download All Documents
+            </button>
+          ) : null}
+        </>
+      ) : null}
+
+      {receipts.length ? (
+        <div className="capp-doc-traveller">
+          <strong>Receipts</strong>
+          {receipts.map((r) => (
+            <div className="capp-doc-row" key={r.ledger_id}>
+              <span>
+                {r.receipt_no} · {r.entry_type.replace(/_/g, " ")}
+              </span>
+              <strong>{formatPKR(r.amount_pkr)}</strong>
+            </div>
+          ))}
+        </div>
+      ) : null}
+
+      {refunds
+        .filter((f) => f.status === "approved")
+        .map((f) => (
+          <Alert key={f.id} kind="success">
+            {`Refund approved: ${formatPKR(f.amount_pkr)} — ${f.reason}`}
+          </Alert>
+        ))}
+
+      {error ? <Alert kind="error">{error}</Alert> : null}
+      {notice ? <Alert kind="success">{notice}</Alert> : null}
+    </section>
+  );
+}
+
+/* ---------------- Customer: trip guidance + reminders ------------------- */
+export function TripGuidanceStep({ request }: { request: CustomerRequest }) {
+  const [trip, setTrip] = useState<TripDetails | null>(null);
+  const [reminders, setReminders] = useState<CustomerReminder[]>([]);
+  useEffect(() => {
+    void Promise.all([fetchTripDetails(request.id), fetchReminders(request.id)])
+      .then(([t, r]) => {
+        setTrip(t);
+        setReminders(r.filter((x) => x.status === "scheduled"));
+      })
+      .catch(() => undefined);
+  }, [request.id]);
+
+  if (!trip && reminders.length === 0) return null;
+  const hotel = (
+    name: string | null,
+    address: string | null,
+    maps: string | null,
+    label: string,
+  ) =>
+    name ? (
+      <div className="capp-doc-row" key={label}>
+        <span>
+          <Hotel size={16} /> <strong>{label}:</strong> {name}
+          {address ? ` — ${address}` : ""}
+        </span>
+        {maps ? (
+          <a className="capp-btn-outline capp-btn-small" href={maps} target="_blank" rel="noreferrer">
+            <MapPin size={14} /> Location
+          </a>
+        ) : null}
+      </div>
+    ) : null;
+
+  return (
+    <section className="capp-card" aria-label="Trip guidance">
+      <span className="capp-eyebrow">Your Trip</span>
+      <h3 className="capp-h3">Hotel, driver and program</h3>
+      {trip ? (
+        <>
+          {hotel(
+            trip.hotel_makkah,
+            trip.hotel_makkah_address,
+            trip.hotel_makkah_maps_url,
+            "Makkah hotel",
+          )}
+          {hotel(
+            trip.hotel_madinah,
+            trip.hotel_madinah_address,
+            trip.hotel_madinah_maps_url,
+            "Madinah hotel",
+          )}
+          {trip.driver_name ? (
+            <div className="capp-doc-row">
+              <span>
+                <Car size={16} /> <strong>Driver:</strong> {trip.driver_name}
+                {trip.driver_vehicle ? ` · ${trip.driver_vehicle}` : ""}
+              </span>
+              {trip.driver_phone ? (
+                <a className="capp-btn-outline capp-btn-small" href={`tel:${trip.driver_phone}`}>
+                  Call {trip.driver_phone}
+                </a>
+              ) : null}
+            </div>
+          ) : null}
+          {trip.flight_info ? (
+            <p className="capp-note">
+              <Plane size={14} /> {trip.flight_info}
+            </p>
+          ) : null}
+          {trip.daily_program ? (
+            <div className="capp-doc-traveller">
+              <strong>Daily program</strong>
+              {trip.daily_program.split("\n").map((line, i) => (
+                <p className="capp-note" key={i}>
+                  {line}
+                </p>
+              ))}
+            </div>
+          ) : null}
+          {trip.emergency_note ? (
+            <Alert kind="info">{`In case of any problem: ${trip.emergency_note}`}</Alert>
+          ) : null}
+        </>
+      ) : null}
+      {reminders.length ? (
+        <div className="capp-doc-traveller">
+          <strong>
+            <Bell size={16} /> Reminders
+          </strong>
+          {reminders.map((r) => (
+            <div className="capp-doc-row" key={r.id}>
+              <span>
+                <strong>{r.title}</strong>
+                {r.body ? ` — ${r.body}` : ""}
+              </span>
+              <span className="capp-chip capp-chip-gold">
+                {new Date(r.remind_at).toLocaleDateString("en-PK", {
+                  day: "numeric",
+                  month: "short",
+                })}
+              </span>
+            </div>
+          ))}
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+/* ---------------- Admin: vault, trip, reminders, refunds ---------------- */
+export function AdminTripDesk({
+  request,
+  travellers,
+  onChanged,
+}: {
+  request: CustomerRequest;
+  travellers: RequestTraveller[];
+  onChanged: () => void;
+}) {
+  const [vault, setVault] = useState<VaultDocument[]>([]);
+  const [trip, setTrip] = useState<Record<string, string>>({});
+  const [reminders, setReminders] = useState<CustomerReminder[]>([]);
+  const [refunds, setRefunds] = useState<CustomerRefund[]>([]);
+  const [kind, setKind] = useState<VaultKind>("visa_masked");
+  const [travellerId, setTravellerId] = useState("");
+  const [note, setNote] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const [reminder, setReminder] = useState({ title: "", body: "", at: "" });
+  const [refund, setRefund] = useState({ amount: "", reason: "" });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const load = useCallback(async () => {
+    const [v, t, r, f] = await Promise.all([
+      fetchVaultDocuments(request.id),
+      fetchTripDetails(request.id),
+      fetchReminders(request.id),
+      fetchRefunds(request.id),
+    ]).catch(() => [[], null, [], []] as const);
+    setVault(v as VaultDocument[]);
+    if (t) {
+      const row = t as TripDetails;
+      setTrip({
+        hotel_makkah: row.hotel_makkah ?? "",
+        hotel_makkah_address: row.hotel_makkah_address ?? "",
+        hotel_makkah_maps_url: row.hotel_makkah_maps_url ?? "",
+        hotel_madinah: row.hotel_madinah ?? "",
+        hotel_madinah_address: row.hotel_madinah_address ?? "",
+        hotel_madinah_maps_url: row.hotel_madinah_maps_url ?? "",
+        driver_name: row.driver_name ?? "",
+        driver_phone: row.driver_phone ?? "",
+        driver_vehicle: row.driver_vehicle ?? "",
+        flight_info: row.flight_info ?? "",
+        daily_program: row.daily_program ?? "",
+        emergency_note: row.emergency_note ?? "",
+      });
+    }
+    setReminders(r as CustomerReminder[]);
+    setRefunds(f as CustomerRefund[]);
+  }, [request.id]);
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function run(fn: () => Promise<void>, ok: string) {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      await fn();
+      setNotice(ok);
+      await load();
+      onChanged();
+    } catch (e) {
+      setError(friendlyCustomerError(e, "Action failed. Please try again."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function uploadVault() {
+    if (!file) {
+      setError("Choose a file first.");
+      return;
+    }
+    await run(async () => {
+      if (file.size > VAULT_MAX_BYTES) throw new Error("File is too large. Maximum 10 MB.");
+      const mime = await validateDocumentFile(file);
+      const ext = mime === "application/pdf" ? "pdf" : mime.split("/")[1].replace("jpeg", "jpg");
+      const path = `${request.customer_id}/${request.id}/${kind}/${crypto.randomUUID()}.${ext}`;
+      const { error: upErr } = await customerDb.storage
+        .from(VAULT_BUCKET)
+        .upload(path, file, { contentType: mime, upsert: false });
+      if (upErr) throw upErr;
+      const { error: err } = await customerDb.rpc("admin_register_vault_document", {
+        p_request_id: request.id,
+        p_traveller_id: travellerId || null,
+        p_kind: kind,
+        p_storage_path: path,
+        p_file_name: file.name,
+        p_mime_type: mime,
+        p_size_bytes: file.size,
+        p_note: note || null,
+      });
+      if (err) {
+        void customerDb.storage.from(VAULT_BUCKET).remove([path]);
+        throw err;
+      }
+      setFile(null);
+      setNote("");
+      if (inputRef.current) inputRef.current.value = "";
+    }, kind === "visa_masked" ? "Masked visa proof shown to customer. Balance is now open." : "Document added to the customer vault.");
+  }
+
+  const tripField = (key: string, label: string, area = false) => (
+    <label className="capp-field" key={key}>
+      <span>{label}</span>
+      {area ? (
+        <textarea
+          className="capp-input"
+          rows={4}
+          value={trip[key] ?? ""}
+          onChange={(e) => setTrip({ ...trip, [key]: e.target.value })}
+        />
+      ) : (
+        <input
+          className="capp-input"
+          value={trip[key] ?? ""}
+          onChange={(e) => setTrip({ ...trip, [key]: e.target.value })}
+        />
+      )}
+    </label>
+  );
+
+  return (
+    <div className="capp-doc-traveller">
+      <h3 className="capp-h2">Visa, documents vault &amp; trip desk</h3>
+      <p className="capp-note">
+        Order: advance verified → upload <strong>masked</strong> visa proof (balance opens) →
+        balance verified in Payments desk → full documents unlock for the customer automatically.
+      </p>
+
+      <div className="capp-grid2">
+        <label className="capp-field">
+          <span>Document type</span>
+          <select
+            className="capp-input"
+            value={kind}
+            onChange={(e) => setKind(e.target.value as VaultKind)}
+          >
+            {(Object.keys(VAULT_LABEL) as VaultKind[]).map((k) => (
+              <option key={k} value={k}>
+                {VAULT_LABEL[k]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="capp-field">
+          <span>Traveller (optional)</span>
+          <select
+            className="capp-input"
+            value={travellerId}
+            onChange={(e) => setTravellerId(e.target.value)}
+          >
+            <option value="">Whole booking</option>
+            {travellers.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.full_name}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <label className="capp-field">
+        <span>Note for customer (optional)</span>
+        <input className="capp-input" value={note} onChange={(e) => setNote(e.target.value)} />
+      </label>
+      <div className="capp-doc-actions">
+        <input
+          ref={inputRef}
+          type="file"
+          accept={DOCUMENT_ACCEPT}
+          onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+        />
+        <button className="capp-btn-primary" disabled={busy || !file} onClick={() => void uploadVault()}>
+          <Upload size={16} /> Upload to Vault
+        </button>
+      </div>
+      {vault.map((d) => (
+        <div className="capp-doc-row" key={d.id}>
+          <span>
+            {VAULT_LABEL[d.kind]} · {d.file_name ?? ""}
+            {d.traveller_id
+              ? ` · ${travellers.find((t) => t.id === d.traveller_id)?.full_name ?? ""}`
+              : ""}
+          </span>
+          <button
+            className="capp-btn-outline capp-btn-small"
+            onClick={() => void openVault(d).catch(() => setError("Could not open document."))}
+          >
+            View
+          </button>
+        </div>
+      ))}
+
+      <h3 className="capp-h3">Hotel, driver &amp; program</h3>
+      <div className="capp-grid2">
+        {tripField("hotel_makkah", "Makkah hotel")}
+        {tripField("hotel_makkah_address", "Makkah hotel address")}
+        {tripField("hotel_makkah_maps_url", "Makkah maps link")}
+        {tripField("hotel_madinah", "Madinah hotel")}
+        {tripField("hotel_madinah_address", "Madinah hotel address")}
+        {tripField("hotel_madinah_maps_url", "Madinah maps link")}
+        {tripField("driver_name", "Driver name")}
+        {tripField("driver_phone", "Driver phone")}
+        {tripField("driver_vehicle", "Driver vehicle")}
+      </div>
+      {tripField("flight_info", "Flight information", true)}
+      {tripField("daily_program", "Daily program (one day per line)", true)}
+      {tripField("emergency_note", "If any problem (guidance for customer)", true)}
+      <button
+        className="capp-btn-primary"
+        disabled={busy}
+        onClick={() =>
+          void run(async () => {
+            const { error: err } = await customerDb.rpc("admin_set_trip_details", {
+              p_request_id: request.id,
+              p_details: trip,
+            });
+            if (err) throw err;
+          }, "Trip details saved. Reminders were scheduled from the travel date.")
+        }
+      >
+        <Check size={16} /> Save Trip Details
+      </button>
+
+      <h3 className="capp-h3">Reminders</h3>
+      {reminders.map((r) => (
+        <div className="capp-doc-row" key={r.id}>
+          <span>
+            {r.title} · {new Date(r.remind_at).toLocaleString("en-PK")}
+          </span>
+          <span className={`capp-chip ${r.status === "scheduled" ? "capp-chip-gold" : "capp-chip-red"}`}>
+            {r.status}
+          </span>
+          {r.status === "scheduled" ? (
+            <button
+              className="capp-btn-outline capp-btn-small"
+              disabled={busy}
+              onClick={() =>
+                void run(async () => {
+                  const { error: err } = await customerDb.rpc("admin_cancel_reminder", {
+                    p_reminder_id: r.id,
+                  });
+                  if (err) throw err;
+                }, "Reminder cancelled.")
+              }
+            >
+              Cancel
+            </button>
+          ) : null}
+        </div>
+      ))}
+      <div className="capp-grid2">
+        <label className="capp-field">
+          <span>Reminder title</span>
+          <input
+            className="capp-input"
+            value={reminder.title}
+            onChange={(e) => setReminder({ ...reminder, title: e.target.value })}
+          />
+        </label>
+        <label className="capp-field">
+          <span>When</span>
+          <input
+            className="capp-input"
+            type="datetime-local"
+            value={reminder.at}
+            onChange={(e) => setReminder({ ...reminder, at: e.target.value })}
+          />
+        </label>
+      </div>
+      <label className="capp-field">
+        <span>Reminder message</span>
+        <input
+          className="capp-input"
+          value={reminder.body}
+          onChange={(e) => setReminder({ ...reminder, body: e.target.value })}
+        />
+      </label>
+      <button
+        className="capp-btn-outline"
+        disabled={busy}
+        onClick={() =>
+          void run(async () => {
+            const { error: err } = await customerDb.rpc("admin_create_reminder", {
+              p_request_id: request.id,
+              p_title: reminder.title,
+              p_body: reminder.body || null,
+              p_remind_at: new Date(reminder.at).toISOString(),
+            });
+            if (err) throw err;
+            setReminder({ title: "", body: "", at: "" });
+          }, "Reminder added.")
+        }
+      >
+        <Bell size={16} /> Add Reminder
+      </button>
+
+      <h3 className="capp-h3">Refund (owner approval)</h3>
+      <p className="capp-note">
+        Propose first, then approve. Approval writes an append-only ledger entry and receipt — it
+        cannot be edited or deleted.
+      </p>
+      {refunds.map((f) => (
+        <div className="capp-doc-row" key={f.id}>
+          <span>
+            {formatPKR(f.amount_pkr)} — {f.reason}
+          </span>
+          <span
+            className={`capp-chip ${
+              f.status === "approved"
+                ? "capp-chip-green"
+                : f.status === "rejected"
+                  ? "capp-chip-red"
+                  : "capp-chip-gold"
+            }`}
+          >
+            {f.status}
+          </span>
+          {f.status === "proposed" ? (
+            <>
+              <button
+                className="capp-btn-primary capp-btn-small"
+                disabled={busy}
+                onClick={() =>
+                  void run(async () => {
+                    const { error: err } = await customerDb.rpc("admin_decide_refund", {
+                      p_refund_id: f.id,
+                      p_approve: true,
+                    });
+                    if (err) throw err;
+                  }, "Refund approved and recorded in the ledger.")
+                }
+              >
+                Approve Refund
+              </button>
+              <button
+                className="capp-btn-outline capp-btn-small"
+                disabled={busy}
+                onClick={() =>
+                  void run(async () => {
+                    const { error: err } = await customerDb.rpc("admin_decide_refund", {
+                      p_refund_id: f.id,
+                      p_approve: false,
+                    });
+                    if (err) throw err;
+                  }, "Refund rejected.")
+                }
+              >
+                Reject
+              </button>
+            </>
+          ) : null}
+        </div>
+      ))}
+      <div className="capp-grid2">
+        <label className="capp-field">
+          <span>Refund amount (Rs)</span>
+          <input
+            className="capp-input"
+            inputMode="numeric"
+            value={refund.amount}
+            onChange={(e) => setRefund({ ...refund, amount: e.target.value })}
+          />
+        </label>
+        <label className="capp-field">
+          <span>Reason</span>
+          <input
+            className="capp-input"
+            value={refund.reason}
+            onChange={(e) => setRefund({ ...refund, reason: e.target.value })}
+          />
+        </label>
+      </div>
+      <button
+        className="capp-btn-outline"
+        disabled={busy}
+        onClick={() =>
+          void run(async () => {
+            const { error: err } = await customerDb.rpc("admin_propose_refund", {
+              p_request_id: request.id,
+              p_amount_pkr: Number(refund.amount),
+              p_reason: refund.reason,
+            });
+            if (err) throw err;
+            setRefund({ amount: "", reason: "" });
+          }, "Refund proposed. Approve it above to record it.")
+        }
+      >
+        Propose Refund
+      </button>
+
+      {request.status === "documents_ready" ? (
+        <button
+          className="capp-btn-primary"
+          disabled={busy}
+          onClick={() =>
+            void run(async () => {
+              const { error: err } = await customerDb.rpc("admin_complete_request", {
+                p_request_id: request.id,
+              });
+              if (err) throw err;
+            }, "Request marked completed.")
+          }
+        >
+          <Check size={16} /> Mark Trip Completed
+        </button>
+      ) : null}
+
+      {error ? <Alert kind="error">{error}</Alert> : null}
+      {notice ? <Alert kind="success">{notice}</Alert> : null}
+    </div>
+  );
+}

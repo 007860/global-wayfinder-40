@@ -52,6 +52,7 @@ import {
 } from "@/lib/customer";
 import { advanceForTravellers } from "@/lib/customer-spec";
 import { DocumentsStep, AdvanceStep } from "@/components/customer/CustomerSteps";
+import { TripGuidanceStep, VisaBalanceVaultStep } from "@/components/customer/CustomerTrip";
 
 type Tab = "home" | "new" | "requests" | "profile";
 const SERVICE_ICONS: Record<ServiceType, typeof Plane> = {
@@ -89,7 +90,7 @@ function Steps({ current }: { current: number }) {
 
 function StatusChip({ status }: { status: CustomerRequest["status"] }) {
   const tone =
-    status === "advance_paid" || status === "documents_submitted"
+    ["advance_paid", "documents_submitted", "documents_ready", "completed"].includes(status)
       ? "green"
       : status === "declined" || status === "cancelled" || status === "expired"
         ? "red"
@@ -1005,6 +1006,13 @@ function RequestDetail({
             onChanged={onChanged}
           />
           <AdvanceStep request={request} quote={latest} onChanged={onChanged} />
+          <VisaBalanceVaultStep
+            request={request}
+            quote={latest}
+            travellers={travellers}
+            onChanged={onChanged}
+          />
+          <TripGuidanceStep request={request} />
         </>
       ) : null}
     </div>
