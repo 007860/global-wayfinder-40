@@ -36,6 +36,7 @@ import { Route as UmrahFromPakpattanRouteImport } from './routes/umrah-from-pakp
 import { Route as UmrahFromSahiwalRouteImport } from './routes/umrah-from-sahiwal'
 import { Route as UmrahPackagesRouteImport } from './routes/umrah-packages'
 import { Route as VisitVisasRouteImport } from './routes/visit-visas'
+import { Route as ApiAuthEmailRouteImport } from './routes/api.auth-email'
 import { Route as ApiB2bNotifyRouteImport } from './routes/api.b2b-notify'
 import { Route as ApiTurnstileVerifyRouteImport } from './routes/api.turnstile-verify'
 import { Route as ApiVoucherStudioRouteImport } from './routes/api.voucher-studio'
@@ -180,6 +181,11 @@ const VisitVisasRoute = VisitVisasRouteImport.update({
   path: '/visit-visas',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAuthEmailRoute = ApiAuthEmailRouteImport.update({
+  id: '/api/auth-email',
+  path: '/api/auth-email',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiB2bNotifyRoute = ApiB2bNotifyRouteImport.update({
   id: '/api/b2b-notify',
   path: '/api/b2b-notify',
@@ -249,6 +255,7 @@ export interface FileRoutesByFullPath {
   '/umrah-from-sahiwal': typeof UmrahFromSahiwalRoute
   '/umrah-packages': typeof UmrahPackagesRoute
   '/visit-visas': typeof VisitVisasRoute
+  '/api/auth-email': typeof ApiAuthEmailRoute
   '/api/b2b-notify': typeof ApiB2bNotifyRoute
   '/api/turnstile-verify': typeof ApiTurnstileVerifyRoute
   '/api/voucher-studio': typeof ApiVoucherStudioRoute
@@ -286,6 +293,7 @@ export interface FileRoutesByTo {
   '/umrah-from-sahiwal': typeof UmrahFromSahiwalRoute
   '/umrah-packages': typeof UmrahPackagesRoute
   '/visit-visas': typeof VisitVisasRoute
+  '/api/auth-email': typeof ApiAuthEmailRoute
   '/api/b2b-notify': typeof ApiB2bNotifyRoute
   '/api/turnstile-verify': typeof ApiTurnstileVerifyRoute
   '/api/voucher-studio': typeof ApiVoucherStudioRoute
@@ -324,6 +332,7 @@ export interface FileRoutesById {
   '/umrah-from-sahiwal': typeof UmrahFromSahiwalRoute
   '/umrah-packages': typeof UmrahPackagesRoute
   '/visit-visas': typeof VisitVisasRoute
+  '/api/auth-email': typeof ApiAuthEmailRoute
   '/api/b2b-notify': typeof ApiB2bNotifyRoute
   '/api/turnstile-verify': typeof ApiTurnstileVerifyRoute
   '/api/voucher-studio': typeof ApiVoucherStudioRoute
@@ -363,6 +372,7 @@ export interface FileRouteTypes {
     | '/umrah-from-sahiwal'
     | '/umrah-packages'
     | '/visit-visas'
+    | '/api/auth-email'
     | '/api/b2b-notify'
     | '/api/turnstile-verify'
     | '/api/voucher-studio'
@@ -400,6 +410,7 @@ export interface FileRouteTypes {
     | '/umrah-from-sahiwal'
     | '/umrah-packages'
     | '/visit-visas'
+    | '/api/auth-email'
     | '/api/b2b-notify'
     | '/api/turnstile-verify'
     | '/api/voucher-studio'
@@ -437,6 +448,7 @@ export interface FileRouteTypes {
     | '/umrah-from-sahiwal'
     | '/umrah-packages'
     | '/visit-visas'
+    | '/api/auth-email'
     | '/api/b2b-notify'
     | '/api/turnstile-verify'
     | '/api/voucher-studio'
@@ -475,6 +487,7 @@ export interface RootRouteChildren {
   UmrahFromSahiwalRoute: typeof UmrahFromSahiwalRoute
   UmrahPackagesRoute: typeof UmrahPackagesRoute
   VisitVisasRoute: typeof VisitVisasRoute
+  ApiAuthEmailRoute: typeof ApiAuthEmailRoute
   ApiB2bNotifyRoute: typeof ApiB2bNotifyRoute
   ApiTurnstileVerifyRoute: typeof ApiTurnstileVerifyRoute
   ApiVoucherStudioRoute: typeof ApiVoucherStudioRoute
@@ -676,6 +689,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof VisitVisasRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/auth-email': {
+      id: '/api/auth-email'
+      path: '/api/auth-email'
+      fullPath: '/api/auth-email'
+      preLoaderRoute: typeof ApiAuthEmailRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/b2b-notify': {
       id: '/api/b2b-notify'
       path: '/api/b2b-notify'
@@ -763,6 +783,7 @@ const rootRouteChildren: RootRouteChildren = {
   UmrahFromSahiwalRoute: UmrahFromSahiwalRoute,
   UmrahPackagesRoute: UmrahPackagesRoute,
   VisitVisasRoute: VisitVisasRoute,
+  ApiAuthEmailRoute: ApiAuthEmailRoute,
   ApiB2bNotifyRoute: ApiB2bNotifyRoute,
   ApiTurnstileVerifyRoute: ApiTurnstileVerifyRoute,
   ApiVoucherStudioRoute: ApiVoucherStudioRoute,
