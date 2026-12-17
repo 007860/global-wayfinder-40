@@ -1,0 +1,273 @@
+// Auth OTP emails via Resend — SERVER ONLY.
+//
+// Why: the Supabase project lives under Lovable Cloud, whose free
+// plan exposes no custom SMTP or email-template editor, so Supabase
+// auth emails cannot carry our branding or the {{ .Token }} code.
+// Supabase's admin generateLink() creates the same one-time code
+// WITHOUT sending any email — designed exactly for custom email
+// flows. This handler generates the code server-side and sends it
+// through Resend from no-reply@albahrtravels.com (domain verified
+// in Resend, DNS in Spaceship). The existing verifyOtp() UI is
+// unchanged. No database/user migration, sessions/RLS untouched.
+//
+// Rollout is flag-gated and fail-safe:
+//   AUTH_EMAIL_VIA_RESEND=1   enables this path (default: off)
+//   RESEND_API_KEY            Resend API key (Vercel env, secret)
+// With the flag off or the key missing, the handler answers
+// { mode: "fallback" } and the client runs the previous direct
+// Supabase flow (signUp / resetPasswordForEmail / auth.resend), so
+// merging this code changes nothing until the owner adds the key
+// and flips the flag. Rollback = flag off (or revert the PR).
+//
+// Security:
+// - The code, hashed token and action link are NEVER returned to
+//   the browser and never logged; the code goes only into the
+//   Resend email. Passwords transit this route over HTTPS to
+//   Supabase and are never logged or stored.
+// - Generic responses: recovery/resend always answer the same way
+//   whether or not the account exists; duplicate signup does not
+//   reveal that the email is registered.
+// - Rate limits: per-IP cap plus per-email cooldown (60s) and
+//   hourly cap, blunting code-spam / email-bombing. (In-memory,
+//   per-instance — same trade-off as rate-limit.server.ts; the
+//   Turnstile gate on the forms remains the captcha layer once
+//   its keys are configured.)
+// - Metadata is allow-listed and length-capped before it reaches
+//   Supabase user_metadata.
+
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { clientIpFromRequest, rateLimit } from "./rate-limit.server";
+
+const RESEND_API_URL = "https://api.resend.com/emails";
+const FROM = "Al Bahr Horizon Travels <no-reply@albahrtravels.com>";
+
+export type AuthEmailAction = "signup" | "recovery" | "resend-signup";
+
+const METADATA_KEYS = [
+  "account_type",
+  "full_name",
+  "whatsapp",
+  "city",
+  "agency_name",
+  "owner_name",
+  "cnic",
+  "ntn",
+  "dts_licence_no",
+] as const;
+
+function json(payload: unknown, status = 200, retryAfter = 0): Response {
+  return new Response(JSON.stringify(payload), {
+    status,
+    headers: {
+      "Content-Type": "application/json",
+      "Cache-Control": "no-store",
+      ...(retryAfter > 0 ? { "Retry-After": String(retryAfter) } : {}),
+    },
+  });
+}
+
+export function authEmailViaResendEnabled(): boolean {
+  return process.env.AUTH_EMAIL_VIA_RESEND === "1" && Boolean(process.env.RESEND_API_KEY);
+}
+
+function sanitizeMetadata(input: unknown): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!input || typeof input !== "object") return out;
+  const record = input as Record<string, unknown>;
+  for (const key of METADATA_KEYS) {
+    const value = record[key];
+    if (typeof value === "string" && value.trim()) {
+      out[key] = value.trim().slice(0, 200);
+    }
+  }
+  if (out.account_type && out.account_type !== "customer" && out.account_type !== "agent") {
+    delete out.account_type;
+  }
+  return out;
+}
+
+function emailHtml(code: string, action: AuthEmailAction): string {
+  const purpose =
+    action === "recovery"
+      ? "Use this code to reset your password."
+      : "Use this code to verify your email and finish creating your account.";
+  return `<!doctype html>
+<html><body style="margin:0;padding:24px;background:#f6f3ec;font-family:Arial,Helvetica,sans-serif;color:#0b2545">
+  <div style="max-width:480px;margin:0 auto;background:#ffffff;border:1px solid #e3dcc8;border-radius:12px;padding:32px">
+    <p style="margin:0 0 4px;font-size:13px;letter-spacing:2px;color:#b8860b;font-weight:bold">AL BAHR HORIZON TRAVELS &amp; CONSULTANTS</p>
+    <h1 style="margin:0 0 16px;font-size:22px">Your verification code</h1>
+    <p style="margin:0 0 20px;font-size:15px;line-height:1.5">${purpose}</p>
+    <p style="margin:0 0 20px;text-align:center;font-size:36px;font-weight:bold;letter-spacing:10px;background:#f6f3ec;border-radius:8px;padding:16px 8px">${code}</p>
+    <p style="margin:0 0 8px;font-size:14px;line-height:1.5">This code expires soon and can be used only once. If you request a new code, this one will stop working.</p>
+    <p style="margin:0;font-size:14px;line-height:1.5"><strong>Never share this code with anyone.</strong> Al Bahr Horizon Travels will never ask for it by phone or WhatsApp. If you did not request this code, you can ignore this email.</p>
+  </div>
+</body></html>`;
+}
+
+async function sendCodeEmail(
+  email: string,
+  code: string,
+  action: AuthEmailAction,
+): Promise<boolean> {
+  const subject =
+    action === "recovery"
+      ? "Your password reset code — Al Bahr Horizon Travels"
+      : "Your verification code — Al Bahr Horizon Travels";
+  try {
+    const res = await fetch(RESEND_API_URL, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${process.env.RESEND_API_KEY as string}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from: FROM,
+        to: [email],
+        subject,
+        html: emailHtml(code, action),
+        text: `Your Al Bahr Horizon Travels verification code is: ${code}\n\nIt expires soon and can be used only once. Never share this code with anyone. If you did not request it, ignore this email.`,
+      }),
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!res.ok) {
+      // Status only — never log the code or the request body.
+      console.error("[auth-email] Resend send failed", { status: res.status, action });
+      return false;
+    }
+    return true;
+  } catch {
+    console.error("[auth-email] Resend send unreachable", { action });
+    return false;
+  }
+}
+
+/**
+ * POST /api/auth-email
+ * { action: "signup" | "recovery" | "resend-signup", email,
+ *   password? (signup), data? (signup metadata) }
+ * -> { ok, mode: "resend" | "fallback" | "generic" }
+ *
+ * mode "fallback": feature off/unconfigured — client must run the
+ *   previous direct Supabase flow.
+ * mode "resend": code generated and emailed via Resend.
+ * mode "generic": nothing sent (duplicate signup, unknown email,
+ *   or a send failure we must not distinguish); client shows a
+ *   neutral message. Recovery/resend always end here or "resend"
+ *   with identical client wording.
+ */
+export async function handleAuthEmail(request: Request): Promise<Response> {
+  if (!authEmailViaResendEnabled()) {
+    return json({ ok: true, mode: "fallback" });
+  }
+
+  // Same-origin only: this route mints auth codes, it is not a
+  // public API for other sites.
+  const origin = request.headers.get("origin");
+  const host = request.headers.get("host");
+  if (origin && host) {
+    try {
+      if (new URL(origin).host !== host) return json({ ok: false, error: "forbidden" }, 403);
+    } catch {
+      return json({ ok: false, error: "forbidden" }, 403);
+    }
+  }
+
+  const ip = clientIpFromRequest(request);
+  const ipLimit = rateLimit(`auth-email:ip:${ip}`, 20, 60 * 60 * 1000);
+  if (!ipLimit.allowed) {
+    return json({ ok: false, error: "rate_limited" }, 429, ipLimit.retryAfterSeconds);
+  }
+
+  let payload: {
+    action?: unknown;
+    email?: unknown;
+    password?: unknown;
+    data?: unknown;
+  };
+  try {
+    const text = await request.text();
+    if (text.length > 8192) return json({ ok: false, error: "too_large" }, 413);
+    payload = JSON.parse(text) as typeof payload;
+  } catch {
+    return json({ ok: false, error: "invalid_json" }, 400);
+  }
+
+  const action = payload.action;
+  if (action !== "signup" && action !== "recovery" && action !== "resend-signup") {
+    return json({ ok: false, error: "invalid_action" }, 400);
+  }
+  const email = typeof payload.email === "string" ? payload.email.trim().toLowerCase() : "";
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
+    return json({ ok: false, error: "invalid_email" }, 400);
+  }
+  const password = typeof payload.password === "string" ? payload.password : "";
+  if (action === "signup" && (password.length < 8 || password.length > 200)) {
+    return json({ ok: false, error: "invalid_password" }, 400);
+  }
+
+  // Per-email cooldown + hourly cap across all actions, so one
+  // inbox cannot be bombed by rotating actions or IPs alone.
+  const cooldown = rateLimit(`auth-email:cooldown:${email}`, 1, 60 * 1000);
+  if (!cooldown.allowed) {
+    return json({ ok: false, error: "rate_limited" }, 429, cooldown.retryAfterSeconds);
+  }
+  const hourly = rateLimit(`auth-email:email:${email}`, 5, 60 * 60 * 1000);
+  if (!hourly.allowed) {
+    return json({ ok: false, error: "rate_limited" }, 429, hourly.retryAfterSeconds);
+  }
+
+  try {
+    let code: string | undefined;
+    if (action === "signup") {
+      const { data, error } = await supabaseAdmin.auth.admin.generateLink({
+        type: "signup",
+        email,
+        password,
+        options: { data: sanitizeMetadata(payload.data) },
+      });
+      if (error) {
+        // Duplicate/confirmed email and any other failure look the
+        // same from outside (anti-enumeration).
+        console.error("[auth-email] generateLink signup failed", { code: error.code });
+        return json({ ok: true, mode: "generic" });
+      }
+      code = data.properties?.email_otp;
+    } else if (action === "recovery") {
+      const { data, error } = await supabaseAdmin.auth.admin.generateLink({
+        type: "recovery",
+        email,
+      });
+      if (error) {
+        console.error("[auth-email] generateLink recovery failed", { code: error.code });
+        return json({ ok: true, mode: "generic" });
+      }
+      code = data.properties?.email_otp;
+    } else {
+      // Resend-signup: the account exists but is unconfirmed and we
+      // do not have (and must not ask for) the password again. A
+      // magiclink code verifies through verifyOtp type "email" and
+      // confirms the address; the client tries "signup" first, then
+      // "email". Proven in the dummy-email preview test before the
+      // flag is enabled in production.
+      const { data, error } = await supabaseAdmin.auth.admin.generateLink({
+        type: "magiclink",
+        email,
+      });
+      if (error) {
+        console.error("[auth-email] generateLink magiclink failed", { code: error.code });
+        return json({ ok: true, mode: "generic" });
+      }
+      code = data.properties?.email_otp;
+    }
+
+    if (!code || !/^\d{6,8}$/.test(code)) {
+      console.error("[auth-email] generateLink returned no usable code", { action });
+      return json({ ok: true, mode: "generic" });
+    }
+    const sent = await sendCodeEmail(email, code, action);
+    return json({ ok: true, mode: sent ? "resend" : "generic" });
+  } catch {
+    console.error("[auth-email] unexpected failure", { action });
+    return json({ ok: true, mode: "generic" });
+  }
+}

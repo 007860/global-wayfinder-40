@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { requestAuthEmail } from "@/lib/auth-email";
 import { BrandLogo } from "@/components/BrandLogo";
 import { WhatsAppIcon } from "@/components/SocialIcons";
 import { EnableNotifications } from "@/components/b2b/EnableNotifications";
@@ -234,8 +235,8 @@ function OtpEntryForm({
   async function handleVerify(event: FormEvent) {
     event.preventDefault();
     const token = code.replace(/\D/g, "");
-    if (token.length !== 6) {
-      setError("6-digit code likhein jo email par aaya hai.");
+    if (token.length < 6 || token.length > 8) {
+      setError("Code likhein jo email par aaya hai.");
       return;
     }
     setBusy(true);
@@ -244,11 +245,19 @@ function OtpEntryForm({
     if (type === "recovery") {
       try { window.sessionStorage.setItem(OTP_RECOVERY_FLAG, "1"); } catch { /* private mode */ }
     }
-    const { data, error: verifyError } = await supabase.auth.verifyOtp({
+    let { data, error: verifyError } = await supabase.auth.verifyOtp({
       email,
       token,
       type,
     });
+    if ((verifyError || !data.user) && type === "signup") {
+      // Resend-signup codes are magiclink codes (verify type "email").
+      ({ data, error: verifyError } = await supabase.auth.verifyOtp({
+        email,
+        token,
+        type: "email",
+      }));
+    }
     if (verifyError || !data.user) {
       try { window.sessionStorage.removeItem(OTP_RECOVERY_FLAG); } catch { /* ignore */ }
       setBusy(false);
@@ -280,12 +289,23 @@ function OtpEntryForm({
     setBusy(true);
     setError(null);
     setNotice(null);
+    const via = await requestAuthEmail({
+      action: type === "signup" ? "resend-signup" : "recovery",
+      email,
+    });
+    if (via === "rate_limited") {
+      setBusy(false);
+      setError("Bohat zyada codes mangwaye gaye hain. Ek minute ruk kar dobara try karein.");
+      return;
+    }
     const { error: resendError } =
-      type === "signup"
-        ? await supabase.auth.resend({ type: "signup", email })
-        : await supabase.auth.resetPasswordForEmail(email, {
-            redirectTo: `${window.location.origin}/b2b`,
-          });
+      via === "fallback"
+        ? type === "signup"
+          ? await supabase.auth.resend({ type: "signup", email })
+          : await supabase.auth.resetPasswordForEmail(email, {
+              redirectTo: `${window.location.origin}/b2b`,
+            })
+        : { error: null };
     setBusy(false);
     if (resendError) {
       setError(
@@ -301,7 +321,7 @@ function OtpEntryForm({
     <form className="b2b-form" onSubmit={handleVerify}>
       <h2 className="b2b-center" style={{ margin: "0 0 4px" }}>{heading}</h2>
       <p className="b2b-hint b2b-center" style={{ marginTop: 0 }}>{intro}</p>
-      <Field label="Email code (6 digit)" htmlFor={`b2b-otp-${type}`}>
+      <Field label="Email code" htmlFor={`b2b-otp-${type}`}>
         <input
           id={`b2b-otp-${type}`}
           className="b2b-input"
@@ -310,9 +330,9 @@ function OtpEntryForm({
           autoComplete="one-time-code"
           autoFocus
           required
-          maxLength={6}
+          maxLength={8}
           value={code}
-          onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+          onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 8))}
           placeholder="------"
         />
       </Field>
@@ -389,10 +409,14 @@ function LoginForm({ onSwitchToRegister }: { onSwitchToRegister: () => void }) {
       if (msg.includes("email not confirmed")) {
         // Registered but never verified: send a fresh signup code and
         // go straight to the OTP screen instead of a dead end.
-        const { error: resendError } = await supabase.auth.resend({
-          type: "signup",
+        const via = await requestAuthEmail({
+          action: "resend-signup",
           email: email.trim(),
         });
+        const { error: resendError } =
+          via === "fallback"
+            ? await supabase.auth.resend({ type: "signup", email: email.trim() })
+            : { error: via === "rate_limited" ? new Error("rate_limited") : null };
         if (!resendError) {
           setStep("otp-signup");
           return;
@@ -415,9 +439,18 @@ function LoginForm({ onSwitchToRegister }: { onSwitchToRegister: () => void }) {
       setBusy(false);
       return;
     }
-    const { error: resetError } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-      redirectTo: `${window.location.origin}/b2b`,
-    });
+    const via = await requestAuthEmail({ action: "recovery", email: email.trim() });
+    if (via === "rate_limited") {
+      setBusy(false);
+      setError("Bohat zyada codes mangwaye gaye hain. Ek minute ruk kar dobara try karein.");
+      return;
+    }
+    const { error: resetError } =
+      via === "fallback"
+        ? await supabase.auth.resetPasswordForEmail(email.trim(), {
+            redirectTo: `${window.location.origin}/b2b`,
+          })
+        : { error: null };
     setBusy(false);
     if (resetError) {
       setError(friendlyB2BError(resetError, "Password reset email could not be sent. Please try again."));
@@ -434,7 +467,7 @@ function LoginForm({ onSwitchToRegister }: { onSwitchToRegister: () => void }) {
         email={email.trim()}
         type="recovery"
         heading="Password reset code"
-        intro={`Hum ne 6-digit code ${email.trim()} par bheja hai. Code daalein, phir naya password set karein.`}
+        intro={`Hum ne code ${email.trim()} par bheja hai. Code daalein, phir naya password set karein.`}
         onVerified={() => {
           // Session created; B2BPortal sees OTP_RECOVERY_FLAG and
           // shows the set-new-password screen before the portal.
@@ -449,7 +482,7 @@ function LoginForm({ onSwitchToRegister }: { onSwitchToRegister: () => void }) {
         email={email.trim()}
         type="signup"
         heading="Email verify karein"
-        intro={`Aap ki email abhi verify nahi hui. Hum ne 6-digit code ${email.trim()} par bheja hai.`}
+        intro={`Aap ki email abhi verify nahi hui. Hum ne code ${email.trim()} par bheja hai.`}
         onVerified={async (verifiedUser) => {
           await ensureAgentProfile(verifiedUser, undefined, { allowCreate: true });
         }}
@@ -584,6 +617,30 @@ function RegisterForm({ onSwitchToLogin }: { onSwitchToLogin: () => void }) {
       }
     }
 
+    const via = await requestAuthEmail({
+      action: "signup",
+      email: form.email.trim(),
+      password: form.password,
+      data: metadata,
+    });
+    if (via === "resend") {
+      setPendingMetadata(metadata);
+      setBusy(false);
+      setStep("otp");
+      return;
+    }
+    if (via === "generic") {
+      setBusy(false);
+      setNotice(
+        "Agar ye email register ho sakti hai to code bhej diya gaya hai. Agar account pehle se hai to sign in karein, ya sign-in screen se password reset karein.",
+      );
+      return;
+    }
+    if (via === "rate_limited") {
+      setBusy(false);
+      setError("Bohat zyada koshishein ho gayi hain. Ek minute ruk kar dobara try karein.");
+      return;
+    }
     const { data, error: signUpError } = await supabase.auth.signUp({
       email: form.email.trim(),
       password: form.password,
@@ -645,7 +702,7 @@ function RegisterForm({ onSwitchToLogin }: { onSwitchToLogin: () => void }) {
         email={form.email.trim()}
         type="signup"
         heading="Email verify karein"
-        intro={`Hum ne 6-digit code ${form.email.trim()} par bheja hai. Code daalein — account ban jayega aur “Pending Approval” mein chala jayega, rates office approval ke baad khulenge.`}
+        intro={`Hum ne code ${form.email.trim()} par bheja hai. Code daalein — account ban jayega aur “Pending Approval” mein chala jayega, rates office approval ke baad khulenge.`}
         onVerified={async (verifiedUser) => {
           await ensureAgentProfile(
             verifiedUser,

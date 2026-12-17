@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { requestAuthEmail } from "@/lib/auth-email";
 import { BrandLogo } from "@/components/BrandLogo";
 import { EnableNotifications } from "@/components/b2b/EnableNotifications";
 import {
@@ -219,15 +220,24 @@ function AdminLogin({ appMode = false }: { appMode?: boolean }) {
     }
     // Recovery links land on /b2b, which now has the set-new-password
     // form (M5); after saving, sign in here again.
-    const { error: resetError } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-      redirectTo: `${window.location.origin}/b2b`,
-    });
+    const via = await requestAuthEmail({ action: "recovery", email: email.trim() });
+    if (via === "rate_limited") {
+      setBusy(false);
+      setError("Too many codes requested. Please wait a minute and try again.");
+      return;
+    }
+    const { error: resetError } =
+      via === "fallback"
+        ? await supabase.auth.resetPasswordForEmail(email.trim(), {
+            redirectTo: `${window.location.origin}/b2b`,
+          })
+        : { error: null };
     setBusy(false);
     if (resetError) {
       setError(friendlyB2BError(resetError, "Password reset email could not be sent. Please try again."));
     } else {
       setNotice(
-        "Password reset email sent. Open the link, set a new password on the partner portal page, then sign in here.",
+        "If this email has an account, a reset code/link has been sent. Enter the code on the partner portal page (Forgot password), set a new password, then sign in here.",
       );
     }
   }

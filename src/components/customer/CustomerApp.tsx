@@ -25,6 +25,7 @@ import {
   LogOut,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { requestAuthEmail } from "@/lib/auth-email";
 import destinationsGrid from "@/assets/destinations-grid.jpg";
 import {
   customerDb,
@@ -143,13 +144,17 @@ function OtpForm({
 
   async function verify(e: FormEvent) {
     e.preventDefault();
-    if (code.length !== 6) {
-      setError("Please enter the 6-digit code from your email.");
+    if (code.length < 6 || code.length > 8) {
+      setError("Please enter the code from your email.");
       return;
     }
     setBusy(true);
     setError(null);
-    const { data, error: err } = await supabase.auth.verifyOtp({ email, token: code, type });
+    let { data, error: err } = await supabase.auth.verifyOtp({ email, token: code, type });
+    if ((err || !data.user) && type === "signup") {
+      // Resend-signup codes are magiclink codes (verify type "email").
+      ({ data, error: err } = await supabase.auth.verifyOtp({ email, token: code, type: "email" }));
+    }
     if (err || !data.user) {
       setBusy(false);
       setError(
@@ -177,12 +182,23 @@ function OtpForm({
     setBusy(true);
     setError(null);
     setNotice(null);
+    const via = await requestAuthEmail({
+      action: type === "signup" ? "resend-signup" : "recovery",
+      email,
+    });
+    if (via === "rate_limited") {
+      setBusy(false);
+      setError("Too many codes requested. Please wait a minute and try again.");
+      return;
+    }
     const { error: err } =
-      type === "signup"
-        ? await supabase.auth.resend({ type: "signup", email })
-        : await supabase.auth.resetPasswordForEmail(email, {
-            redirectTo: `${window.location.origin}/app`,
-          });
+      via === "fallback"
+        ? type === "signup"
+          ? await supabase.auth.resend({ type: "signup", email })
+          : await supabase.auth.resetPasswordForEmail(email, {
+              redirectTo: `${window.location.origin}/app`,
+            })
+        : { error: null };
     setBusy(false);
     if (err) {
       setError(
@@ -197,7 +213,7 @@ function OtpForm({
     <form className="capp-card capp-form" onSubmit={verify}>
       <h2>Check your email</h2>
       <p className="capp-muted">
-        We sent a 6-digit code to <strong>{email}</strong>. Enter it below to continue.
+        We sent a code to <strong>{email}</strong>. Enter it below to continue.
       </p>
       <label className="capp-field">
         <span>Email code</span>
@@ -207,10 +223,10 @@ function OtpForm({
           autoComplete="one-time-code"
           autoFocus
           required
-          maxLength={6}
+          maxLength={8}
           value={code}
           placeholder="------"
-          onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+          onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 8))}
         />
       </label>
       {error ? <Alert kind="error">{error}</Alert> : null}
@@ -278,10 +294,14 @@ function AuthPanel({ onDone }: { onDone: () => void }) {
     setBusy(false);
     if (err) {
       if (/email not confirmed/i.test(err.message)) {
-        const { error: rErr } = await supabase.auth.resend({
-          type: "signup",
+        const via = await requestAuthEmail({
+          action: "resend-signup",
           email: form.email.trim(),
         });
+        const { error: rErr } =
+          via === "fallback"
+            ? await supabase.auth.resend({ type: "signup", email: form.email.trim() })
+            : { error: via === "rate_limited" ? new Error("rate_limited") : null };
         if (!rErr) {
           setMode("otp-signup");
           return;
@@ -307,6 +327,30 @@ function AuthPanel({ onDone }: { onDone: () => void }) {
       whatsapp: form.whatsapp.trim(),
       city: form.city.trim(),
     };
+    const via = await requestAuthEmail({
+      action: "signup",
+      email: form.email.trim(),
+      password: form.password,
+      data: metadata,
+    });
+    if (via === "resend") {
+      setBusy(false);
+      setMode("otp-signup");
+      return;
+    }
+    if (via === "generic") {
+      setBusy(false);
+      setNotice(
+        "If this email can be registered, a code has been sent. If you already have an account, please sign in or use \u201cForgot password?\u201d.",
+      );
+      setMode("login");
+      return;
+    }
+    if (via === "rate_limited") {
+      setBusy(false);
+      setError("Too many attempts. Please wait a minute and try again.");
+      return;
+    }
     const { data, error: err } = await supabase.auth.signUp({
       email: form.email.trim(),
       password: form.password,
@@ -352,9 +396,18 @@ function AuthPanel({ onDone }: { onDone: () => void }) {
     }
     setBusy(true);
     setError(null);
-    const { error: err } = await supabase.auth.resetPasswordForEmail(form.email.trim(), {
-      redirectTo: `${window.location.origin}/app`,
-    });
+    const via = await requestAuthEmail({ action: "recovery", email: form.email.trim() });
+    if (via === "rate_limited") {
+      setBusy(false);
+      setError("Too many codes requested. Please wait a minute and try again.");
+      return;
+    }
+    const { error: err } =
+      via === "fallback"
+        ? await supabase.auth.resetPasswordForEmail(form.email.trim(), {
+            redirectTo: `${window.location.origin}/app`,
+          })
+        : { error: null };
     setBusy(false);
     if (err)
       setError(friendlyCustomerError(err, "We could not send the reset email. Please try again."));
