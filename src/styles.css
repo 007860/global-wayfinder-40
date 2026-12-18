@@ -1633,3 +1633,68 @@ html.uapp-mode,html.uapp-mode body{height:100dvh;overflow:hidden;overscroll-beha
  .b2b-app-scroll{padding:14px 12px 24px}
  .b2b-app-shell .b2b-card,.b2b-app-shell .b2b-section-card{padding:15px}
 }
+
+/* ------------------------------------------------------------------ */
+/* ONE UI for all three categories (owner order, 19 Dec 2026):       */
+/* front page and every page same in Customer, B2B Agent and Admin.  */
+/* Shared tokens = V8 mockup: navy #0b2545, gold #e8c15a/#c79a2e,    */
+/* off-white #eef2f8 page, white cards radius 18, gold primary       */
+/* button radius 14, inputs radius 12, Makkah HD hero, transparent   */
+/* logo, white bottom nav with navy active item. Scoped to the app   */
+/* shells only (.capp-shell customer, .b2b-app-shell agent+admin)    */
+/* so the public website is untouched.                               */
+/* ------------------------------------------------------------------ */
+.capp-shell,.b2b-app-shell{background:#eef2f8;color:#12283f}
+.b2b-app-scroll,.b2b-app-scroll-admin{max-width:560px;padding:18px 16px 28px}
+.b2b-app-shell .b2b-section{max-width:560px;padding:16px 0 28px}
+/* Same hero/header: Makkah HD photo + navy gradient + gold rule */
+.b2b-app-landing-hero,.b2b-app-welcome,.b2b-app-topbar,.b2b-app-shell .b2b-dash-head{
+  background-image:linear-gradient(180deg,rgba(11,37,69,.08),rgba(11,37,69,.82)),url("https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a6/Kaaba_at_night_in_2024.jpg/1920px-Kaaba_at_night_in_2024.jpg");
+  background-size:cover;background-position:center;color:#fff;border-bottom:4px solid #c79a2e}
+.b2b-app-shell .b2b-dash-head{border-radius:18px;overflow:hidden}
+.b2b-app-shell .b2b-dash-head-inner{max-width:560px;padding:22px 20px}
+.b2b-app-landing-title,.b2b-app-welcome-title,.b2b-app-shell .b2b-dash-title{font-family:var(--font-display);font-size:30px;line-height:1.15;font-weight:800;color:#fff}
+.b2b-app-topbar-title{font-family:var(--font-display);font-size:21px;font-weight:800;color:#fff}
+.b2b-app-landing-tagline,.b2b-app-welcome-sub,.b2b-app-shell .b2b-dash-sub{color:#dbe7f5;font-size:15px;line-height:1.55;opacity:1}
+.b2b-app-shell .b2b-eyebrow{color:#f3d98b;font-size:11px;letter-spacing:2px;font-weight:800}
+/* Transparent logo everywhere, no white plate (same as customer) */
+.b2b-app-shell .b2b-logo-plate{background:transparent;box-shadow:none;padding:0;border-radius:0}
+.b2b-app-shell .b2b-logo-plate img{height:auto;width:190px;max-width:70vw;filter:drop-shadow(0 0 10px rgba(255,255,255,.95)) drop-shadow(0 0 26px rgba(255,255,255,.7))}
+/* Same cards */
+.b2b-app-shell .b2b-card,.b2b-app-shell .b2b-auth-card,.b2b-app-shell .b2b-rate-card,.b2b-app-shell .b2b-request-card,.b2b-app-shell .b2b-benefit-card,.b2b-app-shell .b2b-step,.b2b-app-shell .b2b-stat-card,.b2b-app-shell .b2b-empty,.b2b-app-shell .b2b-app-landing-card,.b2b-app-shell .b2b-table-wrap{
+  background:#fff;border:1px solid #e4eaf2;border-radius:18px;box-shadow:0 8px 24px rgba(11,37,69,.07)}
+.b2b-app-shell .b2b-card,.b2b-app-shell .b2b-auth-card{padding:20px}
+.b2b-app-shell .b2b-card-title,.b2b-app-shell .b2b-rate-card h3,.b2b-app-shell .b2b-request-top h3,.b2b-app-shell .b2b-empty h3{font-family:var(--font-display);font-size:21px;color:#0b2545}
+/* Same buttons: gold primary like customer, navy/ghost same shape */
+.b2b-app-shell .b2b-btn{min-height:54px;border-radius:14px;padding:13px 18px;font-size:15px;font-weight:800}
+.b2b-app-shell .b2b-btn-gold{background:linear-gradient(180deg,#f3d98b,#e8c15a);color:#231a02;border:0;box-shadow:0 8px 18px rgba(199,154,46,.35)}
+.b2b-app-shell .b2b-btn-navy{background:linear-gradient(120deg,#0b2545,#1c4a7d);color:#fff;border:0}
+.b2b-app-shell .b2b-btn-ghost{background:#fff;color:#0b2545;border:2px solid #0b2545}
+.b2b-app-shell .b2b-btn-sm{min-height:44px;font-size:14px;padding:9px 14px}
+.b2b-app-shell .b2b-text-link{color:#1c4a7d;font-size:14px;font-weight:700;text-decoration:none}
+/* Same inputs/labels */
+.b2b-app-shell .b2b-label{font-size:14px;font-weight:700;color:#0b2545}
+.b2b-app-shell .b2b-input,.b2b-app-shell .b2b-select,.b2b-app-shell .b2b-textarea,.b2b-app-shell .b2b-search{
+  min-height:52px;border:1.5px solid #c9d8ec;border-radius:12px;padding:12px 14px;font-size:16px;background:#fff;color:#12283f}
+.b2b-app-shell .b2b-search{padding:0 14px}
+.b2b-app-shell .b2b-input:focus,.b2b-app-shell .b2b-select:focus,.b2b-app-shell .b2b-textarea:focus{outline:3px solid rgba(232,193,90,.55);border-color:#c79a2e}
+/* Same alerts, tabs, chips, pills */
+.b2b-app-shell .b2b-alert{border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.5}
+.b2b-app-shell .b2b-alert-error{background:#fdecea;color:#9c2418;border-color:#f3c2bd}
+.b2b-app-shell .b2b-alert-success{background:#e7f7ee;color:#116b36;border-color:#b7e4c7}
+.b2b-app-shell .b2b-alert-info{background:#eef2f8;color:#43536a;border-color:#c9d8ec}
+.b2b-app-shell .b2b-tabs{background:#fff;border:1px solid #e4eaf2;border-radius:16px;padding:6px;gap:6px}
+.b2b-app-shell .b2b-tab{border-radius:12px;color:#68798f;font-size:13px}
+.b2b-app-shell .b2b-tab-active{background:#fbf0cd;color:#0b2545;box-shadow:none}
+.b2b-app-shell .b2b-chip{border:1.5px solid #c9d8ec;border-radius:999px;color:#43536a}
+.b2b-app-shell .b2b-chip-active{background:#0b2545;color:#fff;border-color:#0b2545}
+.b2b-app-shell .b2b-pill{font-size:12px;padding:6px 11px}
+/* Same bottom nav: white bar, navy active, gold icon (mockup .nav) */
+.b2b-app-bottomnav{background:rgba(255,255,255,.97);border-top:1px solid #e4eaf2;box-shadow:none;padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+.b2b-app-navitem{min-height:56px;color:#68798f;font-size:11px;font-weight:700;border-radius:12px;padding:4px 2px}
+.b2b-app-navicon{width:auto;height:auto;background:transparent;box-shadow:none;transform:none}
+.b2b-app-navitem-active{color:#0b2545;background:#fbf0cd}
+.b2b-app-navitem-active .b2b-app-navicon{background:transparent;color:#c79a2e;box-shadow:none;transform:none}
+.capp-bottombar button.active svg{color:#c79a2e}
+/* Same splash */
+.b2b-app-splash{background-image:linear-gradient(180deg,rgba(11,37,69,.08),rgba(11,37,69,.82)),url("https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a6/Kaaba_at_night_in_2024.jpg/1920px-Kaaba_at_night_in_2024.jpg");background-size:cover;background-position:center}

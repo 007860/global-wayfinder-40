@@ -1306,6 +1306,14 @@ function RequestDetail({
   const [lines, setLines] = useState<QuoteLine[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [helpCategory, setHelpCategory] = useState<SupportCategory>("general");
+  // Mockup V8: every step is its own screen (quote, documents,
+  // advance, visa, trip, support) — never one long page.
+  const [section, setSection] = useState<
+    "overview" | "quote" | "documents" | "advance" | "visa" | "trip" | "support"
+  >("overview");
+  useHistoryScreen("customer-request-section", section, (value) =>
+    setSection(value as typeof section),
+  );
   const load = useCallback(async () => {
     try {
       const d = await fetchRequestDetail(request.id);
@@ -1378,7 +1386,39 @@ function RequestDetail({
         ) : null}
       </div>
       {error ? <Alert kind="error">{error}</Alert> : null}
-      {latest ? (
+      {section === "overview" ? (
+        <div className="capp-card capp-form">
+          <h2 className="capp-h2">Your journey steps</h2>
+          {(
+            [
+              ["quote", "Quote", latest ? "See total, advance and balance" : "Waiting for your quote"],
+              ["documents", "Documents", "Upload and check each document"],
+              ["advance", "Advance Payment", "Reference, receipt and remaining amount"],
+              ["visa", "Visa & Balance", "Masked preview, then full eVisa PDF"],
+              ["trip", "Trip & Flight Day", "Reminders, guidance and Umrah guide"],
+              ["support", "Support", "Message our team inside the app"],
+            ] as const
+          ).map(([key, title, sub]) => (
+            <button
+              key={key}
+              type="button"
+              className="capp-request-row capp-card"
+              onClick={() => setSection(key)}
+            >
+              <span>
+                <strong>{title}</strong>
+                <small>{sub}</small>
+              </span>
+              <ChevronLeft size={18} style={{ transform: "rotate(180deg)" }} />
+            </button>
+          ))}
+        </div>
+      ) : (
+        <button className="capp-back" onClick={() => setSection("overview")}>
+          <ChevronLeft size={18} /> Journey steps
+        </button>
+      )}
+      {section === "quote" && latest ? (
         <QuoteView
           request={request}
           quote={latest}
@@ -1389,37 +1429,62 @@ function RequestDetail({
             onChanged();
           }}
         />
+      ) : section === "quote" ? (
+        <div className="capp-card">
+          <h2 className="capp-h2">Quote</h2>
+          <p className="capp-hint">Our team is preparing your quote. It will appear on this screen — total, advance and balance, all clear.</p>
+        </div>
+      ) : null}
+      {section !== "overview" && section !== "quote" && section !== "support" &&
+      !(ACCEPTED_STATUSES.includes(request.status) && latest?.status === "accepted") ? (
+        <div className="capp-card">
+          <h2 className="capp-h2">This step comes after your quote</h2>
+          <p className="capp-hint">First see and accept your quote. Then documents, advance, visa and trip steps open here, one screen at a time.</p>
+          <button type="button" className="capp-btn-primary capp-btn-link" onClick={() => setSection("quote")}>
+            See Quote
+          </button>
+        </div>
       ) : null}
       {ACCEPTED_STATUSES.includes(request.status) && latest?.status === "accepted" ? (
         <>
+          {section === "documents" ? (
           <DocumentsStep
             request={request}
             travellers={travellers}
             userId={userId}
             onChanged={onChanged}
           />
-          <AdvanceStep request={request} quote={latest} onChanged={onChanged} />
+          ) : null}
+          {section === "advance" ? (
+            <AdvanceStep request={request} quote={latest} onChanged={onChanged} />
+          ) : null}
+          {section === "visa" ? (
           <VisaBalanceVaultStep
             request={request}
             quote={latest}
             travellers={travellers}
             onChanged={onChanged}
           />
+          ) : null}
+          {section === "trip" ? (
+            <>
           <TripGuidanceStep request={request} />
           <RemindersSection request={request} />
           <FlightDayMode
             request={request}
             onHelp={(category) => {
               setHelpCategory(category);
-              document
-                .getElementById("capp-support")
-                ?.scrollIntoView({ behavior: "smooth", block: "start" });
+              setSection("support");
             }}
           />
           {request.service_type === "umrah" ? <UmrahGuide /> : null}
+            </>
+          ) : null}
         </>
       ) : null}
-      <SupportChat request={request} initialCategory={helpCategory} />
+      {section === "support" ? (
+        <SupportChat request={request} initialCategory={helpCategory} />
+      ) : null}
     </div>
   );
 }
@@ -1439,6 +1504,7 @@ export function CustomerApp() {
   const [error, setError] = useState<string | null>(null);
   const [showGuide, setShowGuide] = useState(false);
   const [showHow, setShowHow] = useState(false);
+  const [servicePage, setServicePage] = useState<ServiceType | null>(null);
   // Email-link arrivals: recovery links land here with type=recovery
   // in the hash (Supabase creates a recovery session and fires
   // PASSWORD_RECOVERY); expired/used links land with error params.
@@ -1542,6 +1608,8 @@ export function CustomerApp() {
     ? "home:guide"
     : showHow
       ? "home:how"
+      : servicePage
+        ? `home:service-${servicePage}`
       : selected
         ? `requests:${selected.id}`
         : tab;
@@ -1549,6 +1617,9 @@ export function CustomerApp() {
     const [nextTab, detail] = value.split(":", 2);
     setShowGuide(value === "home:guide");
     setShowHow(value === "home:how");
+    setServicePage(
+      detail?.startsWith("service-") ? (detail.slice(8) as ServiceType) : null,
+    );
     if (["home", "new", "requests", "profile"].includes(nextTab)) {
       setTab(nextTab as Tab);
     }
@@ -1565,6 +1636,7 @@ export function CustomerApp() {
     setNotice(null);
     setShowGuide(false);
     setShowHow(false);
+    setServicePage(null);
   }
 
   return (
@@ -1666,7 +1738,38 @@ export function CustomerApp() {
             </section>
           </div>
         ) : null}
-        {!authLoading && !recoveryMode && !isPartner && user && tab === "home" && !showGuide && !showHow ? (
+        {!authLoading && !recoveryMode && !isPartner && user && tab === "home" && servicePage ? (
+          <div className="capp-form">
+            <button className="capp-back" onClick={() => setServicePage(null)}>← Back</button>
+            {(() => {
+              const svc = SERVICES.find((x) => x.value === servicePage);
+              if (!svc) return null;
+              return (
+                <section className="capp-card capp-form">
+                  <span className="capp-eyebrow">SERVICE</span>
+                  <h2 className="capp-h2">{svc.label}</h2>
+                  <p className="capp-note">{svc.hint}</p>
+                  <ol className="capp-how">
+                    <li><strong>Send your request</strong> — no documents are required at this stage.</li>
+                    <li><strong>Receive a clear quote</strong> — total, advance and balance in this app.</li>
+                    <li><strong>Documents later</strong> — only after you accept the quote.</li>
+                  </ol>
+                  <button
+                    className="capp-btn-primary"
+                    onClick={() => {
+                      setDemandService(svc.value);
+                      setServicePage(null);
+                      go(signedInCustomer ? "new" : "profile");
+                    }}
+                  >
+                    {svc.nextStep}
+                  </button>
+                </section>
+              );
+            })()}
+          </div>
+        ) : null}
+        {!authLoading && !recoveryMode && !isPartner && user && tab === "home" && !showGuide && !showHow && !servicePage ? (
           <div className="capp-form">
             <Steps current={0} />
             <button
@@ -1680,10 +1783,7 @@ export function CustomerApp() {
                 <ServiceCard
                   key={svc.value}
                   service={svc}
-                  onClick={() => {
-                    setDemandService(svc.value);
-                    go(signedInCustomer ? "new" : "profile");
-                  }}
+                  onClick={() => setServicePage(svc.value)}
                 />
               ))}
             </div>
