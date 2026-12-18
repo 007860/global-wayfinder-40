@@ -779,6 +779,7 @@ function DemandForm({
   ]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [step, setStep] = useState(1);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -841,7 +842,8 @@ function DemandForm({
 
   return (
     <form className="capp-form" onSubmit={submit}>
-      <Steps current={0} />
+      <Steps current={step - 1} />
+      {step === 1 ? (<>
       <h2 className="capp-h2">What do you need?</h2>
       <div className="capp-service-grid" role="radiogroup" aria-label="Service">
         {SERVICES.map((svc) => (
@@ -886,6 +888,10 @@ function DemandForm({
           ) : null}
         </div>
       ) : null}
+      <button type="button" className="capp-btn-primary" onClick={() => setStep(2)}>Continue</button>
+      </>) : null}
+      {step === 2 ? (<>
+      <h2 className="capp-h2">Your trip details</h2>
       <div className="capp-card capp-form">
         <label className="capp-field">
           <span>{SERVICE_FIELDS[service].destinationLabel}</span>
@@ -954,6 +960,12 @@ function DemandForm({
         </label>
       </div>
 
+      <div className="capp-grid2">
+        <button type="button" className="capp-btn-outline" onClick={() => setStep(1)}>Back</button>
+        <button type="button" className="capp-btn-primary" onClick={() => setStep(3)}>Continue</button>
+      </div>
+      </>) : null}
+      {step === 3 ? (<>
       <h2 className="capp-h2">Who is travelling?</h2>
       <p className="capp-muted">
         Names and relation only. <strong>No documents are needed now</strong> — we ask for documents
@@ -1022,9 +1034,13 @@ function DemandForm({
         {formatPKR(settings.advancePerPersonPkr)} per traveller). No payment is taken in this step.
       </p>
       {error ? <Alert kind="error">{error}</Alert> : null}
-      <button className="capp-btn-primary capp-sticky-btn" disabled={busy}>
-        {busy ? "Sending…" : "Send Request"}
-      </button>
+      <div className="capp-grid2">
+        <button type="button" className="capp-btn-outline" onClick={() => setStep(2)}>Back</button>
+        <button className="capp-btn-primary" disabled={busy}>
+          {busy ? "Sending…" : "Send Request"}
+        </button>
+      </div>
+      </>) : null}
     </form>
   );
 }
@@ -1291,7 +1307,7 @@ function RequestDetail({
   const latest = quotes.find((q) => q.status !== "superseded") ?? quotes[0];
 
   return (
-    <div className="capp-form">
+    <div className="capp-form capp-scrollpane">
       <button className="capp-back" onClick={onBack}>
         <ChevronLeft size={18} /> My Requests
       </button>
@@ -1407,6 +1423,7 @@ export function CustomerApp() {
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showGuide, setShowGuide] = useState(false);
+  const [showHow, setShowHow] = useState(false);
   // Email-link arrivals: recovery links land here with type=recovery
   // in the hash (Supabase creates a recovery session and fires
   // PASSWORD_RECOVERY); expired/used links land with error params.
@@ -1506,6 +1523,8 @@ export function CustomerApp() {
     setTab(next);
     setSelected(null);
     setNotice(null);
+    setShowGuide(false);
+    setShowHow(false);
   }
 
   return (
@@ -1587,7 +1606,27 @@ export function CustomerApp() {
           />
         ) : null}
 
-        {!authLoading && !recoveryMode && !isPartner && user && tab === "home" ? (
+        {!authLoading && !recoveryMode && !isPartner && user && tab === "home" && showGuide ? (
+          <div className="capp-form capp-scrollpane">
+            <button className="capp-back" onClick={() => setShowGuide(false)}>← Back</button>
+            <UmrahGuide />
+          </div>
+        ) : null}
+        {!authLoading && !recoveryMode && !isPartner && user && tab === "home" && showHow ? (
+          <div className="capp-form">
+            <button className="capp-back" onClick={() => setShowHow(false)}>← Back</button>
+            <section className="capp-card">
+              <h2 className="capp-h2">How it works</h2>
+              <ol className="capp-how">
+                <li><strong>Send your request</strong> — no documents, no payment.</li>
+                <li><strong>Receive a clear quote</strong> — every charge written, hotel distance included.</li>
+                <li><strong>Accept, then documents</strong> — only after you accept do we ask for documents.</li>
+                <li><strong>Advance, visa, balance</strong> — advance is {formatPKR(settings.advancePerPersonPkr)} per traveller; balance after your visa is shown.</li>
+              </ol>
+            </section>
+          </div>
+        ) : null}
+        {!authLoading && !recoveryMode && !isPartner && user && tab === "home" && !showGuide && !showHow ? (
           <div className="capp-form">
             <Steps current={0} />
             <button
@@ -1608,39 +1647,10 @@ export function CustomerApp() {
                 />
               ))}
             </div>
-            <section className="capp-card capp-form">
-              <span className="capp-eyebrow">Umrah Guide</span>
-              <h2 className="capp-h2">Your Umrah, step by step</h2>
-              <p className="capp-muted">
-                Ihram, Talbiyah, Tawaf and Sa'i counters, duas with meaning, Madinah guide — free
-                guidance inside the app.
-              </p>
-              <button className="capp-btn-outline" onClick={() => setShowGuide((v) => !v)}>
-                {showGuide ? "Close Umrah Guide" : "Open Umrah Guide"}
-              </button>
-              {showGuide ? <UmrahGuide /> : null}
-            </section>
-            <section className="capp-card">
-              <h2 className="capp-h2">How it works</h2>
-              <ol className="capp-how">
-                <li>
-                  <strong>Send your request</strong> — no documents, no payment.
-                </li>
-                <li>
-                  <strong>Receive a clear quote</strong> — every charge written, hotel distance
-                  included.
-                </li>
-                <li>
-                  <strong>Accept, then documents</strong> — only after you accept do we ask for
-                  documents.
-                </li>
-                <li>
-                  <strong>Advance, visa, balance</strong> — advance is{" "}
-                  {formatPKR(settings.advancePerPersonPkr)} per traveller; balance after your visa
-                  is shown.
-                </li>
-              </ol>
-            </section>
+            <div className="capp-grid2">
+              <button className="capp-btn-outline" onClick={() => setShowGuide(true)}>Umrah Guide</button>
+              <button className="capp-btn-outline" onClick={() => setShowHow(true)}>How It Works</button>
+            </div>
             {signedInCustomer && requests.length ? (
               <section className="capp-card">
                 <div className="capp-row-between">
@@ -1709,7 +1719,7 @@ export function CustomerApp() {
               onChanged={() => void refreshRequests()}
             />
           ) : (
-            <div className="capp-form">
+            <div className="capp-form capp-scrollpane">
               <h2 className="capp-h2">My Requests</h2>
               {requests.length === 0 ? (
                 <div className="capp-card capp-center">
