@@ -141,6 +141,46 @@ async function sendCodeEmail(
   }
 }
 
+// GoTrue does not set error.code for every failure (notably the
+// recovery/magiclink "user not found" 404 arrives with code
+// undefined), so logging only error.code made production failures
+// undiagnosable ("{ code: undefined }"). Log status/name/message
+// instead — never the email, code, token or link. An unknown email
+// on recovery is expected anti-enumeration behaviour, not an
+// error: generateLink can only mint a recovery code for an
+// existing auth user, so unregistered addresses end generic.
+function logGenerateLinkFailure(
+  action: AuthEmailAction,
+  error: { code?: string; status?: number; name?: string; message?: string },
+): void {
+  const detail = {
+    action,
+    status: error.status,
+    name: error.name,
+    code: error.code,
+    message: error.message?.slice(0, 200),
+  };
+  const userNotFound =
+    error.status === 404 || /user not found/i.test(error.message ?? "");
+  if (userNotFound && action !== "signup") {
+    console.info("[auth-email] generateLink: no account for email (generic response)", detail);
+  } else {
+    console.error("[auth-email] generateLink failed", detail);
+  }
+}
+
+// The OTP is typed into the app, so the action link is never used,
+// but pass an explicit allow-listed redirectTo anyway so link
+// generation never depends on the project's Site URL fallback.
+// Preview hosts are not on the Supabase redirect allow list
+// (albahrtravels.com/**), so they also use the production URL.
+function authRedirectTo(host: string | null): string {
+  if (host === "albahrtravels.com" || host === "www.albahrtravels.com") {
+    return `https://${host}/app`;
+  }
+  return "https://www.albahrtravels.com/app";
+}
+
 /**
  * POST /api/auth-email
  * { action: "signup" | "recovery" | "resend-signup", email,
@@ -223,12 +263,12 @@ export async function handleAuthEmail(request: Request): Promise<Response> {
         type: "signup",
         email,
         password,
-        options: { data: sanitizeMetadata(payload.data) },
+        options: { data: sanitizeMetadata(payload.data), redirectTo: authRedirectTo(host) },
       });
       if (error) {
         // Duplicate/confirmed email and any other failure look the
         // same from outside (anti-enumeration).
-        console.error("[auth-email] generateLink signup failed", { code: error.code });
+        logGenerateLinkFailure(action, error);
         return json({ ok: true, mode: "generic" });
       }
       code = data.properties?.email_otp;
@@ -236,9 +276,10 @@ export async function handleAuthEmail(request: Request): Promise<Response> {
       const { data, error } = await supabaseAdmin.auth.admin.generateLink({
         type: "recovery",
         email,
+        options: { redirectTo: authRedirectTo(host) },
       });
       if (error) {
-        console.error("[auth-email] generateLink recovery failed", { code: error.code });
+        logGenerateLinkFailure(action, error);
         return json({ ok: true, mode: "generic" });
       }
       code = data.properties?.email_otp;
@@ -252,9 +293,10 @@ export async function handleAuthEmail(request: Request): Promise<Response> {
       const { data, error } = await supabaseAdmin.auth.admin.generateLink({
         type: "magiclink",
         email,
+        options: { redirectTo: authRedirectTo(host) },
       });
       if (error) {
-        console.error("[auth-email] generateLink magiclink failed", { code: error.code });
+        logGenerateLinkFailure(action, error);
         return json({ ok: true, mode: "generic" });
       }
       code = data.properties?.email_otp;
