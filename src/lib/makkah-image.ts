@@ -1,8 +1,6 @@
-// HD Makkah (Kaaba golden door) photo for the app welcome/splash and
-// customer hero. The previous background was a 512px cell of the
-// destinations collage stretched across the phone screen, which looked
-// blurred. This is a 1920px render (Wikimedia only serves listed thumbnail sizes; 1600px returns HTTP 400) of "Al Kaba.jpg" by Al Badr Massa,
-// released CC0 (public domain) on Wikimedia Commons:
-// https://commons.wikimedia.org/wiki/File:Al_Kaba.jpg
+// Super HD night Kaaba photo (same image as the splash, see
+// splash-image.ts) for the who-are-you screen, customer hero and
+// the /app preload. Source: "Kaaba at night in 2024" (3024x4032,
+// CC0 public domain, Wikimedia Commons) at 1920x2560.
 export const MAKKAH_HD_IMAGE =
-  "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/47/Al_Kaba.jpg/1920px-Al_Kaba.jpg";
+  "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a6/Kaaba_at_night_in_2024.jpg/1920px-Kaaba_at_night_in_2024.jpg";
