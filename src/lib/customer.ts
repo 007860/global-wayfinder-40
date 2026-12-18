@@ -447,6 +447,14 @@ export function friendlyCustomerError(err: unknown, fallback: string): string {
     return "Your email is not verified yet. Enter the 6-digit code we emailed you.";
   if (/already registered|already exists/i.test(msg))
     return "This email is already registered. Please sign in instead.";
+  if (/same password|different from the old|should be different/i.test(msg))
+    return "Please choose a new password that is different from your old password.";
+  if (/weak password|password.*(too short|at least|characters|weak)|pwned|compromised/i.test(msg))
+    return "This password is too weak. Please use at least 8 characters with letters and numbers.";
+  if (/auth session missing|session.*(missing|expired|not found)|not authenticated|jwt expired/i.test(msg))
+    return "Your reset session has expired. Please request a new code and try again.";
+  if (/reauthentication|nonce/i.test(msg))
+    return "For security, please request a fresh reset code and set your password again.";
   if (/rate limit|too many/i.test(msg))
     return "Too many attempts. Please wait a few minutes and try again.";
   if (/does not exist|relation .* does not exist|function .* does not exist/i.test(msg))
