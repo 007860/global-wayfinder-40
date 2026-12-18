@@ -13,7 +13,7 @@
 import { Suspense, lazy, useEffect, useState } from "react";
 import { Building2, ChevronRight, Luggage } from "lucide-react";
 import { CustomerApp } from "@/components/customer/CustomerApp";
-import destinationsGrid from "@/assets/destinations-grid.jpg";
+import { MAKKAH_HD_IMAGE } from "@/lib/makkah-image";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchCurrentAgent, isB2BAdmin } from "@/lib/b2b";
 
@@ -37,7 +37,7 @@ const SERVICES = [
   "Tours",
 ] as const;
 
-type Screen = "welcome" | "who" | "customer" | "agent" | "admin";
+type Screen = "splash" | "welcome" | "who" | "customer" | "agent" | "admin";
 
 function Loading() {
   return (
@@ -45,7 +45,7 @@ function Loading() {
       className="uapp-screen uapp-loading"
       role="status"
       aria-live="polite"
-      style={{ backgroundImage: `url(${destinationsGrid})` }}
+      style={{ backgroundImage: `url(${MAKKAH_HD_IMAGE})` }}
     >
       <div className="uapp-logo-card">
         <img src="/logo.png" alt="Al-Bahr Horizon Travels & Consultants (Pvt.) Ltd." />
@@ -56,10 +56,20 @@ function Loading() {
 }
 
 export function UnifiedApp() {
-  // Always start on the welcome screen so the server render and the
-  // first client render match; deep-link and admin recognition run in
-  // effects after mount.
-  const [screen, setScreen] = useState<Screen>("welcome");
+  // Always start on the splash (loading) screen so the server render
+  // and the first client render match and the installed app visibly
+  // opens with the branded loading screen; it hands over to the
+  // welcome screen after a short moment. Deep-link and admin
+  // recognition run in effects after mount and may move past the
+  // splash sooner — the timer never overrides those.
+  const [screen, setScreen] = useState<Screen>("splash");
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setScreen((s) => (s === "splash" ? "welcome" : s));
+    }, 1600);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   // App chrome: hide the website WhatsApp float inside the app, and put
   // the B2B shells in their fixed app mode (scroll lock) while they run.
@@ -88,12 +98,12 @@ export function UnifiedApp() {
         search.get("error_code"),
     );
     if (recovery || linkError) {
-      setScreen((s) => (s === "welcome" ? "customer" : s));
+      setScreen((s) => (s === "splash" || s === "welcome" ? "customer" : s));
       return;
     }
     try {
       if (window.sessionStorage.getItem("b2b-otp-recovery-pending") === "1") {
-        setScreen((s) => (s === "welcome" ? "agent" : s));
+        setScreen((s) => (s === "splash" || s === "welcome" ? "agent" : s));
       }
     } catch {
       // Session storage unavailable — the normal welcome flow applies.
@@ -156,11 +166,36 @@ export function UnifiedApp() {
     );
   }
 
+  if (screen === "splash") {
+    return (
+      <div
+        className="uapp-screen uapp-splash"
+        role="status"
+        aria-live="polite"
+        aria-label="Loading Al-Bahr Horizon Travels"
+        style={{ backgroundImage: `url(${MAKKAH_HD_IMAGE})` }}
+      >
+        <main className="uapp-splash-inner">
+          <div className="uapp-logo-card uapp-splash-logo">
+            <img
+              src="/logo.png"
+              alt="Al-Bahr Horizon Travels & Consultants (Pvt.) Ltd."
+            />
+          </div>
+          <div className="uapp-splash-bar" aria-hidden="true">
+            <span />
+          </div>
+          <p className="uapp-loading-text">Loading…</p>
+        </main>
+      </div>
+    );
+  }
+
   if (screen === "who") {
     return (
       <div
         className="uapp-screen"
-        style={{ backgroundImage: `url(${destinationsGrid})` }}
+        style={{ backgroundImage: `url(${MAKKAH_HD_IMAGE})` }}
       >
         <main className="uapp-who">
           <button
@@ -213,7 +248,7 @@ export function UnifiedApp() {
   return (
     <div
       className="uapp-screen"
-      style={{ backgroundImage: `url(${destinationsGrid})` }}
+      style={{ backgroundImage: `url(${MAKKAH_HD_IMAGE})` }}
     >
       <main className="uapp-welcome">
         <div className="uapp-logo-card">

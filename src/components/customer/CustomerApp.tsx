@@ -28,6 +28,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { requestAuthEmail } from "@/lib/auth-email";
 import destinationsGrid from "@/assets/destinations-grid.jpg";
 import travelIstanbul from "@/assets/travel-istanbul.jpg";
+import { MAKKAH_HD_IMAGE } from "@/lib/makkah-image";
 import {
   customerDb,
   SERVICES,
@@ -1496,7 +1497,7 @@ export function CustomerApp() {
   const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
   const heroStyle = useMemo(
     () => ({
-      backgroundImage: `linear-gradient(180deg, rgba(11,37,69,.25), rgba(11,37,69,.88)), url(${destinationsGrid})`,
+      backgroundImage: `linear-gradient(180deg, rgba(11,37,69,.08), rgba(11,37,69,.82)), url(${MAKKAH_HD_IMAGE})`,
     }),
     [],
   );
