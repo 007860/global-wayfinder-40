@@ -555,7 +555,7 @@ export async function ensureAgentProfile(
       ),
     );
   }
-  return data as B2BAgent;
+  return data as unknown as B2BAgent;
 }
 
 /** True when the agent row grants admin access (role + approved). */

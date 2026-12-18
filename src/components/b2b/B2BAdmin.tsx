@@ -2432,11 +2432,11 @@ export function B2BAdmin({ appMode = false }: { appMode?: boolean }) {
       return;
     }
     setError(null);
-    setAgents((agentsResult.data ?? []) as B2BAgent[]);
+    setAgents((agentsResult.data ?? []) as unknown as B2BAgent[]);
     setAgentsTotal(agentsResult.count ?? (agentsResult.data ?? []).length);
-    setRates((ratesResult.data ?? []) as B2BRate[]);
+    setRates((ratesResult.data ?? []) as unknown as B2BRate[]);
     setRatesTotal(ratesResult.count ?? (ratesResult.data ?? []).length);
-    setRequests((requestsResult.data ?? []) as B2BRequestWithAgent[]);
+    setRequests((requestsResult.data ?? []) as unknown as B2BRequestWithAgent[]);
     setRequestsTotal(requestsResult.count ?? (requestsResult.data ?? []).length);
     const countResults = [
       pendingAgentsCount,

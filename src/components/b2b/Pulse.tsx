@@ -156,14 +156,12 @@ export async function fetchActivePulsePosts(): Promise<PulseLoadResult> {
         const { data: signed } = await supabase.storage
           .from(PULSE_BUCKET)
           .createSignedUrls(pathsToSign, SIGNED_URL_TTL_SECONDS);
-        const byPath = new Map<string, string>(
-          (signed ?? [])
-            .filter(
-              (entry): entry is { path: string; signedUrl: string } =>
-                Boolean(entry.path && entry.signedUrl),
-            )
-            .map((entry) => [entry.path, entry.signedUrl]),
-        );
+        const byPath = new Map<string, string>();
+        for (const entry of signed ?? []) {
+          if (entry.path && entry.signedUrl) {
+            byPath.set(entry.path, entry.signedUrl);
+          }
+        }
         for (const [path, url] of byPath) {
           signedUrlCache.set(path, {
             url,

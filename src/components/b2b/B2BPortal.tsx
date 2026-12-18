@@ -1563,9 +1563,9 @@ function Dashboard({
       return;
     }
     setError(null);
-    setRates((ratesResult.data ?? []) as B2BRate[]);
+    setRates((ratesResult.data ?? []) as unknown as B2BRate[]);
     setRatesTotal(ratesResult.count ?? (ratesResult.data ?? []).length);
-    setRequests((requestsResult.data ?? []) as B2BRequest[]);
+    setRequests((requestsResult.data ?? []) as unknown as B2BRequest[]);
     setRequestsTotal(requestsResult.count ?? (requestsResult.data ?? []).length);
   }, [agent.id, loadPulse]);
 
