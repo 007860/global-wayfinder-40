@@ -703,12 +703,14 @@ function RegisterForm({ onSwitchToLogin }: { onSwitchToLogin: () => void }) {
       data: metadata,
     });
     if (via === "resend") {
+      setForm((p) => ({ ...p, password: "" }));
       setPendingMetadata(metadata);
       setBusy(false);
       setStep("otp");
       return;
     }
     if (via === "generic") {
+      setForm((p) => ({ ...p, password: "" }));
       setBusy(false);
       setNotice(
         "If this email can be registered, a code has been sent. If you already have an account, please sign in or reset your password from the sign-in screen.",

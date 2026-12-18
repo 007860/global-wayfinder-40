@@ -180,16 +180,18 @@ function OtpForm({
   type,
   onVerified,
   onBack,
+  initialNotice = null,
 }: {
   email: string;
   type: "signup" | "recovery";
   onVerified: (user: User) => Promise<void> | void;
   onBack: () => void;
+  initialNotice?: string | null;
 }) {
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(initialNotice);
   const [cooldown, setCooldown] = useState(60);
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -220,6 +222,20 @@ function OtpForm({
       );
       return;
     }
+    // A verified code must leave a live session before we go home;
+    // without one the app would bounce back to sign-in.
+    if (!data.session) {
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (!sessionData.session) {
+        setBusy(false);
+        setCode("");
+        setError(
+          "Your code was verified, but sign-in could not be completed. Please use Forgot password to set a new password and sign in.",
+        );
+        return;
+      }
+    }
+    setCode("");
     try {
       await onVerified(data.user);
     } catch (e2) {
@@ -345,6 +361,8 @@ function AuthPanel({
   const set = (k: keyof typeof form) => (e: { target: { value: string } }) =>
     setForm((p) => ({ ...p, [k]: e.target.value }));
 
+  const clearPassword = () => setForm((p) => ({ ...p, password: "" }));
+
   async function afterAuth(user: User, meta?: Record<string, string>) {
     const type = await fetchAccountType(user.id).catch(() => null);
     if (type && type !== "customer") {
@@ -356,6 +374,7 @@ function AuthPanel({
       m?.whatsapp || form.whatsapp,
       m?.city || form.city,
     );
+    clearPassword();
     onDone();
   }
 
@@ -389,6 +408,8 @@ function AuthPanel({
         }
       }
       setError(friendlyCustomerError(err, "Sign-in failed. Please check your email and password."));
+    } else {
+      clearPassword();
     }
   }
 
@@ -415,16 +436,22 @@ function AuthPanel({
       data: metadata,
     });
     if (via === "resend") {
+      clearPassword();
       setBusy(false);
       setMode("otp-signup");
       return;
     }
     if (via === "generic") {
+      // Anti-enumeration answer: either a code was sent for a new
+      // account, or this email already has an account. Stay on the
+      // code screen (never drop into sign-in with the just-typed
+      // password still filled, which read as "incorrect password").
+      clearPassword();
       setBusy(false);
       setNotice(
-        "If this email can be registered, a code has been sent. If you already have an account, please sign in or use \u201cForgot password?\u201d.",
+        "If this email is new, a verification code has been sent to it — enter the code below. If you already have an account with this email, go back to sign in and use your existing password, or tap Forgot password.",
       );
-      setMode("login");
+      setMode("otp-signup");
       return;
     }
     if (via === "rate_limited") {
@@ -459,6 +486,7 @@ function AuthPanel({
       return;
     }
     if (data.user && (data.user.identities?.length ?? 0) === 0) {
+      clearPassword();
       setBusy(false);
       setNotice(
         "This email is already registered. Please sign in, or use “Forgot password?” on the sign-in screen.",
@@ -572,8 +600,13 @@ function AuthPanel({
       <OtpForm
         email={form.email.trim()}
         type="signup"
+        initialNotice={notice}
         onVerified={(u) => afterAuth(u)}
-        onBack={() => setMode("login")}
+        onBack={() => {
+          clearPassword();
+          setNotice(null);
+          setMode("login");
+        }}
       />
     );
   if (mode === "otp-recovery")
@@ -664,6 +697,8 @@ function AuthPanel({
         <span>Email address</span>
         <input
           className="capp-input"
+          id={isRegister ? "customer-register-email" : "customer-login-email"}
+          name={isRegister ? "customer-register-email" : "customer-login-email"}
           type="email"
           required
           maxLength={320}
@@ -677,6 +712,8 @@ function AuthPanel({
         <span>Password</span>
         <input
           className="capp-input"
+          id={isRegister ? "customer-register-password" : "customer-login-password"}
+          name={isRegister ? "customer-register-password" : "customer-login-password"}
           type="password"
           required
           autoComplete={isRegister ? "new-password" : "current-password"}
@@ -701,6 +738,8 @@ function AuthPanel({
         <button
           type="button"
           onClick={() => {
+            clearPassword();
+            setNotice(null);
             setMode(isRegister ? "login" : "register");
             setError(null);
           }}
