@@ -1563,6 +1563,10 @@ html.b2b-app-mode .global-whatsapp { display: none !important; }
 /* Unified app entry (/app) — src/components/app/UnifiedApp.tsx (Scope A).
    Welcome + Who-are-you only; CustomerApp/B2B styles are untouched. */
 html.uapp-mode .global-whatsapp{display:none!important}
+html.uapp-mode,html.uapp-mode body{height:100dvh;overflow:hidden;overscroll-behavior:none}
+.uapp-screen{height:100dvh;overflow:hidden}
+.uapp-welcome,.uapp-who,.uapp-splash-inner{height:100dvh;min-height:0;overflow:hidden}
+.uapp-screen::before{pointer-events:none}
 /* Makkah photo = top-left cell of the existing destinations-grid.jpg
    (3x2 grid, set as inline background-image in UnifiedApp.tsx).
    Cell is square and must cover the viewport, so the grid is sized
