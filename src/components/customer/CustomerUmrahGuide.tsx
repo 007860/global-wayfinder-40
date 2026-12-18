@@ -3,7 +3,7 @@
 // checklist progress saved locally on the phone. General guidance only —
 // where schools differ, the customer is told to confirm with a scholar.
 import { useEffect, useMemo, useState } from "react";
-import { Check, ChevronLeft, MoonStar, RotateCcw, TriangleAlert } from "lucide-react";
+import { Check, ChevronLeft, MoonStar, Play, RotateCcw, Square, TriangleAlert } from "lucide-react";
 
 interface Dua {
   title: string;
@@ -266,6 +266,7 @@ interface GuideState {
 
 function loadState(): GuideState {
   try {
+    if (typeof window === "undefined") return { checked: {}, tawaf: 0, sai: 0 };
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<GuideState>;
@@ -282,6 +283,33 @@ function loadState(): GuideState {
 }
 
 function DuaCard({ dua }: { dua: Dua }) {
+  const [speaking, setSpeaking] = useState(false);
+  const canSpeak = typeof window !== "undefined" && "speechSynthesis" in window;
+
+  useEffect(
+    () => () => {
+      if (canSpeak) window.speechSynthesis.cancel();
+    },
+    [canSpeak],
+  );
+
+  function listen() {
+    if (!canSpeak) return;
+    if (speaking) {
+      window.speechSynthesis.cancel();
+      setSpeaking(false);
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(dua.arabic);
+    utterance.lang = "ar-SA";
+    utterance.rate = 0.8;
+    utterance.onend = () => setSpeaking(false);
+    utterance.onerror = () => setSpeaking(false);
+    setSpeaking(true);
+    window.speechSynthesis.speak(utterance);
+  }
+
   return (
     <div className="capp-dua">
       <strong>{dua.title}</strong>
@@ -291,6 +319,12 @@ function DuaCard({ dua }: { dua: Dua }) {
       <p className="capp-dua-translit">{dua.transliteration}</p>
       <p className="capp-note">{dua.meaning}</p>
       {dua.when ? <p className="capp-hint">{dua.when}</p> : null}
+      {canSpeak ? (
+        <button type="button" className="capp-btn-outline capp-btn-small" onClick={listen}>
+          {speaking ? <Square size={14} /> : <Play size={14} />}
+          {speaking ? "Stop" : "Listen & Repeat"}
+        </button>
+      ) : null}
     </div>
   );
 }
@@ -300,11 +334,13 @@ function Counter({
   value,
   onChange,
   hint,
+  unit = "Round",
 }: {
   label: string;
   value: number;
   onChange: (n: number) => void;
   hint: string;
+  unit?: string;
 }) {
   return (
     <div className="capp-counter" aria-label={label}>
@@ -324,7 +360,7 @@ function Counter({
           disabled={value >= 7}
           onClick={() => onChange(Math.min(7, value + 1))}
         >
-          {value >= 7 ? "7 of 7 Done" : `Tap After Round ${value + 1}`}
+          {value >= 7 ? "7 of 7 Done" : `Tap After ${unit} ${value + 1}`}
         </button>
         <button
           type="button"
@@ -414,6 +450,19 @@ export function UmrahGuide() {
 
       {!open ? (
         <div className="capp-form">
+          <button
+            type="button"
+            className="capp-btn-primary"
+            onClick={() =>
+              setOpenId((UMRAH_SECTIONS.find((s) => !sectionDone(s)) ?? UMRAH_SECTIONS[0]).id)
+            }
+          >
+            {doneSections === 0
+              ? "Start: Before Ihram"
+              : doneSections >= UMRAH_SECTIONS.length
+                ? "Review the Guide Again"
+                : "Continue Where You Left Off"}
+          </button>
           {UMRAH_SECTIONS.map((s) => (
             <button
               key={s.id}
@@ -458,6 +507,7 @@ export function UmrahGuide() {
           ))}
           {open.counter ? (
             <Counter
+              unit={open.counter === "tawaf" ? "Round" : "Trip"}
               label={open.counter === "tawaf" ? "Tawaf round counter" : "Sa'i trip counter"}
               value={state[open.counter]}
               hint={
@@ -479,6 +529,20 @@ export function UmrahGuide() {
             <p className="capp-alert capp-alert-success">
               Umrah Mubarak! May Allah accept your Umrah and your duas.
             </p>
+          ) : null}
+          {open.id === "halq" ? (
+            <button type="button" className="capp-btn-outline" onClick={() => setOpenId("madinah")}>
+              See Madinah Guide
+            </button>
+          ) : null}
+          {open.id === "mistakes" ? (
+            <button
+              type="button"
+              className="capp-btn-outline"
+              onClick={() => setOpenId("daily-duas")}
+            >
+              Open Daily Duas
+            </button>
           ) : null}
           <div className="capp-doc-actions">
             {openIndex > 0 ? (

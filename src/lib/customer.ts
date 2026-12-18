@@ -385,7 +385,7 @@ export function friendlyCustomerError(err: unknown, fallback: string): string {
     customer_only:
       "This account is not a customer account. Please sign in with your customer email.",
     partner_account:
-      "This email belongs to a B2B partner account. Please use a different email for the customer app, or sign in at the Partner Portal.",
+      "This email belongs to a B2B partner account. Please go back and choose “I am a B2B Agent”, or use a different email here.",
     admin_only: "Admin access only.",
     consent_required: "Please tick all three boxes to accept the quote.",
     quote_expired: "This quote has expired. Please ask us for a fresh quote from My Requests.",
@@ -432,6 +432,8 @@ export function friendlyCustomerError(err: unknown, fallback: string): string {
     refund_above_paid: "Refund is more than the verified paid amount.",
     refund_not_found: "Refund not found. Please refresh.",
     refund_not_open: "This refund was already decided.",
+    refund_self_decide_forbidden:
+      "Dual approval: the admin who proposed this refund cannot decide it. A different approved admin must approve or reject it.",
     request_not_ready: "This request is not ready to complete yet.",
     message_required: "Please write your message first.",
     bad_category: "Please choose a help topic.",
@@ -445,18 +447,27 @@ export function friendlyCustomerError(err: unknown, fallback: string): string {
     return "Email or password is incorrect. Please check and try again.";
   if (/email not confirmed/i.test(msg))
     return "Your email is not verified yet. Enter the 6-digit code we emailed you.";
-  if (/already registered|already exists/i.test(msg))
-    return "This email is already registered. Please sign in instead.";
+  // Generic on purpose: never reveal whether an email is registered.
+  if (/already registered|already exists|user already/i.test(msg))
+    return "If this email can be registered, we have sent you an email. If you already have an account, please sign in.";
+  if (/invalid email|unable to validate email|email address.*invalid/i.test(msg))
+    return "Please enter a valid email address.";
   if (/same password|different from the old|should be different/i.test(msg))
     return "Please choose a new password that is different from your old password.";
   if (/weak password|password.*(too short|at least|characters|weak)|pwned|compromised/i.test(msg))
     return "This password is too weak. Please use at least 8 characters with letters and numbers.";
+  if (/token has expired|otp.*expired|code.*expired|invalid.*token|token.*invalid/i.test(msg))
+    return "That code is incorrect or has expired. Please request a new code.";
   if (/auth session missing|session.*(missing|expired|not found)|not authenticated|jwt expired/i.test(msg))
     return "Your reset session has expired. Please request a new code and try again.";
   if (/reauthentication|nonce/i.test(msg))
     return "For security, please request a fresh reset code and set your password again.";
-  if (/rate limit|too many/i.test(msg))
+  if (/signups? not allowed|signup.*disabled/i.test(msg))
+    return "New registrations are closed right now. Please try again later.";
+  if (/rate limit|too many|over_email_send_rate_limit/i.test(msg))
     return "Too many attempts. Please wait a few minutes and try again.";
+  if (/failed to fetch|network|load failed/i.test(msg))
+    return "No internet connection. Please check your connection and try again.";
   if (/does not exist|relation .* does not exist|function .* does not exist/i.test(msg))
     return "The customer app database is not switched on yet. Please try again later.";
   return fallback;
@@ -627,6 +638,29 @@ export const DOC_TYPES: Record<ServiceType, DocType[]> = {
 /** A child traveller gives B-Form instead of CNIC. */
 export function docTypesFor(service: ServiceType, relation: Relation): DocType[] {
   return DOC_TYPES[service].map((d) => (relation === "child" && d === "cnic" ? "b_form" : d));
+}
+
+/**
+ * QA gate: the advance opens only after EVERY required document for
+ * EVERY traveller is verified by the team — uploaded/checking is not
+ * enough. Returns counts so screens can explain what is left.
+ */
+export function documentsVerifiedCount(
+  service: ServiceType,
+  travellers: { id: string; relation: Relation }[],
+  docs: CustomerDocument[],
+): { verified: number; required: number; allVerified: boolean } {
+  const required = travellers.flatMap((t) =>
+    docTypesFor(service, t.relation).map((d) => ({ t, d })),
+  );
+  const verified = required.filter(({ t, d }) =>
+    docs.some((x) => x.traveller_id === t.id && x.doc_type === d && x.status === "verified"),
+  ).length;
+  return {
+    verified,
+    required: required.length,
+    allVerified: required.length > 0 && verified === required.length,
+  };
 }
 
 export const DOCUMENTS_BUCKET = "customer-documents";
@@ -843,6 +877,9 @@ export interface CustomerRefund {
   amount_pkr: number;
   reason: string;
   status: "proposed" | "approved" | "rejected";
+  /** Dual control (unified-app-v8.sql): proposer can never be decider. */
+  proposed_by?: string | null;
+  decided_by?: string | null;
   decided_at: string | null;
   created_at: string;
 }

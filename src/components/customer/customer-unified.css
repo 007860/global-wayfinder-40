@@ -378,3 +378,130 @@
  .capp-shell .capp-logo{width:min(170px,56vw)}
 }
 @media (max-height:760px){.capp-shell .capp-logo{width:min(150px,52vw);height:auto}}
+/* ---- WORKER 10/10 UI consistency (19 Dec 2026): customer metrics
+   match agent/admin exactly (shared block at end of styles.css).
+   Card radius 16 (was 18), ticket radius 16 (was 20), main side
+   padding 16 (was 14, same as .b2b-app-scroll), bottom bar items
+   flex-equal so 4/5/6-item role navs share one bar geometry
+   (was hard-coded repeat(4,1fr)). Gold gradient + button radius
+   are unified in styles.css (.capp-btn-primary there). ---- */
+.capp-shell .capp-card{border-radius:16px}
+.capp-shell .capp-ticket{border-radius:16px}
+.capp-shell .capp-main{padding-left:16px;padding-right:16px}
+.capp-shell .capp-bottombar{display:flex}
+.capp-shell .capp-bottombar button{flex:1;min-width:0}
+
+/* Worker 5: My Requests list + Request Detail step screens (mockup V8).
+   One separate screen per step; the overview is the roadmap. */
+.capp-shell .capp-request-side{display:flex;flex-direction:row;align-items:center;gap:6px;flex:none;color:#68798f}
+.capp-shell .capp-request-next{color:#7a5b00;font-weight:700}
+.capp-shell .capp-step-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.capp-shell .capp-step-row{width:100%;display:flex;align-items:center;gap:12px;text-align:left;font:inherit;color:#0b2545;background:#fff;border:1.5px solid #e4eaf2;border-radius:14px;padding:13px 14px;cursor:pointer;min-height:60px}
+.capp-shell .capp-step-row:disabled{cursor:default;opacity:.62}
+.capp-shell .capp-step-now{border-color:#c79a2e;background:#fffdf4;box-shadow:0 0 0 3px rgba(232,193,90,.28)}
+.capp-shell .capp-step-dot{flex:none;width:32px;height:32px;border-radius:50%;background:#dbe7f5;color:#43536a;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:800}
+.capp-shell .capp-step-now .capp-step-dot{background:#e8c15a;color:#231a02}
+.capp-shell .capp-step-done .capp-step-dot{background:#1faa55;color:#fff}
+.capp-shell .capp-step-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.capp-shell .capp-step-main strong{overflow-wrap:anywhere;line-height:1.35}
+.capp-shell .capp-step-main small{color:#68798f;line-height:1.4;overflow-wrap:anywhere}
+.capp-shell .capp-step-row>.capp-chip{flex:none}
+.capp-shell .capp-check-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;color:#43536a;line-height:1.5;font-size:14.5px}
+.capp-shell .capp-check-list li{display:flex;gap:9px;align-items:flex-start}
+.capp-shell .capp-check-list svg{flex:none;color:#116b36;margin-top:2px}
+
+/* ---- Auth screens (mockup V8 frames 3–4): back, safety, resend ---- */
+.capp-shell .capp-auth-back {
+  align-self: flex-start;
+  min-height: 44px;
+  background: #eef2f8;
+  border: 1px solid #e0e8f2;
+  border-radius: 999px;
+  color: #0b2545;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  padding: 0 16px;
+  cursor: pointer;
+}
+.capp-shell .capp-auth-back:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.capp-shell .capp-auth-exit {
+  display: block;
+  min-height: 44px;
+  margin-bottom: 12px;
+  background: rgba(11, 37, 69, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  border-radius: 999px;
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  padding: 0 16px;
+  cursor: pointer;
+}
+.capp-shell .capp-auth-resend {
+  margin: 0;
+  text-align: center;
+  font-size: 13.5px;
+  color: #68798f;
+}
+.capp-shell .capp-auth-resend button {
+  border: 0;
+  background: none;
+  color: #1c4a7d;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 6px 0;
+}
+.capp-shell .capp-auth-safety,
+.capp-shell .capp-auth-note {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  border-radius: 16px;
+  padding: 13px;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.capp-shell .capp-auth-safety {
+  background: #fdecea;
+  border: 1px solid #f5c6c0;
+  color: #7c2d24;
+}
+.capp-shell .capp-auth-safety strong {
+  color: #9c2418;
+}
+.capp-shell .capp-auth-note {
+  background: #fff;
+  border: 1px solid #e4eaf2;
+  box-shadow: 0 4px 14px rgba(11, 37, 69, 0.06);
+  color: #68798f;
+}
+.capp-shell .capp-auth-note strong {
+  color: #0b2545;
+}
+.capp-shell .capp-auth-terms {
+  margin: 0;
+  text-align: center;
+  font-size: 12.5px;
+  color: #68798f;
+}
+.capp-shell .capp-auth-terms a {
+  color: #1c4a7d;
+  font-weight: 700;
+}
+
+/* QA (Worker 3 home audit): home services as list rows, Umrah first. */
+.capp-shell .capp-service-rows{display:flex;flex-direction:column}
+.capp-shell .capp-service-row{width:100%;display:flex;align-items:center;gap:12px;text-align:left;font:inherit;color:#0b2545;background:#fff;border:0;border-bottom:1px solid #edf1f6;padding:13px 4px;cursor:pointer;min-height:60px}
+.capp-shell .capp-service-row:last-child{border-bottom:0}
+.capp-shell .capp-service-row:active{background:#fbf0cd}
+.capp-shell .capp-service-row-icon{flex:none;width:44px;height:44px;border-radius:13px;background:linear-gradient(135deg,#0b2545,#1c4a7d);color:#f3d98b;display:flex;align-items:center;justify-content:center}
+.capp-shell .capp-service-row-featured{background:linear-gradient(145deg,#fff8e1,#fdf0c4);border:1px solid #e8d28a;border-radius:14px;padding:13px 12px;margin-bottom:6px}
+.capp-shell .capp-service-row-copy{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.capp-shell .capp-service-row-copy strong{font-size:15.5px;overflow-wrap:anywhere}
+.capp-shell .capp-service-row-copy small{color:#68798f;font-size:12.5px;line-height:1.4;overflow-wrap:anywhere}

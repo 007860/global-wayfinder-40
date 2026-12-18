@@ -5,7 +5,9 @@ import {
   ArrowLeft,
   BadgeCheck,
   Building2,
+  CircleUserRound,
   ClipboardList,
+  Home,
   Inbox,
   LogOut,
   MessageCircle,
@@ -14,6 +16,7 @@ import {
   Radio,
   ReceiptText,
   RefreshCw,
+  RotateCcw,
   Save,
   Search,
   Settings as SettingsIcon,
@@ -21,9 +24,14 @@ import {
   Tags,
   Trash2,
   Users,
+  Wallet,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import {
+  isRecoveryPending,
+  markRecoveryPending,
+} from "@/lib/recovery-pending";
 import { requestAuthEmail } from "@/lib/auth-email";
 import { BrandLogo } from "@/components/BrandLogo";
 import { EnableNotifications } from "@/components/b2b/EnableNotifications";
@@ -35,6 +43,17 @@ import {
   TURNSTILE_FAILED_MESSAGE,
 } from "@/components/Turnstile";
 import { PulseAdminTab } from "@/components/b2b/Pulse";
+import {
+  ADMIN_DESK_TABS,
+  AdminBottomBar,
+  AdminHomeDesk,
+  AdminPaymentsDesk,
+  AdminProfileDesk,
+  AdminRefundsDesk,
+  AdminWelcomeGate,
+  useAdminWaitingCounts,
+  type AdminDeskTab,
+} from "@/components/b2b/AdminDesks";
 import { CustomerAdminTab } from "@/components/customer/CustomerAdminTab";
 import {
   notifyB2B,
@@ -2225,7 +2244,7 @@ function SettingsTab({
 /* Admin root                                                          */
 /* ------------------------------------------------------------------ */
 
-type AdminTab = "agents" | "rates" | "requests" | "customers" | "pulse" | "vouchers" | "settings";
+type AdminTab = AdminDeskTab;
 
 // Lazy so the self-contained studio app only downloads when an admin opens
 // the Voucher Studio tab.
@@ -2238,11 +2257,14 @@ export function B2BAdmin({ appMode = false }: { appMode?: boolean }) {
   const [agentLoading, setAgentLoading] = useState(false);
   const [agentError, setAgentError] = useState<string | null>(null);
 
-  const ADMIN_TABS = ["agents", "rates", "requests", "customers", "pulse", "vouchers", "settings"] as const;
-  const [tab, setTabState] = useState<AdminTab>(() => readTabParam(ADMIN_TABS, "agents"));
+  const ADMIN_TABS = ADMIN_DESK_TABS;
+  const [tab, setTabState] = useState<AdminTab>(() => readTabParam(ADMIN_TABS, "home"));
   const [visitedTabs, setVisitedTabs] = useState<ReadonlySet<AdminTab>>(
-    () => new Set([readTabParam(ADMIN_TABS, "agents")]),
+    () => new Set([readTabParam(ADMIN_TABS, "home")]),
   );
+  // V8 Welcome, Admin: Admin Home opens only after authenticator 2FA.
+  const [mfaReady, setMfaReady] = useState(false);
+  const waitingCounts = useAdminWaitingCounts(mfaReady);
   const [agents, setAgents] = useState<B2BAgent[]>([]);
   const [agentsTotal, setAgentsTotal] = useState(0);
   const [rates, setRates] = useState<B2BRate[]>([]);
@@ -2272,7 +2294,7 @@ export function B2BAdmin({ appMode = false }: { appMode?: boolean }) {
   }, []);
   useEffect(() => {
     const onPopState = () => {
-      const next = readTabParam(ADMIN_TABS, "agents");
+      const next = readTabParam(ADMIN_TABS, "home");
       setTabState(next);
       setVisitedTabs((prev) => new Set(prev).add(next));
     };
@@ -2543,6 +2565,7 @@ export function B2BAdmin({ appMode = false }: { appMode?: boolean }) {
   }, [tab, requests]);
 
   async function handleSignOut() {
+    setMfaReady(false);
     await signOutB2B();
     setUser(null);
     setAgent(null);
@@ -2611,6 +2634,46 @@ export function B2BAdmin({ appMode = false }: { appMode?: boolean }) {
     return <AccessDenied agent={agent} onSignOut={handleSignOut} appMode={appMode} />;
   }
 
+  // QA critical: a password-recovery session must set a new
+  // password before Admin Home (or the 2FA gate) can open.
+  if (isRecoveryPending()) {
+    return (
+      <AdminScreen appMode={appMode}>
+        <section className="b2b-status-screen">
+          <h1>Set a new password first</h1>
+          <p>
+            You opened a password reset link or verified a reset code.
+            For security, choose a new password before the admin panel
+            opens — this step cannot be skipped.
+          </p>
+          <div className="b2b-status-actions">
+            <button
+              type="button"
+              className="b2b-btn b2b-btn-gold"
+              onClick={() => {
+                markRecoveryPending();
+                window.location.assign("/app");
+              }}
+            >
+              Set New Password
+            </button>
+            <button type="button" className="b2b-btn b2b-btn-ghost" onClick={handleSignOut}>
+              <LogOut size={15} aria-hidden="true" /> Sign out
+            </button>
+          </div>
+        </section>
+      </AdminScreen>
+    );
+  }
+
+  if (!mfaReady) {
+    return (
+      <AdminScreen appMode={appMode}>
+        <AdminWelcomeGate onReady={() => setMfaReady(true)} onSignOut={handleSignOut} />
+      </AdminScreen>
+    );
+  }
+
   const stats = [
     {
       label: "Pending agents",
@@ -2638,6 +2701,7 @@ export function B2BAdmin({ appMode = false }: { appMode?: boolean }) {
 
   const content = (
     <>
+      {!appMode ? (
       <section className="b2b-dash-head">
         <div className="b2b-dash-head-inner">
           <div>
@@ -2679,8 +2743,11 @@ export function B2BAdmin({ appMode = false }: { appMode?: boolean }) {
           </div>
         </div>
       </section>
+      ) : null}
 
       <section className="b2b-section b2b-section-tight" style={B2B_SECTION_STYLE}>
+        {!appMode ? (
+        <>
         <div className="b2b-stat-grid">
           {stats.map((stat) => (
             <div key={stat.label} className="b2b-stat-card">
@@ -2694,6 +2761,15 @@ export function B2BAdmin({ appMode = false }: { appMode?: boolean }) {
         </div>
 
         <div ref={tabsRef} className="b2b-tabs b2b-tabs-dash" role="tablist" aria-label="Admin sections">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "home"}
+            className={tab === "home" ? "b2b-tab b2b-tab-active" : "b2b-tab"}
+            onClick={() => setTab("home")}
+          >
+            <Home size={15} aria-hidden="true" /> Admin Home
+          </button>
           <button
             type="button"
             role="tab"
@@ -2765,7 +2841,42 @@ export function B2BAdmin({ appMode = false }: { appMode?: boolean }) {
           >
             <SettingsIcon size={15} aria-hidden="true" /> Settings
           </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "payments"}
+            className={tab === "payments" ? "b2b-tab b2b-tab-active" : "b2b-tab"}
+            onClick={() => setTab("payments")}
+          >
+            <Wallet size={15} aria-hidden="true" /> Payments
+            {waitingCounts.payments > 0 ? (
+              <span className="b2b-tab-count">{waitingCounts.payments}</span>
+            ) : null}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "refunds"}
+            className={tab === "refunds" ? "b2b-tab b2b-tab-active" : "b2b-tab"}
+            onClick={() => setTab("refunds")}
+          >
+            <RotateCcw size={15} aria-hidden="true" /> Refunds
+            {waitingCounts.refunds > 0 ? (
+              <span className="b2b-tab-count">{waitingCounts.refunds}</span>
+            ) : null}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "profile"}
+            className={tab === "profile" ? "b2b-tab b2b-tab-active" : "b2b-tab"}
+            onClick={() => setTab("profile")}
+          >
+            <CircleUserRound size={15} aria-hidden="true" /> Profile
+          </button>
         </div>
+        </>
+        ) : null}
 
         {error ? <Alert kind="error">{error}</Alert> : null}
         {notice ? <Alert kind="success">{notice}</Alert> : null}
@@ -2783,6 +2894,25 @@ export function B2BAdmin({ appMode = false }: { appMode?: boolean }) {
         {/* Panels stay mounted (hidden) so quote drafts / rate edits
             survive tab switches and silent refreshes (M9). Pulse and
             Voucher Studio mount on first visit, then stay mounted. */}
+        {tab === "home" ? (
+          <AdminHomeDesk
+            pendingAgents={Number(stats[0].value)}
+            pendingB2BRequests={Number(stats[3].value)}
+            unseenCount={unseenCount}
+            onOpen={setTab}
+          />
+        ) : null}
+        {tab === "payments" ? <AdminPaymentsDesk /> : null}
+        {tab === "refunds" ? <AdminRefundsDesk currentAdminId={user.id} /> : null}
+        {tab === "profile" ? (
+          <AdminProfileDesk
+            agent={agent}
+            email={user.email ?? null}
+            appMode={appMode}
+            onOpen={setTab}
+            onSignOut={handleSignOut}
+          />
+        ) : null}
         <div hidden={tab !== "agents"} style={tab !== "agents" ? { display: "none" } : undefined}>
           <AgentsTab
             agents={agents}
@@ -2851,13 +2981,19 @@ export function B2BAdmin({ appMode = false }: { appMode?: boolean }) {
           </a>
           <div className="b2b-app-topbar-text">
             <p className="b2b-eyebrow">AL BAHR HORIZON</p>
-            <h1 className="b2b-app-topbar-title">B2B Admin</h1>
+            <h1 className="b2b-app-topbar-title">Admin Home</h1>
           </div>
           {unseenCount > 0 ? (
             <span className="b2b-tab-count b2b-tab-count-alert">{unseenCount} new</span>
           ) : null}
         </header>
         <main className="b2b-app-scroll b2b-app-scroll-admin">{content}</main>
+        <AdminBottomBar
+          tab={tab}
+          paymentsWaiting={waitingCounts.payments}
+          refundsWaiting={waitingCounts.refunds}
+          onOpen={setTab}
+        />
       </div>
     );
   }

@@ -396,6 +396,54 @@ export function CustomerAdminTab() {
                   </span>
                 ))}
               </div>
+              <div className="capp-totals" aria-label="Request summary">
+                <p>
+                  <span>Customer</span>
+                  <strong>
+                    {customers[selected.customer_id]?.full_name ?? "Customer"} ·{" "}
+                    {selected.travellers_count} person{selected.travellers_count > 1 ? "s" : ""}
+                  </strong>
+                </p>
+                <p>
+                  <span>Service</span>
+                  <strong>
+                    {SERVICES.find((x) => x.value === selected.service_type)?.label ??
+                      selected.service_type}
+                  </strong>
+                </p>
+                <p>
+                  <span>Stage</span>
+                  <strong>{STATUS_LABEL[selected.status]}</strong>
+                </p>
+                <p>
+                  <span>Documents</span>
+                  <strong>Download / Verify</strong>
+                </p>
+                <p>
+                  <span>Advance</span>
+                  <strong>
+                    {formatPKR(acceptedQuote?.advance_pkr ?? advance)} ·{" "}
+                    {verifiedTotal(ledger) >= Number(acceptedQuote?.advance_pkr ?? advance) &&
+                    acceptedQuote
+                      ? "Verified"
+                      : "Pending"}
+                  </strong>
+                </p>
+                <p>
+                  <span>Visa</span>
+                  <strong>
+                    {selected.status === "visa_ready" ||
+                    selected.status === "documents_ready" ||
+                    selected.status === "completed"
+                      ? "Masked proof shown"
+                      : "After advance"}
+                  </strong>
+                </p>
+                <p>
+                  <span>Refund</span>
+                  <strong>Fault check + dual approval</strong>
+                </p>
+              </div>
               <div className="capp-links">
                 {selected.status === "received" ? (
                   <button
@@ -440,7 +488,7 @@ export function CustomerAdminTab() {
               selected.status,
             ) ? (
               <section className="capp-card capp-form">
-                <h3 className="capp-h2">Quote builder</h3>
+                <h3 className="capp-h2">Send Quote</h3>
                 {draftLines.map((l, i) => (
                   <div className="capp-quote-line" key={i}>
                     <input
@@ -601,12 +649,19 @@ export function CustomerAdminTab() {
                     onChange={(e) => setNotes(e.target.value)}
                   />
                 </label>
+                <div className="capp-card">
+                  <strong>Refund rule included in the quote</strong>
+                  <p className="capp-note">
+                    Refunds only where Al-Bahr is at fault — visible to the customer before
+                    acceptance.
+                  </p>
+                </div>
                 <button
                   className="capp-btn-primary"
                   disabled={busy || total < advance}
                   onClick={() => void sendQuote()}
                 >
-                  {busy ? "Sending…" : "Send Quote to Customer"}
+                  {busy ? "Sending…" : "Send Quote in App"}
                 </button>
               </section>
             ) : null}

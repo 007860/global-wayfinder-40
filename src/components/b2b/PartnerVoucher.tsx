@@ -206,12 +206,14 @@ export function PartnerVoucher({ agent }: { agent: B2BAgent }) {
     <div className="b2b-partner-voucher">
       <div className="b2b-card">
         <h3 className="b2b-card-title">
-          <ReceiptText size={18} aria-hidden="true" /> Issue Voucher / Slip
+          <ReceiptText size={18} aria-hidden="true" /> Partner Voucher
         </h3>
         <p className="b2b-muted b2b-small">
-          Issued under your own company name — <strong>{agent.agency_name}</strong>. Fill
-          your client&apos;s details and your selling price, then print / save as PDF or
-          copy for WhatsApp.
+          <strong>{agent.agency_name}</strong>
+          {agent.city ? ` · ${agent.city}` : ""}. The partner voucher carries
+          your own agency name, not Al-Bahr&apos;s. Fill your client&apos;s
+          details and your selling price, then download the voucher PDF or
+          copy it for WhatsApp.
         </p>
 
         <div className="b2b-form-grid b2b-form-grid-2">
@@ -334,7 +336,7 @@ export function PartnerVoucher({ agent }: { agent: B2BAgent }) {
 
         <div className="b2b-pv-actions">
           <button type="button" className="b2b-btn b2b-btn-gold" onClick={printVoucher}>
-            <Printer size={16} aria-hidden="true" /> Print / Save PDF
+            <Printer size={16} aria-hidden="true" /> Download Voucher PDF
           </button>
           <button type="button" className="b2b-btn b2b-btn-whatsapp" onClick={copyWhatsApp}>
             <Copy size={16} aria-hidden="true" /> Copy for WhatsApp
