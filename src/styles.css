@@ -1605,3 +1605,31 @@ html.uapp-mode,html.uapp-mode body{height:100dvh;overflow:hidden;overscroll-beha
 @keyframes uapp-splash-slide{from{transform:translateX(-30%)}to{transform:translateX(160%)}}
 @media (prefers-reduced-motion:reduce){.uapp-splash-logo,.uapp-splash-bar span{animation:none}}
 @media (prefers-reduced-motion:reduce){.uapp-start,.uapp-role{transition:none}}
+
+/* AUDIT FIX v3 (19 Dec 2026): B2B/admin data screens — nothing
+   overlaps or squeezes when real data arrives. Long names/emails
+   wrap, rows wrap, tables scroll sideways inside their card only,
+   cards keep comfortable padding. Page never scrolls; inner pane
+   already scrolls in the app shell. */
+.b2b-app-shell *{min-width:0}
+.b2b-app-shell img{max-width:100%}
+.b2b-app-scroll{padding:18px 16px 28px;scrollbar-width:none}
+.b2b-app-scroll::-webkit-scrollbar{display:none}
+.b2b-app-shell .b2b-card,.b2b-app-shell .b2b-section-card{padding:18px;border-radius:18px}
+.b2b-app-shell p,.b2b-app-shell li,.b2b-app-shell td,.b2b-app-shell th{overflow-wrap:anywhere;line-height:1.55}
+.b2b-app-shell table{display:block;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+.b2b-app-shell .b2b-pill{white-space:normal;text-align:center;line-height:1.3}
+.b2b-app-shell .b2b-tabs-dash{overflow-x:auto;scrollbar-width:none}
+.b2b-app-shell .b2b-tabs-dash::-webkit-scrollbar{display:none}
+.b2b-app-shell .b2b-tab{flex:none}
+.b2b-app-navlabel{white-space:normal;text-align:center}
+.b2b-app-topbar-title{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+.capp-admin-grid>*{min-width:0}
+.capp-shell .capp-admin-grid{grid-template-columns:1fr}
+.capp-shell .capp-quote-line{grid-template-columns:1fr}
+.capp-shell .capp-filter-row{gap:8px}
+.capp-shell .capp-filter{min-height:44px}
+@media (max-width:430px){
+ .b2b-app-scroll{padding:14px 12px 24px}
+ .b2b-app-shell .b2b-card,.b2b-app-shell .b2b-section-card{padding:15px}
+}
