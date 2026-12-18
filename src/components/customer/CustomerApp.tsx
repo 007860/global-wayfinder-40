@@ -2,7 +2,7 @@
 // demand without documents, my requests, quote view/accept with consent.
 // Design lock: approved mockups — navy/gold/white, Makkah photo header,
 // plane ticket card, one gold primary button, step indicator, bottom bar.
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type { User } from "@supabase/supabase-js";
 import {
   Home,
@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { requestAuthEmail } from "@/lib/auth-email";
+import { useHistoryScreen } from "@/lib/app-history";
 import destinationsGrid from "@/assets/destinations-grid.jpg";
 import travelIstanbul from "@/assets/travel-istanbul.jpg";
 import { MAKKAH_HD_IMAGE } from "@/lib/makkah-image";
@@ -349,6 +350,9 @@ function AuthPanel({
     | "link-recovery"
     | "set-password"
   >(startAt);
+  // Phone Back steps back through auth screens (register → code →
+  // set password) instead of closing the app.
+  useHistoryScreen("customer-auth", mode, (value) => setMode(value as typeof mode));
   const [form, setForm] = useState({
     full_name: "",
     whatsapp: "",
@@ -542,7 +546,7 @@ function AuthPanel({
     if (err)
       setError(friendlyCustomerError(err, "Password could not be changed. Please try again."));
     else {
-      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+      window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
       setNotice("Your password has been changed.");
       onDone();
     }
@@ -786,6 +790,11 @@ function DemandForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [step, setStep] = useState(1);
+  // Phone Back returns to the previous request step, keeping entries.
+  useHistoryScreen("customer-request-step", String(step), (value) => {
+    const next = Number(value);
+    if (next >= 1 && next <= 3) setStep(next);
+  });
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -1525,6 +1534,31 @@ export function CustomerApp() {
     [],
   );
 
+  // Phone Back returns to the previous customer screen (tab, request
+  // detail, guide) instead of closing the app.
+  const requestsRef = useRef(requests);
+  requestsRef.current = requests;
+  const historyValue = showGuide
+    ? "home:guide"
+    : showHow
+      ? "home:how"
+      : selected
+        ? `requests:${selected.id}`
+        : tab;
+  useHistoryScreen("customer", historyValue, (value) => {
+    const [nextTab, detail] = value.split(":", 2);
+    setShowGuide(value === "home:guide");
+    setShowHow(value === "home:how");
+    if (["home", "new", "requests", "profile"].includes(nextTab)) {
+      setTab(nextTab as Tab);
+    }
+    setSelected(
+      detail && nextTab === "requests"
+        ? (requestsRef.current.find((r) => r.id === detail) ?? null)
+        : null,
+    );
+  });
+
   function go(next: Tab) {
     setTab(next);
     setSelected(null);
@@ -1594,7 +1628,7 @@ export function CustomerApp() {
             <button
               className="capp-btn-primary"
               onClick={() => {
-                window.history.replaceState(null, "", window.location.pathname);
+                window.history.replaceState(window.history.state, "", window.location.pathname);
                 setRecoveryMode(false);
               }}
             >

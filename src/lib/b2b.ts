@@ -319,7 +319,7 @@ export function writeTabParam(tab: string): void {
   const url = new URL(window.location.href);
   if (url.searchParams.get("tab") === tab) return;
   url.searchParams.set("tab", tab);
-  window.history.pushState(null, "", url.toString());
+  window.history.pushState(window.history.state, "", url.toString());
 }
 
 /** Scroll the active tab into view inside its (possibly overflowing) tab
