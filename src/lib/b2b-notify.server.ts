@@ -4,7 +4,7 @@
 //  - { type: "new_request", requestId } — agent submitted a requirement:
 //    push every admin device ("kis agent ki request aayi hai").
 //  - { type: "quote", requestId } — admin saved a quote: push that agent
-//    ("reply aa gaya").
+//    ("reply received").
 //  - { type: "reminders" } — external cron (every 5–10 min): re-push
 //    anything still unseen, at most once per 30 minutes per request,
 //    for up to 7 days (cap 336 = 7 days × 48/day), until seen.
@@ -447,7 +447,7 @@ async function notifyAdminsNewRequest(
   const result = await sendToSubscriptions(db, subscriptions, {
     title: reminder ? "Reminder: B2B request pending" : "New B2B Request",
     body: reminder
-      ? `Reminder: ${agencyLabel(request)} ki request abhi tak nahi dekhi gayi — ${requestLabel(request)}`
+      ? `Reminder: ${agencyLabel(request)}'s request has not been viewed yet — ${requestLabel(request)}`
       : `${agencyLabel(request)} — ${requestLabel(request)}`,
     url: "/b2b/admin?tab=requests",
     tag: `b2b-request-${request.id}`,
@@ -496,10 +496,10 @@ async function notifyAgentQuote(
     return { sent: 0, no_subscriptions: true };
   }
   const result = await sendToSubscriptions(db, subscriptions, {
-    title: reminder ? "Reminder: quote ready hai" : "Reply aa gaya",
+    title: reminder ? "Reminder: Your Quote Is Ready" : "Reply Received",
     body: reminder
-      ? "Reminder: aap ka quote portal mein para hai — dekh lein"
-      : "Al Bahr ne aap ki request ka quote bhej diya hai — portal mein dekhein",
+      ? "Reminder: your quote is waiting in the portal — please review it"
+      : "Al Bahr has sent the quote for your request — please review it in the portal",
     url: "/b2b?tab=requests",
     tag: `b2b-quote-${request.id}`,
   });
