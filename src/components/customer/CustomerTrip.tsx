@@ -73,11 +73,16 @@ export function VisaBalanceVaultStep({
   quote,
   travellers,
   onChanged,
+  screen = "all",
+  onContinue,
 }: {
   request: CustomerRequest;
   quote: CustomerQuote;
   travellers: RequestTraveller[];
   onChanged: () => void;
+  /** Mockup V8: visa, balance and documents-ready are separate screens. */
+  screen?: "visa" | "balance" | "ready" | "all";
+  onContinue?: () => void;
 }) {
   const settings = useAppSettings();
   // Official account: published app_settings payment_* rows when set,
@@ -127,17 +132,36 @@ export function VisaBalanceVaultStep({
   const fullDocs = vault.filter((d) => d.kind !== "visa_masked");
   const unlocked = ["documents_ready", "completed"].includes(request.status);
   const balanceClaims = claims.filter((c) => c.purpose === "balance");
+  // Payment cap: never claim more than the balance still due,
+  // counting balance payments already submitted and being checked.
+  const balanceCheckingTotal = balanceClaims
+    .filter((c) => c.status === "claimed")
+    .reduce((sum, c) => sum + Number(c.amount_pkr || 0), 0);
+  const balanceClaimCap = Math.max(0, balanceDue - balanceCheckingTotal);
 
   async function submitBalance(e: FormEvent) {
     e.preventDefault();
     if (busy || !paymentConfigured) return;
+    const amount = Number(form.amount);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setError("Please enter the amount you paid.");
+      return;
+    }
+    if (amount > balanceClaimCap) {
+      setError(
+        balanceClaimCap > 0
+          ? `This is more than the balance still due. You can submit at most ${formatPKR(balanceClaimCap)} now.`
+          : "Your balance is already fully submitted and being checked. Please wait for verification.",
+      );
+      return;
+    }
     setBusy(true);
     setError(null);
     setNotice(null);
     try {
       const { error: err } = await customerDb.rpc("submit_payment_claim", {
         p_request_id: request.id,
-        p_amount_pkr: Number(form.amount),
+        p_amount_pkr: amount,
         p_method: form.method,
         p_sender_name: form.sender,
         p_transaction_ref: form.ref,
@@ -169,23 +193,60 @@ export function VisaBalanceVaultStep({
     }
   }
 
-  if (!["advance_paid", "visa_ready", "documents_ready", "completed"].includes(request.status))
-    return null;
+  const visaOpen = ["advance_paid", "visa_ready", "documents_ready", "completed"].includes(
+    request.status,
+  );
+  const balanceOpen = ["visa_ready", "documents_ready", "completed"].includes(request.status);
+  if (!visaOpen) {
+    return (
+      <section className="capp-card capp-form" aria-label="Visa, balance and documents">
+        <span className="capp-eyebrow">
+          {screen === "balance"
+            ? "Step 6 of 7 · Balance"
+            : screen === "ready"
+              ? "Step 7 of 7 · Documents Ready"
+              : "Step 5 of 7 · Visa"}
+        </span>
+        <h2 className="capp-h2">
+          {screen === "balance"
+            ? "Pay remaining balance"
+            : screen === "ready"
+              ? "All documents ready"
+              : "Your visa"}
+        </h2>
+        <p className="capp-muted">
+          This step opens after your advance is verified. Please complete the earlier steps first —
+          nothing is due here yet.
+        </p>
+      </section>
+    );
+  }
 
   return (
-    <section className="capp-card" aria-label="Visa, balance and documents">
-      <span className="capp-eyebrow">Step 3 · Visa &amp; Balance</span>
-      <h3 className="capp-h3">Your visa and remaining payment</h3>
-
-      {request.status === "advance_paid" ? (
-        <p className="capp-hint">
-          Your advance is verified. Our team is processing your visa. When it is issued, a masked
-          proof will appear here first — then you pay the remaining balance and receive all
-          documents.
-        </p>
+    <section className="capp-card capp-form" aria-label="Visa, balance and documents">
+      {screen === "visa" || screen === "all" ? (
+        <>
+          <span className="capp-eyebrow">Step 5 of 7 · Visa</span>
+          <h2 className="capp-h2">
+            {masked.length || balanceOpen ? "Your visa is issued" : "Visa processing"}
+          </h2>
+          {request.status === "advance_paid" ? (
+            <p className="capp-hint">
+              Your advance is verified. Our team is processing your visa. When it is issued, a
+              masked proof will appear here first — then you pay the remaining balance and receive
+              all documents.
+            </p>
+          ) : null}
+          {balanceOpen && !masked.length ? (
+            <p className="capp-hint">
+              Your visa is issued. The masked proof will appear here; your full visa opens in All
+              Documents after the balance is verified.
+            </p>
+          ) : null}
+        </>
       ) : null}
 
-      {masked.length ? (
+      {(screen === "visa" || screen === "all") && masked.length ? (
         <div className="capp-doc-traveller">
           <div className="capp-row-between">
             <strong>
@@ -197,6 +258,19 @@ export function VisaBalanceVaultStep({
             For your safety, personal numbers are hidden in this proof. The full visa opens in your
             documents after the balance is verified.
           </p>
+          {travellers.map((t) => {
+            const proof = masked.find((d) => d.traveller_id === t.id);
+            return (
+              <div className="capp-doc-row" key={`masked-${t.id}`}>
+                <span>
+                  <ShieldCheck size={16} /> {t.full_name} — masked visa preview
+                </span>
+                <span className={`capp-chip ${proof ? "capp-chip-green" : "capp-chip-gold"}`}>
+                  {proof ? "Issued" : "Waiting"}
+                </span>
+              </div>
+            );
+          })}
           {masked.map((d) => (
             <div className="capp-doc-row" key={d.id}>
               <span>
@@ -216,36 +290,58 @@ export function VisaBalanceVaultStep({
         </div>
       ) : null}
 
-      <div className="capp-totals">
-        <div className="capp-row-between">
-          <span>Total package</span>
-          <strong>{formatPKR(quote.total_pkr)}</strong>
-        </div>
-        <div className="capp-row-between">
-          <span>Verified paid</span>
-          <strong>{formatPKR(paid)}</strong>
-        </div>
-        <div className="capp-row-between">
-          <span>Balance remaining</span>
-          <strong>
-            {formatPKR(balanceDue)}
-            {ziyaratChoice(request).selected ? (
-              <span className="capp-sar"> + {formatSAR(ziyaratChoice(request).totalSar)}</span>
-            ) : null}
-          </strong>
-        </div>
-        {ziyaratChoice(request).selected ? (
-          <div className="capp-row-between">
-            <span>
-              Ziyarat add-on ({formatSAR(ziyaratChoice(request).sarPerPerson)} x{" "}
-              {request.travellers_count})
-            </span>
-            <strong className="capp-sar">+{formatSAR(ziyaratChoice(request).totalSar)}</strong>
-          </div>
-        ) : null}
-      </div>
+      {(screen === "visa" || screen === "all") && balanceOpen && onContinue ? (
+        <button type="button" className="capp-btn-primary" onClick={onContinue}>
+          {request.status === "visa_ready" ? "Pay Remaining Balance" : "See Balance"}
+        </button>
+      ) : null}
 
-      {request.status === "visa_ready" ? (
+      {screen === "balance" || screen === "all" ? (
+        <>
+          <span className="capp-eyebrow">Step 6 of 7 · Balance</span>
+          <h2 className="capp-h2">
+            {unlocked ? "Balance paid — documents unlocked" : "Pay remaining balance"}
+          </h2>
+          {unlocked ? (
+            <Alert kind="success">
+              Payment complete. Your full visa and all travel documents are now open.
+            </Alert>
+          ) : null}
+        </>
+      ) : null}
+
+      {screen === "balance" || screen === "all" ? (
+        <div className="capp-totals">
+          <div className="capp-row-between">
+            <span>Total package</span>
+            <strong>{formatPKR(quote.total_pkr)}</strong>
+          </div>
+          <div className="capp-row-between">
+            <span>Verified paid</span>
+            <strong>{formatPKR(paid)}</strong>
+          </div>
+          <div className="capp-row-between">
+            <span>Balance remaining</span>
+            <strong>
+              {formatPKR(balanceDue)}
+              {ziyaratChoice(request).selected ? (
+                <span className="capp-sar"> + {formatSAR(ziyaratChoice(request).totalSar)}</span>
+              ) : null}
+            </strong>
+          </div>
+          {ziyaratChoice(request).selected ? (
+            <div className="capp-row-between">
+              <span>
+                Ziyarat add-on ({formatSAR(ziyaratChoice(request).sarPerPerson)} x{" "}
+                {request.travellers_count})
+              </span>
+              <strong className="capp-sar">+{formatSAR(ziyaratChoice(request).totalSar)}</strong>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      {(screen === "balance" || screen === "all") && request.status === "visa_ready" ? (
         <>
           <div className="capp-reference">
             <span>Write this reference in your payment narration</span>
@@ -282,6 +378,9 @@ export function VisaBalanceVaultStep({
                 <span>Balance amount paid (Rs)</span>
                 <input
                   className="capp-input"
+                  type="number"
+                  min={1}
+                  max={balanceClaimCap || undefined}
                   inputMode="numeric"
                   required
                   value={form.amount}
@@ -361,10 +460,27 @@ export function VisaBalanceVaultStep({
         </>
       ) : null}
 
-      {unlocked ? (
+      {(screen === "balance" || screen === "all") && unlocked && onContinue ? (
+        <button type="button" className="capp-btn-primary" onClick={onContinue}>
+          See All Documents
+        </button>
+      ) : null}
+
+      {screen === "ready" && !unlocked ? (
         <>
-          <span className="capp-eyebrow">Step 4 · Your Documents</span>
-          <h3 className="capp-h3">All documents ready</h3>
+          <span className="capp-eyebrow">Step 7 of 7 · Documents Ready</span>
+          <h2 className="capp-h2">All documents ready</h2>
+          <p className="capp-muted">
+            Your full visa, ticket and vouchers open here after the balance is verified. The masked
+            visa proof is on the Visa step until then.
+          </p>
+        </>
+      ) : null}
+
+      {(screen === "ready" || screen === "all") && unlocked ? (
+        <>
+          <span className="capp-eyebrow">Step 7 of 7 · Documents Ready</span>
+          <h2 className="capp-h2">All documents ready</h2>
           <p className="capp-hint">
             Payment complete. Download your visa, ticket and vouchers, and save them on your phone
             for offline use during travel.
@@ -401,7 +517,7 @@ export function VisaBalanceVaultStep({
         </>
       ) : null}
 
-      {receipts.length ? (
+      {(screen === "ready" || screen === "all") && receipts.length ? (
         <div className="capp-doc-traveller">
           <strong>Receipts</strong>
           {receipts.map((r) => (
@@ -415,7 +531,7 @@ export function VisaBalanceVaultStep({
         </div>
       ) : null}
 
-      {refunds
+      {(screen === "visa" ? [] : refunds)
         .filter((f) => f.status === "approved")
         .map((f) => (
           <Alert key={f.id} kind="success">
@@ -547,7 +663,11 @@ export function AdminTripDesk({
   const [note, setNote] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [reminder, setReminder] = useState({ title: "", body: "", at: "" });
-  const [refund, setRefund] = useState({ amount: "", reason: "" });
+  const [refund, setRefund] = useState({ amount: "", reason: "", fault: "Al-Bahr fault" });
+  const [currentAdminId, setCurrentAdminId] = useState<string | null>(null);
+  useEffect(() => {
+    void customerDb.auth.getUser().then(({ data }) => setCurrentAdminId(data.user?.id ?? null));
+  }, []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -887,10 +1007,11 @@ export function AdminTripDesk({
         <Bell size={16} /> Add Reminder
       </button>
 
-      <h3 className="capp-h3">Refund (owner approval)</h3>
+      <h3 className="capp-h3">Refunds — fault side + dual approval</h3>
       <p className="capp-note">
-        Propose first, then approve. Approval writes an append-only ledger entry and receipt — it
-        cannot be edited or deleted.
+        Refunds only where Al-Bahr is at fault. One admin proposes; a different approved admin must
+        decide — no single person can approve a refund alone. Approval writes an append-only ledger
+        entry and receipt — it cannot be edited or deleted.
       </p>
       {refunds.map((f) => (
         <div className="capp-doc-row" key={f.id}>
@@ -910,9 +1031,14 @@ export function AdminTripDesk({
           </span>
           {f.status === "proposed" ? (
             <>
+              {f.proposed_by && f.proposed_by === currentAdminId ? (
+                <small className="capp-doc-hint">
+                  You proposed this refund — dual approval means a different admin must decide it.
+                </small>
+              ) : null}
               <button
                 className="capp-btn-primary capp-btn-small"
-                disabled={busy}
+                disabled={busy || (!!f.proposed_by && f.proposed_by === currentAdminId)}
                 onClick={() =>
                   void run(async () => {
                     const { error: err } = await customerDb.rpc("admin_decide_refund", {
@@ -927,7 +1053,7 @@ export function AdminTripDesk({
               </button>
               <button
                 className="capp-btn-outline capp-btn-small"
-                disabled={busy}
+                disabled={busy || (!!f.proposed_by && f.proposed_by === currentAdminId)}
                 onClick={() =>
                   void run(async () => {
                     const { error: err } = await customerDb.rpc("admin_decide_refund", {
@@ -945,6 +1071,19 @@ export function AdminTripDesk({
         </div>
       ))}
       <div className="capp-grid2">
+        <label className="capp-field">
+          <span>Fault side</span>
+          <select
+            className="capp-input"
+            value={refund.fault}
+            onChange={(e) => setRefund({ ...refund, fault: e.target.value })}
+          >
+            <option>Al-Bahr fault</option>
+            <option>Customer side</option>
+            <option>Supplier side</option>
+            <option>Visa refusal</option>
+          </select>
+        </label>
         <label className="capp-field">
           <span>Refund amount (Rs)</span>
           <input
@@ -971,11 +1110,11 @@ export function AdminTripDesk({
             const { error: err } = await customerDb.rpc("admin_propose_refund", {
               p_request_id: request.id,
               p_amount_pkr: Number(refund.amount),
-              p_reason: refund.reason,
+              p_reason: `[Fault: ${refund.fault}] ${refund.reason.trim()}`,
             });
             if (err) throw err;
-            setRefund({ amount: "", reason: "" });
-          }, "Refund proposed. Approve it above to record it.")
+            setRefund({ amount: "", reason: "", fault: "Al-Bahr fault" });
+          }, "Refund proposed. A different approved admin must decide it (dual approval).")
         }
       >
         Propose Refund

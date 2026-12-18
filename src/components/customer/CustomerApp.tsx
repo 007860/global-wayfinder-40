@@ -8,6 +8,7 @@ import {
   Home,
   PlusCircle,
   ClipboardList,
+  Bell,
   UserRound,
   Plane,
   MoonStar,
@@ -19,6 +20,8 @@ import {
   Check,
   BriefcaseBusiness,
   ChevronLeft,
+  ChevronRight,
+  Lock,
   Trash2,
   UserPlus,
   ShieldCheck,
@@ -27,6 +30,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { requestAuthEmail } from "@/lib/auth-email";
 import { useHistoryScreen } from "@/lib/app-history";
+import { clearRecoveryPending } from "@/lib/recovery-pending";
 import destinationsGrid from "@/assets/destinations-grid.jpg";
 import travelIstanbul from "@/assets/travel-istanbul.jpg";
 import { MAKKAH_HD_IMAGE } from "@/lib/makkah-image";
@@ -37,7 +41,6 @@ import {
   STATUS_LABEL,
   TIMELINE,
   timelineIndex,
-  ACCEPTED_STATUSES,
   CONSENT_TEXT,
   formatPKR,
   formatSAR,
@@ -49,6 +52,9 @@ import {
   ensureCustomerProfile,
   fetchMyRequests,
   fetchRequestDetail,
+  fetchDocuments,
+  documentsVerifiedCount,
+  type CustomerDocument,
   type CustomerProfile,
   type CustomerRequest,
   type CustomerQuote,
@@ -60,14 +66,19 @@ import {
 import { advanceForTravellers, ziyaratTotalSar } from "@/lib/customer-spec";
 import { useAppSettings, type AppSettings } from "@/lib/app-settings";
 import "./customer-unified.css";
+import "./customer-demand.css";
 import { DocumentsStep, AdvanceStep } from "@/components/customer/CustomerSteps";
 import { TripGuidanceStep, VisaBalanceVaultStep } from "@/components/customer/CustomerTrip";
-import { FlightDayMode, RemindersSection } from "@/components/customer/CustomerFlightDay";
+import {
+  AlertsScreen,
+  FlightDayMode,
+  RemindersSection,
+} from "@/components/customer/CustomerFlightDay";
 import { UmrahGuide } from "@/components/customer/CustomerUmrahGuide";
 import { SupportChat } from "@/components/customer/CustomerSupport";
 import type { SupportCategory } from "@/lib/customer";
 
-type Tab = "home" | "new" | "requests" | "profile";
+type Tab = "home" | "new" | "requests" | "alerts" | "how" | "profile";
 const SERVICE_ICONS: Record<ServiceType, typeof Plane> = {
   umrah: MoonStar,
   visit_visa: FileCheck2,
@@ -77,6 +88,25 @@ const SERVICE_ICONS: Record<ServiceType, typeof Plane> = {
   study_germany: GraduationCap,
   tour: Map,
   other: Sparkles,
+};
+
+/** Service front-screen copy (one honest line per service, no prices). */
+const SERVICE_FRONT: Record<ServiceType, string> = {
+  umrah:
+    "Makkah and Madinah hotels, Umrah visa, transport and air ticket in one clear package — hotel distance from Haram is written in your quote.",
+  visit_visa:
+    "Tell us the country and travel plan. We check the requirements first, then quote the full visa cost before any document is asked.",
+  air_ticket:
+    "Share your route and dates. You get the exact fare with luggage written clearly, then we issue the ticket after payment.",
+  gamca:
+    "Book your Wafid (GAMCA) medical appointment for Gulf work visas — we arrange the slot and guide you to the centre.",
+  jobs_abroad:
+    "Send your trade and experience. We match overseas job demand and explain the work-visa process and cost in writing first.",
+  study_germany:
+    "University admission and student-visa guidance for Germany — eligibility is checked before any fee is discussed.",
+  tour:
+    "Group, family and corporate holiday tours with hotels, transport and sightseeing planned in one quote.",
+  other: "Tell us what you need and our team will guide you inside this app.",
 };
 
 /** Service photo card: photo + label + clear next step (unified v8).
@@ -161,6 +191,59 @@ function StatusChip({ status }: { status: CustomerRequest["status"] }) {
   return <span className={`capp-chip capp-chip-${tone}`}>{STATUS_LABEL[status]}</span>;
 }
 
+/** Mockup V8 request journey: every step is its own screen. */
+type DetailScreen =
+  | "overview"
+  | "quote"
+  | "confirm"
+  | "documents"
+  | "advance"
+  | "visa"
+  | "balance"
+  | "ready";
+const DETAIL_SCREENS: DetailScreen[] = [
+  "overview",
+  "quote",
+  "confirm",
+  "documents",
+  "advance",
+  "visa",
+  "balance",
+  "ready",
+];
+
+/** One clear next step per request, shown on the My Requests list. */
+function requestNextStep(status: CustomerRequest["status"]): string {
+  switch (status) {
+    case "received":
+    case "under_review":
+      return "Next: your quote is being prepared";
+    case "quoted":
+      return "Next: read and accept your quote";
+    case "accepted":
+    case "documents_pending":
+      return "Next: upload your documents";
+    case "documents_submitted":
+      return "Next: documents checking, then advance";
+    case "advance_pending":
+      return "Next: pay the advance";
+    case "advance_paid":
+      return "Next: visa processing";
+    case "visa_ready":
+      return "Next: pay the remaining balance";
+    case "documents_ready":
+      return "Next: download all documents";
+    case "completed":
+      return "Trip completed";
+    case "declined":
+      return "Quote declined — send a new request any time";
+    case "expired":
+      return "Quote expired — send a new request";
+    case "cancelled":
+      return "Request cancelled";
+  }
+}
+
 function Timeline({ status }: { status: CustomerRequest["status"] }) {
   const idx = timelineIndex(status);
   const doneThrough = status === "advance_paid" ? TIMELINE.length : idx;
@@ -176,7 +259,7 @@ function Timeline({ status }: { status: CustomerRequest["status"] }) {
   );
 }
 
-/* ---------------- OTP entry (pattern from B2B PR #44, English) -------- */
+/* ---------------- OTP entry (mockup V8 frame 4, English) ------------- */
 function OtpForm({
   email,
   type,
@@ -204,11 +287,12 @@ function OtpForm({
   async function verify(e: FormEvent) {
     e.preventDefault();
     if (code.length < 6 || code.length > 8) {
-      setError("Please enter the code from your email.");
+      setError("Please enter the 6–8 digit code from your email.");
       return;
     }
     setBusy(true);
     setError(null);
+    setNotice(null);
     let { data, error: err } = await supabase.auth.verifyOtp({ email, token: code, type });
     if ((err || !data.user) && type === "signup") {
       // Resend-signup codes are magiclink codes (verify type "email").
@@ -216,6 +300,7 @@ function OtpForm({
     }
     if (err || !data.user) {
       setBusy(false);
+      setCode("");
       setError(
         friendlyCustomerError(
           err,
@@ -283,18 +368,34 @@ function OtpForm({
       );
       return;
     }
+    setCode("");
     setCooldown(60);
+    // Neutral wording: never confirm whether the account exists.
     setNotice(
       via === "fallback"
-        ? `A new email was sent to ${email}. Open it and tap the link inside to continue.`
-        : `A new code was sent to ${email}.`,
+        ? `If this email can be used, a new email has been sent to ${email}. Open it and tap the link inside to continue.`
+        : `If this email can be used, a new code has been sent to ${email}.`,
     );
   }
+  const cooldownLabel = `${Math.floor(cooldown / 60)}:${String(cooldown % 60).padStart(2, "0")}`;
   return (
-    <form className="capp-card capp-form" onSubmit={verify}>
-      <h2>Check your email</h2>
+    <form className="capp-card capp-form" onSubmit={verify} noValidate>
+      <button type="button" className="capp-auth-back" onClick={onBack} disabled={busy}>
+        ← Back
+      </button>
+      <h2>{type === "recovery" ? "Enter reset code" : "Enter verification code"}</h2>
       <p className="capp-muted">
-        We sent a code to <strong>{email}</strong>. Enter it below to continue.
+        {type === "recovery" ? (
+          <>
+            If an account exists for <strong>{email}</strong>, we sent a 6–8 digit code to it.
+            Enter it below to set a new password.
+          </>
+        ) : (
+          <>
+            If this email can be registered, we sent a 6–8 digit code to <strong>{email}</strong>.
+            Enter it below to continue. If you already have an account, go back and sign in.
+          </>
+        )}
       </p>
       <label className="capp-field">
         <span>Email code</span>
@@ -303,7 +404,6 @@ function OtpForm({
           inputMode="numeric"
           autoComplete="one-time-code"
           autoFocus
-          required
           maxLength={8}
           value={code}
           placeholder="------"
@@ -313,25 +413,49 @@ function OtpForm({
       {error ? <Alert kind="error">{error}</Alert> : null}
       {notice ? <Alert kind="success">{notice}</Alert> : null}
       <button className="capp-btn-primary" disabled={busy}>
-        {busy ? "Verifying…" : "Verify Code"}
+        {busy ? "Verifying…" : "Verify & Continue"}
       </button>
-      <div className="capp-links">
-        <button type="button" onClick={resend} disabled={busy || cooldown > 0}>
-          {cooldown > 0 ? `Resend code (${cooldown}s)` : "Resend code"}
-        </button>
-        <button type="button" onClick={onBack} disabled={busy}>
-          Back
-        </button>
-      </div>
-      <p className="capp-hint">
-        No code yet? Check your spam or junk folder. If the email contains a link instead of a code,
-        that link also works.
+      <p className="capp-auth-resend">
+        {cooldown > 0 ? (
+          <>
+            Resend code in <strong>{cooldownLabel}</strong>
+          </>
+        ) : (
+          <button type="button" onClick={resend} disabled={busy}>
+            Resend code
+          </button>
+        )}
       </p>
+      <div className="capp-auth-safety">
+        <strong>Stay safe</strong>
+        <span>
+          Al-Bahr staff will never ask for this code on call or chat. Never share it with anyone.
+        </span>
+      </div>
+      <div className="capp-auth-note">
+        <strong>Didn’t get the code?</strong>
+        <span>
+          Check spam / promotions, confirm the email is correct, then resend. Old codes stop
+          working when a new code is sent.
+        </span>
+      </div>
     </form>
   );
 }
 
-/* ---------------- Auth (login / register / recovery) ------------------- */
+/* ---------------- Auth (register / sign-in / forgot / recovery) ------- */
+type AuthMode =
+  | "login"
+  | "register"
+  | "forgot"
+  | "otp-signup"
+  | "otp-recovery"
+  | "link-signup"
+  | "link-recovery"
+  | "set-password";
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 function AuthPanel({
   onDone,
   startAt = "register",
@@ -341,30 +465,76 @@ function AuthPanel({
   startAt?: "register" | "login" | "set-password";
   initialError?: string | null;
 }) {
-  const [mode, setMode] = useState<
-    | "login"
-    | "register"
-    | "otp-signup"
-    | "otp-recovery"
-    | "link-signup"
-    | "link-recovery"
-    | "set-password"
-  >(startAt);
-  // Phone Back steps back through auth screens (register → code →
-  // set password) instead of closing the app.
-  useHistoryScreen("customer-auth", mode, (value) => setMode(value as typeof mode));
+  const [mode, setMode] = useState<AuthMode>(startAt);
+  // Back always returns to the previous auth screen (pichli screen),
+  // never a fixed destination.
+  const [stack, setStack] = useState<AuthMode[]>([]);
   const [form, setForm] = useState({
     full_name: "",
     whatsapp: "",
     city: "",
     email: "",
     password: "",
+    confirm_password: "",
   });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(initialError);
   const [notice, setNotice] = useState<string | null>(null);
+  // Set-password reached via a verified reset code may go back to
+  // sign-in; set-password from an email recovery link may not (the
+  // recovery session must finish here).
+  const [setPasswordCanGoBack, setSetPasswordCanGoBack] = useState(false);
   const set = (k: keyof typeof form) => (e: { target: { value: string } }) =>
     setForm((p) => ({ ...p, [k]: e.target.value }));
+  // Passwords never survive a screen change or a submit attempt.
+  const clearPasswords = useCallback(() => {
+    setForm((p) => ({ ...p, password: "", confirm_password: "" }));
+  }, []);
+  const go = useCallback(
+    (next: AuthMode) => {
+      setStack((s) => [...s, mode]);
+      setMode(next);
+      setError(null);
+      setNotice(null);
+      clearPasswords();
+    },
+    [mode, clearPasswords],
+  );
+  const replace = useCallback(
+    (next: AuthMode) => {
+      setStack([]);
+      setMode(next);
+      setError(null);
+      setNotice(null);
+      clearPasswords();
+    },
+    [clearPasswords],
+  );
+  const back = useCallback(() => {
+    const prev = stack[stack.length - 1];
+    if (!prev) return;
+    setStack((s) => s.slice(0, -1));
+    setMode(prev);
+    setError(null);
+    setNotice(null);
+    clearPasswords();
+  }, [stack, clearPasswords]);
+  // Phone Back steps back through auth screens instead of closing
+  // the app; keep the in-app back stack in sync when it does.
+  useHistoryScreen("customer-auth", mode, (value) => {
+    const next = value as AuthMode;
+    setStack((s) => (s[s.length - 1] === next ? s.slice(0, -1) : s));
+    setMode(next);
+    setError(null);
+    setNotice(null);
+    clearPasswords();
+  });
+  const backButton =
+    stack.length > 0 ? (
+      <button type="button" className="capp-auth-back" onClick={back} disabled={busy}>
+        ← Back
+      </button>
+    ) : null;
 
   const clearPassword = () => setForm((p) => ({ ...p, password: "" }));
 
@@ -385,92 +555,118 @@ function AuthPanel({
 
   async function login(e: FormEvent) {
     e.preventDefault();
+    const email = form.email.trim();
+    if (!EMAIL_RE.test(email)) {
+      setError("Please enter a valid email address.");
+      return;
+    }
+    if (!form.password) {
+      setError("Please enter your password.");
+      return;
+    }
     setBusy(true);
     setError(null);
     setNotice(null);
     const { error: err } = await supabase.auth.signInWithPassword({
-      email: form.email.trim(),
+      email,
       password: form.password,
     });
-    setBusy(false);
-    if (err) {
-      if (/email not confirmed/i.test(err.message)) {
-        const via = await requestAuthEmail({
-          action: "resend-signup",
-          email: form.email.trim(),
-        });
-        const { error: rErr } =
-          via === "fallback"
-            ? await supabase.auth.resend({
-                type: "signup",
-                email: form.email.trim(),
-                options: { emailRedirectTo: `${window.location.origin}/app` },
-              })
-            : { error: via === "rate_limited" ? new Error("rate_limited") : null };
-        if (!rErr) {
-          setMode(via === "fallback" ? "link-signup" : "otp-signup");
-          return;
-        }
-      }
-      setError(friendlyCustomerError(err, "Sign-in failed. Please check your email and password."));
-    } else {
-      clearPassword();
+    clearPasswords();
+    if (!err) {
+      setBusy(false);
+      return;
     }
+    if (/email not confirmed/i.test(err.message)) {
+      const via = await requestAuthEmail({ action: "resend-signup", email });
+      const { error: rErr } =
+        via === "fallback"
+          ? await supabase.auth.resend({
+              type: "signup",
+              email,
+              options: { emailRedirectTo: `${window.location.origin}/app` },
+            })
+          : { error: via === "rate_limited" ? new Error("rate_limited") : null };
+      setBusy(false);
+      if (!rErr) {
+        go(via === "fallback" ? "link-signup" : "otp-signup");
+        return;
+      }
+      setError("Your email is not verified yet, and we could not resend the code. Please wait a minute and sign in again.");
+      return;
+    }
+    setBusy(false);
+    setError(friendlyCustomerError(err, "Sign-in failed. Please check your email and password."));
   }
 
   async function register(e: FormEvent) {
     e.preventDefault();
-    setBusy(true);
-    setError(null);
-    setNotice(null);
+    const email = form.email.trim();
+    if (!form.full_name.trim()) {
+      setError("Please enter your full name.");
+      return;
+    }
+    if (!form.whatsapp.trim()) {
+      setError("Please enter your WhatsApp number.");
+      return;
+    }
+    if (!EMAIL_RE.test(email)) {
+      setError("Please enter a valid email address.");
+      return;
+    }
     if (form.password.length < 8) {
-      setBusy(false);
       setError("Please choose a password of at least 8 characters.");
       return;
     }
+    setBusy(true);
+    setError(null);
+    setNotice(null);
     const metadata = {
       account_type: "customer",
       full_name: form.full_name.trim(),
       whatsapp: form.whatsapp.trim(),
       city: form.city.trim(),
     };
+    const password = form.password;
     const via = await requestAuthEmail({
       action: "signup",
-      email: form.email.trim(),
-      password: form.password,
+      email,
+      password,
       data: metadata,
     });
-    if (via === "resend") {
-      clearPassword();
-      setBusy(false);
-      setMode("otp-signup");
-      return;
-    }
-    if (via === "generic") {
-      // Anti-enumeration answer: either a code was sent for a new
-      // account, or this email already has an account. Stay on the
-      // code screen (never drop into sign-in with the just-typed
-      // password still filled, which read as "incorrect password").
-      clearPassword();
-      setBusy(false);
-      setNotice(
-        "If this email is new, a verification code has been sent to it — enter the code below. If you already have an account with this email, go back to sign in and use your existing password, or tap Forgot password.",
-      );
-      setMode("otp-signup");
-      return;
-    }
+    clearPasswords();
     if (via === "rate_limited") {
       setBusy(false);
       setError("Too many attempts. Please wait a minute and try again.");
       return;
     }
+    // Generic signup: a new email and an already-registered email
+    // land on the exact same neutral code screen — the response
+    // never reveals whether the account already exists.
+    if (via === "resend" || via === "generic") {
+      setBusy(false);
+      go("otp-signup");
+      if (via === "generic") {
+        // Anti-enumeration answer: either a code was sent for a new
+        // account, or this email already has an account.
+        setNotice(
+          "If this email is new, a verification code has been sent to it — enter the code below. If you already have an account with this email, go back to sign in and use your existing password, or tap Forgot password.",
+        );
+      }
+      return;
+    }
     const { data, error: err } = await supabase.auth.signUp({
-      email: form.email.trim(),
-      password: form.password,
+      email,
+      password,
       options: { data: metadata, emailRedirectTo: `${window.location.origin}/app` },
     });
     if (err) {
       setBusy(false);
+      // Duplicate email in the fallback flow gets the same neutral
+      // screen as a fresh signup, not an "already registered" error.
+      if (/already registered|already exists/i.test(err.message)) {
+        go("link-signup");
+        return;
+      }
       setError(
         friendlyCustomerError(err, "Registration failed. Please check your details and try again."),
       );
@@ -490,30 +686,24 @@ function AuthPanel({
       setBusy(false);
       return;
     }
-    if (data.user && (data.user.identities?.length ?? 0) === 0) {
-      clearPassword();
-      setBusy(false);
-      setNotice(
-        "This email is already registered. Please sign in, or use “Forgot password?” on the sign-in screen.",
-      );
-      setMode("login");
-      return;
-    }
     setBusy(false);
-    // Fallback email contains a verification LINK, not a code —
-    // show the link screen so the customer is not left waiting
-    // for a code that will never arrive.
-    setMode("link-signup");
+    // Fresh signup (verification LINK email) and duplicate signup
+    // (identities empty, no email sent) share this neutral screen.
+    go("link-signup");
   }
 
-  async function forgot() {
-    if (!form.email.trim()) {
-      setError("Please enter your email above first, then tap “Forgot password?”.");
+  async function forgot(e: FormEvent) {
+    e.preventDefault();
+    const email = form.email.trim();
+    if (!EMAIL_RE.test(email)) {
+      setError("Please enter a valid email address.");
       return;
     }
     setBusy(true);
     setError(null);
-    const via = await requestAuthEmail({ action: "recovery", email: form.email.trim() });
+    setNotice(null);
+    clearPasswords();
+    const via = await requestAuthEmail({ action: "recovery", email });
     if (via === "rate_limited") {
       setBusy(false);
       setError("Too many codes requested. Please wait a minute and try again.");
@@ -521,18 +711,30 @@ function AuthPanel({
     }
     const { error: err } =
       via === "fallback"
-        ? await supabase.auth.resetPasswordForEmail(form.email.trim(), {
+        ? await supabase.auth.resetPasswordForEmail(email, {
             redirectTo: `${window.location.origin}/app`,
           })
         : { error: null };
     setBusy(false);
-    if (err)
+    if (err) {
       setError(friendlyCustomerError(err, "We could not send the reset email. Please try again."));
-    else setMode(via === "fallback" ? "link-recovery" : "otp-recovery");
+      return;
+    }
+    // Known and unknown emails land on the same neutral screen.
+    go(via === "fallback" ? "link-recovery" : "otp-recovery");
   }
 
   async function setPassword(e: FormEvent) {
     e.preventDefault();
+    if (form.password.length < 8) {
+      setError("Please choose a password of at least 8 characters.");
+      return;
+    }
+    if (form.password !== form.confirm_password) {
+      setError("Both passwords do not match. Please type the same password twice.");
+      clearPasswords();
+      return;
+    }
     setBusy(true);
     setError(null);
     const { data: sessionData } = await supabase.auth.getSession();
@@ -542,11 +744,13 @@ function AuthPanel({
       return;
     }
     const { error: err } = await supabase.auth.updateUser({ password: form.password });
+    clearPasswords();
     setBusy(false);
-    if (err)
+    if (err) {
       setError(friendlyCustomerError(err, "Password could not be changed. Please try again."));
-    else {
+    } else {
       window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+      clearRecoveryPending();
       setNotice("Your password has been changed.");
       onDone();
     }
@@ -556,12 +760,23 @@ function AuthPanel({
     const recovery = mode === "link-recovery";
     return (
       <div className="capp-card capp-form">
+        {backButton}
         <h2>Check your email</h2>
         <p className="capp-muted">
-          We sent an email to <strong>{form.email.trim()}</strong>. Open it and tap the{" "}
-          {recovery ? "password reset" : "verification"} link inside to{" "}
-          {recovery ? "set a new password" : "finish creating your account"}. The link works once
-          and expires after a short time.
+          {recovery ? (
+            <>
+              If an account exists for <strong>{form.email.trim()}</strong>, we sent an email to
+              it. Open it and tap the password reset link inside to set a new password. The link
+              works once and expires after a short time.
+            </>
+          ) : (
+            <>
+              If this email can be registered, we sent an email to{" "}
+              <strong>{form.email.trim()}</strong>. Open it and tap the verification link inside
+              to finish creating your account. The link works once and expires after a short
+              time. If you already have an account, go back and sign in.
+            </>
+          )}
         </p>
         {error ? <Alert kind="error">{error}</Alert> : null}
         {notice ? <Alert kind="success">{notice}</Alert> : null}
@@ -591,17 +806,15 @@ function AuthPanel({
                     "We could not resend the email. Please wait and try again.",
                   ),
                 );
-              else setNotice(`A new link was sent to ${form.email.trim()}.`);
+              else
+                setNotice(
+                  `If this email can be used, a new link has been sent to ${form.email.trim()}.`,
+                );
             })();
           }}
         >
           {busy ? "Sending…" : "Resend email link"}
         </button>
-        <div className="capp-links">
-          <button type="button" onClick={() => setMode("login")} disabled={busy}>
-            Back to sign in
-          </button>
-        </div>
         <p className="capp-hint">No email yet? Check your spam or junk folder.</p>
       </div>
     );
@@ -613,11 +826,7 @@ function AuthPanel({
         type="signup"
         initialNotice={notice}
         onVerified={(u) => afterAuth(u)}
-        onBack={() => {
-          clearPassword();
-          setNotice(null);
-          setMode("login");
-        }}
+        onBack={back}
       />
     );
   if (mode === "otp-recovery")
@@ -625,38 +834,102 @@ function AuthPanel({
       <OtpForm
         email={form.email.trim()}
         type="recovery"
-        onVerified={() => { clearPassword(); setMode("set-password"); }}
-        onBack={() => setMode("login")}
+        onVerified={() => {
+          setSetPasswordCanGoBack(true);
+          replace("set-password");
+        }}
+        onBack={back}
       />
     );
   if (mode === "set-password")
     return (
-      <form className="capp-card capp-form" onSubmit={setPassword}>
+      <form className="capp-card capp-form" onSubmit={setPassword} noValidate>
+        {setPasswordCanGoBack ? (
+          <button
+            type="button"
+            className="capp-auth-back"
+            disabled={busy}
+            onClick={() => replace("login")}
+          >
+            ← Back to sign in
+          </button>
+        ) : null}
         <h2>Set a new password</h2>
+        <p className="capp-muted">Choose a new password for your account.</p>
         <label className="capp-field">
           <span>New password</span>
           <input
             className="capp-input"
             type="password"
             autoComplete="new-password"
-            required
-            minLength={8}
             value={form.password}
             onChange={set("password")}
             placeholder="At least 8 characters"
+          />
+        </label>
+        <label className="capp-field">
+          <span>Confirm new password</span>
+          <input
+            className="capp-input"
+            type="password"
+            autoComplete="new-password"
+            value={form.confirm_password}
+            onChange={set("confirm_password")}
+            placeholder="Type the same password again"
           />
         </label>
         {error ? <Alert kind="error">{error}</Alert> : null}
         <button className="capp-btn-primary" disabled={busy}>
           {busy ? "Saving…" : "Save New Password"}
         </button>
+        <p className="capp-hint">
+          <ShieldCheck size={14} /> We never ask for your password on WhatsApp or by phone.
+        </p>
+      </form>
+    );
+  if (mode === "forgot")
+    return (
+      <form className="capp-card capp-form" onSubmit={forgot} noValidate>
+        {backButton}
+        <h2>Forgot password?</h2>
+        <p className="capp-muted">Enter your email. We will send you a reset code.</p>
+        <label className="capp-field">
+          <span>Email address</span>
+          <input
+            className="capp-input"
+            type="email"
+            inputMode="email"
+            maxLength={320}
+            autoComplete="email"
+            value={form.email}
+            onChange={set("email")}
+            placeholder="you@example.com"
+          />
+        </label>
+        {error ? <Alert kind="error">{error}</Alert> : null}
+        {notice ? <Alert kind="success">{notice}</Alert> : null}
+        <button className="capp-btn-primary" disabled={busy}>
+          {busy ? "Please wait…" : "Send Reset Code"}
+        </button>
+        <div className="capp-auth-safety">
+          <strong>Stay safe</strong>
+          <span>
+            Al-Bahr staff will never ask for this code on call or chat. Never share it with
+            anyone.
+          </span>
+        </div>
       </form>
     );
 
   const isRegister = mode === "register";
   return (
-    <form className="capp-card capp-form" onSubmit={isRegister ? register : login}>
-      <h2>{isRegister ? "Create your account" : "Welcome back"}</h2>
+    <form
+      className="capp-card capp-form"
+      onSubmit={isRegister ? register : login}
+      noValidate
+    >
+      {backButton}
+      <h2>{isRegister ? "Create your account" : "Sign in"}</h2>
       <p className="capp-muted">
         {isRegister
           ? "One account for your requests, quotes and trip documents."
@@ -668,7 +941,6 @@ function AuthPanel({
             <span>Full name</span>
             <input
               className="capp-input"
-              required
               maxLength={200}
               autoComplete="name"
               value={form.full_name}
@@ -681,7 +953,6 @@ function AuthPanel({
               <span>WhatsApp number</span>
               <input
                 className="capp-input"
-                required
                 maxLength={30}
                 inputMode="tel"
                 autoComplete="tel"
@@ -711,7 +982,7 @@ function AuthPanel({
           id={isRegister ? "customer-register-email" : "customer-login-email"}
           name={isRegister ? "customer-register-email" : "customer-login-email"}
           type="email"
-          required
+          inputMode="email"
           maxLength={320}
           autoComplete="email"
           value={form.email}
@@ -726,7 +997,6 @@ function AuthPanel({
           id={isRegister ? "customer-register-password" : "customer-login-password"}
           name={isRegister ? "customer-register-password" : "customer-login-password"}
           type="password"
-          required
           autoComplete={isRegister ? "new-password" : "current-password"}
           value={form.password}
           onChange={set("password")}
@@ -740,7 +1010,7 @@ function AuthPanel({
       </button>
       <div className="capp-links">
         {!isRegister ? (
-          <button type="button" onClick={forgot} disabled={busy}>
+          <button type="button" onClick={() => go("forgot")} disabled={busy}>
             Forgot password?
           </button>
         ) : (
@@ -748,25 +1018,41 @@ function AuthPanel({
         )}
         <button
           type="button"
-          onClick={() => {
-            clearPassword();
-            setNotice(null);
-            setMode(isRegister ? "login" : "register");
-            setError(null);
-          }}
+          onClick={() => go(isRegister ? "login" : "register")}
+          disabled={busy}
         >
           {isRegister ? "Already have an account? Sign in" : "New here? Create account"}
         </button>
       </div>
+      {!isRegister ? (
+        <div className="capp-auth-note">
+          <strong>Al-Bahr team?</strong>
+          <span>
+            Sign in with your company email. The app will recognize your admin account and open
+            Admin Home automatically.
+          </span>
+        </div>
+      ) : null}
       <p className="capp-hint">
         <ShieldCheck size={14} /> Email verification keeps your requests private. We never ask for
         your password on WhatsApp or by phone.
+      </p>
+      <p className="capp-auth-terms">
+        By continuing you agree to our <a href="/privacy">Privacy Policy</a>.
       </p>
     </form>
   );
 }
 
 /* ---------------- Demand form (no documents) --------------------------- */
+/* New Request (mockup V8): three separate screens, one step each —
+   1 Service (+ Ziyarat for Umrah), 2 Trip details, 3 Travellers.
+   Each screen fits the phone without page scroll: the step content
+   flexes, Back/Continue stay pinned at the bottom of the screen, and
+   only the travellers list scrolls inside itself when it grows.
+   Styles: ./customer-demand.css (scoped .capp-demand-* only). */
+const DEMAND_STEPS = ["Service", "Trip details", "Travellers"] as const;
+
 function DemandForm({
   initialService = "umrah",
   settings,
@@ -796,8 +1082,33 @@ function DemandForm({
     if (next >= 1 && next <= 3) setStep(next);
   });
 
+  const serviceLabel = SERVICES.find((s) => s.value === service)?.label ?? service;
+  const ziyaratOn = service === "umrah" && addZiyarat;
+
+  function goTo(next: number) {
+    setError(null);
+    setStep(next);
+  }
+
+  /** Step 2 -> 3, with the date/budget checks shown on this screen. */
+  function continueFromTrip() {
+    if (travelDate && returnDate && returnDate < travelDate) {
+      setError("Return date cannot be before the travel date.");
+      return;
+    }
+    if (budget && (Number.isNaN(Number(budget)) || Number(budget) < 0)) {
+      setError("Please write a valid budget, or leave it blank.");
+      return;
+    }
+    goTo(3);
+  }
+
   async function submit(e: FormEvent) {
     e.preventDefault();
+    // Enter inside a step 1/2 field must move forward, never send the
+    // request early (the traveller names are not filled yet).
+    if (step === 1) return goTo(2);
+    if (step === 2) return continueFromTrip();
     setBusy(true);
     setError(null);
     const clean = travellers.map((t) => ({ full_name: t.full_name.trim(), relation: t.relation }));
@@ -814,7 +1125,6 @@ function DemandForm({
     // Ziyarat choice rides the existing RPC payload: structured keys in
     // p_details (read back by ziyaratChoice()) plus a plain line in
     // p_notes so the team sees it even without opening the details.
-    const ziyaratOn = service === "umrah" && addZiyarat;
     const ziyaratSar = settings.ziyaratSarPerPerson;
     const ziyaratTotal = ziyaratOn ? ziyaratTotalSar(clean.length, ziyaratSar) : 0;
     const ziyaratNote =
@@ -856,206 +1166,268 @@ function DemandForm({
   }
 
   return (
-    <form className="capp-form" onSubmit={submit}>
-      <Steps current={step - 1} />
-      {step === 1 ? (<>
-      <h2 className="capp-h2">What do you need?</h2>
-      <div className="capp-service-grid" role="radiogroup" aria-label="Service">
-        {SERVICES.map((svc) => (
-          <ServiceCard
-            key={svc.value}
-            service={svc}
-            compact
-            selected={service === svc.value}
-            onClick={() => setService(svc.value)}
-          />
-        ))}
-      </div>
-      {service === "umrah" ? (
-        <div className="capp-ziyarat">
-          <label>
-            <input
-              type="checkbox"
-              checked={addZiyarat}
-              onChange={(e) => setAddZiyarat(e.target.checked)}
-            />
-            <span>
-              <span className="capp-ziyarat-title">
-                Add Ziyarat — {formatSAR(settings.ziyaratSarPerPerson)} per person
-              </span>
-              <span className="capp-ziyarat-sub">
-                Optional guided Ziyarat in Makkah and Madinah. Air ticket is included in the Umrah
-                package. The Ziyarat amount is added to your quote total in SAR and is payable with
-                the balance, not the advance.
-              </span>
-            </span>
-          </label>
-          {addZiyarat ? (
-            <p className="capp-ziyarat-total">
-              <span>
-                Ziyarat total ({formatSAR(settings.ziyaratSarPerPerson)} x {travellers.length}{" "}
-                traveller{travellers.length > 1 ? "s" : ""})
-              </span>
-              <strong>
-                +{formatSAR(ziyaratTotalSar(travellers.length, settings.ziyaratSarPerPerson))}
-              </strong>
-            </p>
-          ) : null}
-        </div>
-      ) : null}
-      <button type="button" className="capp-btn-primary" onClick={() => setStep(2)}>Continue</button>
-      </>) : null}
-      {step === 2 ? (<>
-      <h2 className="capp-h2">Your trip details</h2>
-      <div className="capp-card capp-form">
-        <label className="capp-field">
-          <span>{SERVICE_FIELDS[service].destinationLabel}</span>
-          <input
-            className="capp-input"
-            maxLength={200}
-            value={destination}
-            onChange={(e) => setDestination(e.target.value)}
-            placeholder={SERVICE_FIELDS[service].destinationPlaceholder}
-          />
-        </label>
-        {SERVICE_FIELDS[service].fields.map((f) => (
-          <label className="capp-field" key={f.key}>
-            <span>{f.label}</span>
-            <input
-              className="capp-input"
-              maxLength={200}
-              value={details[f.key] ?? ""}
-              onChange={(e) => setDetails((p) => ({ ...p, [f.key]: e.target.value }))}
-              placeholder={f.placeholder}
-            />
-          </label>
-        ))}
-        <div className="capp-grid2">
-          <label className="capp-field">
-            <span>Travel date</span>
-            <input
-              className="capp-input"
-              type="date"
-              value={travelDate}
-              onChange={(e) => setTravelDate(e.target.value)}
-            />
-          </label>
-          <label className="capp-field">
-            <span>Return date</span>
-            <input
-              className="capp-input"
-              type="date"
-              value={returnDate}
-              onChange={(e) => setReturnDate(e.target.value)}
-            />
-          </label>
-        </div>
-        <label className="capp-field">
-          <span>Your budget (Rs, optional)</span>
-          <input
-            className="capp-input"
-            type="number"
-            min={0}
-            inputMode="numeric"
-            value={budget}
-            onChange={(e) => setBudget(e.target.value)}
-            placeholder="e.g. 350000"
-          />
-        </label>
-        <label className="capp-field">
-          <span>Notes for our team</span>
-          <textarea
-            className="capp-input"
-            rows={3}
-            maxLength={2000}
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            placeholder="Hotel distance, room sharing, anything important…"
-          />
-        </label>
+    <form className="capp-form capp-demand" onSubmit={submit} noValidate>
+      <div className="capp-demand-head">
+        <p className="capp-eyebrow">
+          New Request · Step {step} of 3
+        </p>
+        <ol className="capp-demand-progress" aria-label="New request steps">
+          {DEMAND_STEPS.map((label, i) => (
+            <li
+              key={label}
+              className={i + 1 < step ? "done" : i + 1 === step ? "now" : ""}
+              aria-current={i + 1 === step ? "step" : undefined}
+            >
+              <span aria-hidden="true" />
+              {label}
+            </li>
+          ))}
+        </ol>
       </div>
 
-      <div className="capp-grid2">
-        <button type="button" className="capp-btn-outline" onClick={() => setStep(1)}>Back</button>
-        <button type="button" className="capp-btn-primary" onClick={() => setStep(3)}>Continue</button>
-      </div>
-      </>) : null}
-      {step === 3 ? (<>
-      <h2 className="capp-h2">Who is travelling?</h2>
-      <p className="capp-muted">
-        Names and relation only. <strong>No documents are needed now</strong> — we ask for documents
-        only after you accept our quote.
-      </p>
-      {travellers.map((t, i) => (
-        <div className="capp-card capp-traveller" key={i}>
-          <label className="capp-field">
-            <span>Traveller {i + 1} full name</span>
-            <input
-              className="capp-input"
-              required
-              maxLength={200}
-              value={t.full_name}
-              onChange={(e) =>
-                setTravellers((p) =>
-                  p.map((x, j) => (j === i ? { ...x, full_name: e.target.value } : x)),
-                )
-              }
-              placeholder="Full name"
-            />
-          </label>
-          <label className="capp-field">
-            <span>Relation</span>
-            <select
-              className="capp-input"
-              value={t.relation}
-              onChange={(e) =>
-                setTravellers((p) =>
-                  p.map((x, j) => (j === i ? { ...x, relation: e.target.value as Relation } : x)),
-                )
-              }
-            >
-              <option value="self">Myself</option>
-              <option value="spouse">Spouse</option>
-              <option value="child">Child</option>
-              <option value="parent">Parent</option>
-              <option value="sibling">Brother / Sister</option>
-              <option value="other">Other</option>
-            </select>
-          </label>
-          {travellers.length > 1 ? (
+      {step === 1 ? (
+        <section className="capp-demand-screen" aria-label="Choose a service">
+          <h2 className="capp-h2">What do you need?</h2>
+          <div
+            className="capp-service-grid capp-demand-services"
+            role="radiogroup"
+            aria-label="Service"
+          >
+            {SERVICES.map((svc) => (
+              <ServiceCard
+                key={svc.value}
+                service={svc}
+                compact
+                selected={service === svc.value}
+                onClick={() => setService(svc.value)}
+              />
+            ))}
+          </div>
+          {service === "umrah" ? (
+            <div className="capp-ziyarat capp-demand-ziyarat">
+              <label>
+                <input
+                  type="checkbox"
+                  checked={addZiyarat}
+                  onChange={(e) => setAddZiyarat(e.target.checked)}
+                />
+                <span>
+                  <span className="capp-ziyarat-title">
+                    Add Ziyarat — {formatSAR(settings.ziyaratSarPerPerson)} per person
+                  </span>
+                  <span className="capp-ziyarat-sub">
+                    Guided Ziyarat in Makkah &amp; Madinah. Air ticket is included in the Umrah
+                    package; Ziyarat is added to the quote and payable with the balance.
+                  </span>
+                </span>
+              </label>
+              {addZiyarat ? (
+                <p className="capp-ziyarat-total">
+                  <span>
+                    Ziyarat total ({formatSAR(settings.ziyaratSarPerPerson)} x {travellers.length}{" "}
+                    traveller{travellers.length > 1 ? "s" : ""})
+                  </span>
+                  <strong>
+                    +{formatSAR(ziyaratTotalSar(travellers.length, settings.ziyaratSarPerPerson))}
+                  </strong>
+                </p>
+              ) : null}
+            </div>
+          ) : (
+            <p className="capp-demand-note">
+              No documents and no payment now — first we send you a clear quote in this app.
+            </p>
+          )}
+        </section>
+      ) : null}
+
+      {step === 2 ? (
+        <section className="capp-demand-screen" aria-label="Trip details">
+          <h2 className="capp-h2">Your trip details</h2>
+          <p className="capp-demand-summary">
+            {serviceLabel}
+            {ziyaratOn ? " · Ziyarat added" : ""}
+          </p>
+          <div className="capp-card capp-form capp-demand-card">
+            <label className="capp-field">
+              <span>{SERVICE_FIELDS[service].destinationLabel}</span>
+              <input
+                className="capp-input"
+                maxLength={200}
+                value={destination}
+                onChange={(e) => setDestination(e.target.value)}
+                placeholder={SERVICE_FIELDS[service].destinationPlaceholder}
+              />
+            </label>
+            <div className="capp-demand-fields">
+              {SERVICE_FIELDS[service].fields.map((f) => (
+                <label className="capp-field" key={f.key}>
+                  <span>{f.label}</span>
+                  <input
+                    className="capp-input"
+                    maxLength={200}
+                    value={details[f.key] ?? ""}
+                    onChange={(e) => setDetails((p) => ({ ...p, [f.key]: e.target.value }))}
+                    placeholder={f.placeholder}
+                  />
+                </label>
+              ))}
+            </div>
+            <div className="capp-grid2">
+              <label className="capp-field">
+                <span>Travel date</span>
+                <input
+                  className="capp-input"
+                  type="date"
+                  value={travelDate}
+                  onChange={(e) => setTravelDate(e.target.value)}
+                />
+              </label>
+              <label className="capp-field">
+                <span>Return date</span>
+                <input
+                  className="capp-input"
+                  type="date"
+                  min={travelDate || undefined}
+                  value={returnDate}
+                  onChange={(e) => setReturnDate(e.target.value)}
+                />
+              </label>
+            </div>
+            <label className="capp-field">
+              <span>Your budget (Rs, optional)</span>
+              <input
+                className="capp-input"
+                type="number"
+                min={0}
+                inputMode="numeric"
+                value={budget}
+                onChange={(e) => setBudget(e.target.value)}
+                placeholder="e.g. 350000"
+              />
+            </label>
+            <label className="capp-field capp-demand-notes">
+              <span>Notes for our team</span>
+              <textarea
+                className="capp-input"
+                rows={2}
+                maxLength={2000}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="Hotel distance, room sharing, anything important…"
+              />
+            </label>
+          </div>
+        </section>
+      ) : null}
+
+      {step === 3 ? (
+        <section className="capp-demand-screen" aria-label="Travellers">
+          <h2 className="capp-h2">Who is travelling?</h2>
+          <p className="capp-demand-summary">
+            {serviceLabel}
+            {destination.trim() ? ` · ${destination.trim()}` : ""}
+            {ziyaratOn ? " · Ziyarat added" : ""}
+          </p>
+          <p className="capp-muted capp-demand-note">
+            Names and relation only. <strong>No documents are needed now</strong> — we ask for
+            documents only after you accept our quote.
+          </p>
+          <div className="capp-demand-travellers">
+            {travellers.map((t, i) => (
+              <div className="capp-card capp-demand-traveller" key={i}>
+                <span className="capp-demand-traveller-num" aria-hidden="true">
+                  {i + 1}
+                </span>
+                <input
+                  className="capp-input"
+                  aria-label={`Traveller ${i + 1} full name`}
+                  maxLength={200}
+                  value={t.full_name}
+                  onChange={(e) =>
+                    setTravellers((p) =>
+                      p.map((x, j) => (j === i ? { ...x, full_name: e.target.value } : x)),
+                    )
+                  }
+                  placeholder={`Traveller ${i + 1} full name`}
+                />
+                <select
+                  className="capp-input capp-demand-relation"
+                  aria-label={`Traveller ${i + 1} relation`}
+                  value={t.relation}
+                  onChange={(e) =>
+                    setTravellers((p) =>
+                      p.map((x, j) =>
+                        j === i ? { ...x, relation: e.target.value as Relation } : x,
+                      ),
+                    )
+                  }
+                >
+                  <option value="self">Myself</option>
+                  <option value="spouse">Spouse</option>
+                  <option value="child">Child</option>
+                  <option value="parent">Parent</option>
+                  <option value="sibling">Brother / Sister</option>
+                  <option value="other">Other</option>
+                </select>
+                {travellers.length > 1 ? (
+                  <button
+                    type="button"
+                    className="capp-demand-remove"
+                    aria-label={`Remove traveller ${i + 1}`}
+                    onClick={() => setTravellers((p) => p.filter((_, j) => j !== i))}
+                  >
+                    <Trash2 size={17} />
+                  </button>
+                ) : null}
+              </div>
+            ))}
+          </div>
+          {travellers.length < 50 ? (
             <button
               type="button"
-              className="capp-remove"
-              aria-label={`Remove traveller ${i + 1}`}
-              onClick={() => setTravellers((p) => p.filter((_, j) => j !== i))}
+              className="capp-btn-outline capp-demand-add"
+              onClick={() => setTravellers((p) => [...p, { full_name: "", relation: "other" }])}
             >
-              <Trash2 size={16} /> Remove
+              <UserPlus size={18} /> Add Family Member
             </button>
           ) : null}
-        </div>
-      ))}
-      {travellers.length < 50 ? (
-        <button
-          type="button"
-          className="capp-btn-outline"
-          onClick={() => setTravellers((p) => [...p, { full_name: "", relation: "other" }])}
-        >
-          <UserPlus size={18} /> Add Family Member
-        </button>
+          <p className="capp-hint capp-demand-advance">
+            Advance after quote acceptance is{" "}
+            {formatPKR(advanceForTravellers(travellers.length, settings.advancePerPersonPkr))} (
+            {formatPKR(settings.advancePerPersonPkr)} per traveller). No payment is taken in this
+            step.
+          </p>
+        </section>
       ) : null}
-      <p className="capp-hint">
-        Advance after quote acceptance is{" "}
-        {formatPKR(advanceForTravellers(travellers.length, settings.advancePerPersonPkr))} (
-        {formatPKR(settings.advancePerPersonPkr)} per traveller). No payment is taken in this step.
-      </p>
+
       {error ? <Alert kind="error">{error}</Alert> : null}
-      <div className="capp-grid2">
-        <button type="button" className="capp-btn-outline" onClick={() => setStep(2)}>Back</button>
-        <button className="capp-btn-primary" disabled={busy}>
-          {busy ? "Sending…" : "Send Request"}
-        </button>
+
+      <div className={`capp-demand-actions${step === 1 ? " capp-demand-actions-single" : ""}`}>
+        {step > 1 ? (
+          <button
+            type="button"
+            className="capp-btn-outline"
+            disabled={busy}
+            onClick={() => goTo(step - 1)}
+          >
+            Back
+          </button>
+        ) : null}
+        {step === 1 ? (
+          <button type="button" className="capp-btn-primary" onClick={() => goTo(2)}>
+            Continue
+          </button>
+        ) : step === 2 ? (
+          <button type="button" className="capp-btn-primary" onClick={continueFromTrip}>
+            Continue
+          </button>
+        ) : (
+          <button className="capp-btn-primary" disabled={busy}>
+            {busy ? "Sending…" : "Send Request"}
+          </button>
+        )}
       </div>
-      </>) : null}
     </form>
   );
 }
@@ -1067,12 +1439,21 @@ function QuoteView({
   lines,
   settings,
   onChanged,
+  mode = "quote",
+  onConfirm,
+  onBackToQuote,
+  onAccepted,
 }: {
   request: CustomerRequest;
   quote: CustomerQuote;
   lines: QuoteLine[];
   settings: AppSettings;
   onChanged: () => void;
+  /** Mockup V8: quote and confirm/terms are separate screens. */
+  mode?: "quote" | "confirm";
+  onConfirm?: () => void;
+  onBackToQuote?: () => void;
+  onAccepted?: () => void;
 }) {
   const [ticks, setTicks] = useState({ refund: false, visa: false, privacy: false });
   const [busy, setBusy] = useState(false);
@@ -1102,6 +1483,7 @@ function QuoteView({
       return;
     }
     onChanged();
+    onAccepted?.();
   }
   async function decline() {
     setBusy(true);
@@ -1113,6 +1495,113 @@ function QuoteView({
       return;
     }
     onChanged();
+  }
+
+  if (mode === "confirm") {
+    return (
+      <section className="capp-card capp-form" aria-label="Confirm your quote">
+        <span className="capp-eyebrow">Step 2 of 7 · Confirm</span>
+        <h2 className="capp-h2">Before you accept</h2>
+        <p className="capp-muted">Please read carefully.</p>
+        <div className="capp-totals">
+          <p>
+            <span>Total</span>
+            <strong>
+              {formatPKR(quote.total_pkr)}
+              {ziyarat.selected ? (
+                <span className="capp-sar"> + {formatSAR(ziyarat.totalSar)}</span>
+              ) : null}
+            </strong>
+          </p>
+          <p>
+            <span>
+              Advance ({formatPKR(advancePerPerson)} x {request.travellers_count})
+            </span>
+            <strong>{formatPKR(quote.advance_pkr)}</strong>
+          </p>
+          <p>
+            <span>Balance after visa is shown</span>
+            <strong>
+              {formatPKR(quote.balance_pkr)}
+              {ziyarat.selected ? (
+                <span className="capp-sar"> + {formatSAR(ziyarat.totalSar)}</span>
+              ) : null}
+            </strong>
+          </p>
+        </div>
+        <ul className="capp-check-list">
+          <li>
+            <Check size={16} /> Every charge, hotel name, night and room type in your quote is
+            written on the quote screen.
+          </li>
+          <li>
+            <Check size={16} /> Documents are asked only after you accept — then the advance
+            confirms your booking.
+          </li>
+          <li>
+            <Check size={16} /> Balance is paid after your visa is issued and shown in the app.
+          </li>
+          <li>
+            <Check size={16} /> Cancellation and refund terms below are part of this quote.
+          </li>
+        </ul>
+        <div className="capp-terms">
+          <strong>Refund terms — only where Al-Bahr is at fault</strong>
+          <p>{settings.refundPolicyText}</p>
+        </div>
+        {quote.status === "accepted" ? (
+          <>
+            <Alert kind="success">Quote accepted. Next step: upload your documents.</Alert>
+            {onAccepted ? (
+              <button type="button" className="capp-btn-primary" onClick={onAccepted}>
+                Continue to Documents
+              </button>
+            ) : null}
+          </>
+        ) : quote.status === "sent" && !expired ? (
+          <>
+            <fieldset className="capp-consent">
+              <legend>I have read and accept the quote and terms</legend>
+              {(
+                [
+                  ["refund", `Refund policy: ${settings.refundPolicyText}`],
+                  ["visa", CONSENT_TEXT.visa],
+                  ["privacy", CONSENT_TEXT.privacy],
+                ] as const
+              ).map(([key, text]) => (
+                <label key={key}>
+                  <input
+                    type="checkbox"
+                    checked={ticks[key]}
+                    onChange={(e) => setTicks((p) => ({ ...p, [key]: e.target.checked }))}
+                  />
+                  <span>{text}</span>
+                </label>
+              ))}
+            </fieldset>
+            {error ? <Alert kind="error">{error}</Alert> : null}
+            <button
+              className="capp-btn-primary"
+              disabled={busy || !(ticks.refund && ticks.visa && ticks.privacy)}
+              onClick={accept}
+            >
+              {busy ? "Please wait…" : "Confirm & Continue to Documents"}
+            </button>
+          </>
+        ) : (
+          <Alert kind="info">
+            {expired
+              ? "This quote has expired. Please send a new request for a fresh quote."
+              : "This quote is no longer open. Send a new request any time."}
+          </Alert>
+        )}
+        {onBackToQuote ? (
+          <button type="button" className="capp-btn-outline" onClick={onBackToQuote}>
+            Go Back to Quote
+          </button>
+        ) : null}
+      </section>
+    );
   }
 
   return (
@@ -1227,15 +1716,17 @@ function QuoteView({
           . Reference <strong>{request.reference}</strong> — keep it for payment.
         </p>
 
-        <div className="capp-terms">
-          <strong>Refund terms — only where Al-Bahr is at fault</strong>
-          <p>{settings.refundPolicyText}</p>
-        </div>
-
         {quote.status === "accepted" ? (
-          <Alert kind="success">
-            Quote accepted. Next steps are below: upload documents, then pay the advance.
-          </Alert>
+          <>
+            <Alert kind="success">
+              Quote accepted. Next step: upload your documents, then pay the advance.
+            </Alert>
+            {onAccepted ? (
+              <button type="button" className="capp-btn-primary" onClick={onAccepted}>
+                Continue to Documents
+              </button>
+            ) : null}
+          </>
         ) : null}
         {quote.status === "declined" ? (
           <Alert kind="info">You declined this quote. Send a new request any time.</Alert>
@@ -1248,32 +1739,14 @@ function QuoteView({
 
         {quote.status === "sent" && !expired ? (
           <>
-            <fieldset className="capp-consent">
-              <legend>Before you accept, please confirm</legend>
-              {(
-                [
-                  ["refund", `Refund policy: ${settings.refundPolicyText}`],
-                  ["visa", CONSENT_TEXT.visa],
-                  ["privacy", CONSENT_TEXT.privacy],
-                ] as const
-              ).map(([key, text]) => (
-                <label key={key}>
-                  <input
-                    type="checkbox"
-                    checked={ticks[key]}
-                    onChange={(e) => setTicks((p) => ({ ...p, [key]: e.target.checked }))}
-                  />
-                  <span>{text}</span>
-                </label>
-              ))}
-            </fieldset>
             {error ? <Alert kind="error">{error}</Alert> : null}
             <button
+              type="button"
               className="capp-btn-primary"
-              disabled={busy || !(ticks.refund && ticks.visa && ticks.privacy)}
-              onClick={accept}
+              disabled={busy}
+              onClick={() => onConfirm?.()}
             >
-              {busy ? "Please wait…" : "Accept Quote"}
+              Accept Quote
             </button>
             <button className="capp-btn-ghost" disabled={busy} onClick={decline}>
               Decline this quote
@@ -1288,49 +1761,334 @@ function QuoteView({
 }
 
 /* ---------------- Request detail --------------------------------------- */
+/**
+ * Mockup V8: My Requests -> Request Detail (overview with the full
+ * roadmap) -> one separate screen per step: quote, confirm, documents,
+ * advance, visa, balance, documents ready. Every step screen has a
+ * working Back to the roadmap; the shell mirrors the screen into
+ * browser history so the phone Back button walks the same path.
+ */
 function RequestDetail({
   request,
   userId,
   settings,
+  screen,
+  onScreenChange,
   onBack,
   onChanged,
 }: {
   request: CustomerRequest;
   userId: string;
   settings: AppSettings;
+  screen: DetailScreen;
+  onScreenChange: (screen: DetailScreen) => void;
   onBack: () => void;
   onChanged: () => void;
 }) {
   const [travellers, setTravellers] = useState<RequestTraveller[]>([]);
+  const [docs, setDocs] = useState<CustomerDocument[]>([]);
   const [quotes, setQuotes] = useState<CustomerQuote[]>([]);
   const [lines, setLines] = useState<QuoteLine[]>([]);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [helpCategory, setHelpCategory] = useState<SupportCategory>("general");
-  // Mockup V8: every step is its own screen (quote, documents,
-  // advance, visa, trip, support) — never one long page.
-  const [section, setSection] = useState<
-    "overview" | "quote" | "documents" | "advance" | "visa" | "trip" | "support"
-  >("overview");
-  useHistoryScreen("customer-request-section", section, (value) =>
-    setSection(value as typeof section),
-  );
+  // Mockup V8: every step is its own screen via the shell-level
+  // `screen` prop (quote..ready) — never one long page.
   const load = useCallback(async () => {
     try {
       const d = await fetchRequestDetail(request.id);
       setTravellers(d.travellers);
+      setDocs(await fetchDocuments(request.id).catch(() => []));
       setQuotes(d.quotes);
       setLines(d.lines);
     } catch (e) {
       setError(friendlyCustomerError(e, "Details could not be loaded."));
+    } finally {
+      setLoading(false);
     }
   }, [request.id]);
   useEffect(() => {
     void load();
   }, [load]);
   const latest = quotes.find((q) => q.status !== "superseded") ?? quotes[0];
+  const accepted = latest?.status === "accepted";
+  const quoteOpen = latest?.status === "sent" && new Date(latest.valid_until) > new Date();
+  const status = request.status;
+  const closed = ["declined", "expired", "cancelled"].includes(status);
+  // A cancelled request keeps its quote readable but locks every later step.
+  const journeyOpen = accepted && status !== "cancelled";
+  // QA gate: advance opens only after every document is verified
+  // (or the advance was already paid under the earlier flow).
+  const docGate = documentsVerifiedCount(request.service_type, travellers, docs);
+  const advanceAlreadyPaid = [
+    "advance_paid",
+    "visa_ready",
+    "documents_ready",
+    "completed",
+  ].includes(status);
+  const advanceOpen = journeyOpen && (docGate.allVerified || advanceAlreadyPaid);
 
+  type StepState = "done" | "now" | "locked";
+  const steps: {
+    key: Exclude<DetailScreen, "overview">;
+    title: string;
+    note: string;
+    state: StepState;
+  }[] = [
+    {
+      key: "quote",
+      title: "Your Quote",
+      note: !latest
+        ? "Our team is preparing your quote"
+        : accepted
+          ? "Quote accepted"
+          : quoteOpen
+            ? "Read your quote and accept it"
+            : "This quote is closed",
+      state: accepted ? "done" : "now",
+    },
+    {
+      key: "confirm",
+      title: "Confirm & Terms",
+      note: accepted
+        ? "Terms accepted"
+        : quoteOpen
+          ? "Read the terms, then confirm"
+          : "Opens after your quote arrives",
+      state: accepted ? "done" : quoteOpen ? "now" : "locked",
+    },
+    {
+      key: "documents",
+      title: "Upload Documents",
+      note: !journeyOpen
+        ? "Only after you accept the quote"
+        : ["accepted", "documents_pending"].includes(status)
+          ? "Passport, CNIC and photo for every traveller"
+          : docGate.allVerified
+            ? "All documents verified"
+            : status === "documents_submitted"
+              ? `Documents sent — our team is checking (${docGate.verified} of ${docGate.required} verified)`
+              : "Documents received",
+      state: !journeyOpen
+        ? "locked"
+        : docGate.allVerified || advanceAlreadyPaid
+          ? "done"
+          : "now",
+    },
+    {
+      key: "advance",
+      title: "Pay Advance",
+      note: !journeyOpen
+        ? "After documents, to confirm your booking"
+        : advanceAlreadyPaid
+          ? "Advance verified"
+          : !docGate.allVerified
+            ? `Opens after document verification (${docGate.verified} of ${docGate.required} verified)`
+            : "Documents verified — pay the advance to confirm your booking",
+      state: !advanceOpen ? "locked" : advanceAlreadyPaid ? "done" : "now",
+    },
+    {
+      key: "visa",
+      title: "Your Visa",
+      note:
+        status === "advance_paid"
+          ? "Visa processing — masked proof appears here"
+          : ["visa_ready", "documents_ready", "completed"].includes(status)
+            ? "Visa issued — masked proof"
+            : "Starts after the advance is verified",
+      state: !journeyOpen
+        ? "locked"
+        : status === "advance_paid"
+          ? "now"
+          : ["visa_ready", "documents_ready", "completed"].includes(status)
+            ? "done"
+            : "locked",
+    },
+    {
+      key: "balance",
+      title: "Pay Balance",
+      note:
+        status === "visa_ready"
+          ? "Balance due after your visa is shown"
+          : ["documents_ready", "completed"].includes(status)
+            ? "Balance paid"
+            : "After your visa is issued",
+      state: !journeyOpen
+        ? "locked"
+        : status === "visa_ready"
+          ? "now"
+          : ["documents_ready", "completed"].includes(status)
+            ? "done"
+            : "locked",
+    },
+    {
+      key: "ready",
+      title: "All Documents Ready",
+      note: ["documents_ready", "completed"].includes(status)
+        ? "Visa, ticket and vouchers — download here"
+        : "Full documents unlock after the balance",
+      state: !journeyOpen
+        ? "locked"
+        : status === "completed"
+          ? "done"
+          : status === "documents_ready"
+            ? "now"
+            : "locked",
+    },
+  ];
+  const currentStep = steps.find((st) => st.state === "now") ?? steps[steps.length - 1];
+  const stepIndex = steps.findIndex((st) => st.key === screen);
+  const activeStep = stepIndex >= 0 ? steps[stepIndex] : null;
+
+  function refresh() {
+    void load();
+    onChanged();
+  }
+
+  /* ---- One step screen (quote / confirm / documents / advance /
+         visa / balance / documents ready) ---- */
+  if (screen !== "overview" && activeStep) {
+    const locked = activeStep.state === "locked";
+    return (
+      <div className="capp-form">
+        <button className="capp-back" onClick={() => onScreenChange("overview")}>
+          <ChevronLeft size={18} /> Request Steps
+        </button>
+        <p className="capp-eyebrow">
+          {request.reference} · Step {stepIndex + 1} of 7
+        </p>
+        {error ? <Alert kind="error">{error}</Alert> : null}
+        {loading ? (
+          <p className="capp-muted capp-center">Loading…</p>
+        ) : locked ? (
+          <section className="capp-card capp-form">
+            <h2 className="capp-h2">{activeStep.title}</h2>
+            <p className="capp-muted">
+              <Lock size={15} /> {activeStep.note}. Please complete the earlier step first — nothing
+              is due here yet.
+            </p>
+            <button
+              type="button"
+              className="capp-btn-primary"
+              onClick={() => onScreenChange(currentStep.key)}
+            >
+              Go to {currentStep.title}
+            </button>
+            <button
+              type="button"
+              className="capp-btn-outline"
+              onClick={() => onScreenChange("overview")}
+            >
+              Back to Request Steps
+            </button>
+          </section>
+        ) : screen === "quote" ? (
+          latest ? (
+            <>
+              <h2 className="capp-h2">{accepted ? "Your quote" : "Your quote is ready"}</h2>
+              <QuoteView
+                request={request}
+                quote={latest}
+                settings={settings}
+                lines={lines.filter((l) => l.quote_id === latest.id)}
+                mode="quote"
+                onConfirm={() => onScreenChange("confirm")}
+                onAccepted={() => onScreenChange("documents")}
+                onChanged={refresh}
+              />
+            </>
+          ) : (
+            <section className="capp-card capp-form">
+              <span className="capp-eyebrow">Step 1 of 7 · Quote</span>
+              <h2 className="capp-h2">Request received</h2>
+              <p className="capp-muted">
+                Request <strong>{request.reference}</strong> is with our team. Your quote is being
+                prepared and will appear here — no documents and no payment are needed yet.
+              </p>
+              <p className="capp-hint">
+                You will see the quote in this app as soon as it is ready.
+              </p>
+            </section>
+          )
+        ) : screen === "confirm" && latest ? (
+          <QuoteView
+            request={request}
+            quote={latest}
+            settings={settings}
+            lines={lines.filter((l) => l.quote_id === latest.id)}
+            mode="confirm"
+            onBackToQuote={() => onScreenChange("quote")}
+            onAccepted={() => onScreenChange("documents")}
+            onChanged={refresh}
+          />
+        ) : screen === "documents" && accepted ? (
+          <DocumentsStep
+            request={request}
+            travellers={travellers}
+            userId={userId}
+            onChanged={onChanged}
+            onContinue={() => onScreenChange("advance")}
+          />
+        ) : screen === "advance" && accepted && latest ? (
+          <AdvanceStep
+            request={request}
+            quote={latest}
+            travellers={travellers}
+            onChanged={refresh}
+            onContinue={() => onScreenChange("visa")}
+          />
+        ) : (screen === "visa" || screen === "balance" || screen === "ready") &&
+          accepted &&
+          latest ? (
+          <>
+            <VisaBalanceVaultStep
+              request={request}
+              quote={latest}
+              travellers={travellers}
+              onChanged={refresh}
+              screen={screen}
+              onContinue={() => onScreenChange(screen === "visa" ? "balance" : "ready")}
+            />
+            {screen === "ready" ? (
+              <>
+                <TripGuidanceStep request={request} />
+                <RemindersSection request={request} />
+                <FlightDayMode
+                  request={request}
+                  onHelp={(category) => {
+                    setHelpCategory(category);
+                    onScreenChange("overview");
+                    window.requestAnimationFrame(() =>
+                      document
+                        .getElementById("capp-support")
+                        ?.scrollIntoView({ behavior: "smooth", block: "start" }),
+                    );
+                  }}
+                />
+                {request.service_type === "umrah" ? <UmrahGuide /> : null}
+              </>
+            ) : null}
+          </>
+        ) : (
+          <section className="capp-card capp-form">
+            <h2 className="capp-h2">{activeStep.title}</h2>
+            <p className="capp-muted">{activeStep.note}.</p>
+            <button
+              type="button"
+              className="capp-btn-outline"
+              onClick={() => onScreenChange("overview")}
+            >
+              Back to Request Steps
+            </button>
+          </section>
+        )}
+      </div>
+    );
+  }
+
+  /* ---- Request Detail overview: summary + roadmap of step screens ---- */
   return (
-    <div className="capp-form capp-scrollpane">
+    <div className="capp-form">
       <button className="capp-back" onClick={onBack}>
         <ChevronLeft size={18} /> My Requests
       </button>
@@ -1374,123 +2132,73 @@ function RequestDetail({
             </span>
           ))}
         </div>
-        {request.status === "received" ? (
+        {status === "received" || status === "under_review" ? (
           <p className="capp-hint">
-            We have received your request. Our team is preparing your quote — it will appear here.
+            We have received your request. Our team is preparing your quote — it will appear on the
+            Quote step.
           </p>
         ) : null}
-        {request.status === "under_review" ? (
+        {closed ? (
           <p className="capp-hint">
-            Our team is checking hotels and flights for you. Your quote will appear here.
+            {requestNextStep(status)}. You can open the quote step to see the details.
           </p>
         ) : null}
       </div>
       {error ? <Alert kind="error">{error}</Alert> : null}
-      {section === "overview" ? (
-        <div className="capp-card capp-form">
-          <h2 className="capp-h2">Your journey steps</h2>
-          {(
-            [
-              ["quote", "Quote", latest ? "See total, advance and balance" : "Waiting for your quote"],
-              ["documents", "Documents", "Upload and check each document"],
-              ["advance", "Advance Payment", "Reference, receipt and remaining amount"],
-              ["visa", "Visa & Balance", "Masked preview, then full eVisa PDF"],
-              ["trip", "Trip & Flight Day", "Reminders, guidance and Umrah guide"],
-              ["support", "Support", "Message our team inside the app"],
-            ] as const
-          ).map(([key, title, sub]) => (
-            <button
-              key={key}
-              type="button"
-              className="capp-request-row capp-card"
-              onClick={() => setSection(key)}
-            >
-              <span>
-                <strong>{title}</strong>
-                <small>{sub}</small>
-              </span>
-              <ChevronLeft size={18} style={{ transform: "rotate(180deg)" }} />
-            </button>
-          ))}
-        </div>
-      ) : (
-        <button className="capp-back" onClick={() => setSection("overview")}>
-          <ChevronLeft size={18} /> Journey steps
+      {!closed ? (
+        <button
+          type="button"
+          className="capp-btn-primary"
+          onClick={() => onScreenChange(currentStep.key)}
+        >
+          Continue: {currentStep.title}
         </button>
-      )}
-      {section === "quote" && latest ? (
-        <QuoteView
-          request={request}
-          quote={latest}
-          settings={settings}
-          lines={lines.filter((l) => l.quote_id === latest.id)}
-          onChanged={() => {
-            void load();
-            onChanged();
-          }}
-        />
-      ) : section === "quote" ? (
-        <div className="capp-card">
-          <h2 className="capp-h2">Quote</h2>
-          <p className="capp-hint">Our team is preparing your quote. It will appear on this screen — total, advance and balance, all clear.</p>
-        </div>
       ) : null}
-      {section !== "overview" && section !== "quote" && section !== "support" &&
-      !(ACCEPTED_STATUSES.includes(request.status) && latest?.status === "accepted") ? (
-        <div className="capp-card">
-          <h2 className="capp-h2">This step comes after your quote</h2>
-          <p className="capp-hint">First see and accept your quote. Then documents, advance, visa and trip steps open here, one screen at a time.</p>
-          <button type="button" className="capp-btn-primary capp-btn-link" onClick={() => setSection("quote")}>
-            See Quote
-          </button>
-        </div>
-      ) : null}
-      {ACCEPTED_STATUSES.includes(request.status) && latest?.status === "accepted" ? (
-        <>
-          {section === "documents" ? (
-          <DocumentsStep
-            request={request}
-            travellers={travellers}
-            userId={userId}
-            onChanged={onChanged}
-          />
-          ) : null}
-          {section === "advance" ? (
-            <AdvanceStep request={request} quote={latest} onChanged={onChanged} />
-          ) : null}
-          {section === "visa" ? (
-          <VisaBalanceVaultStep
-            request={request}
-            quote={latest}
-            travellers={travellers}
-            onChanged={onChanged}
-          />
-          ) : null}
-          {section === "trip" ? (
-            <>
-          <TripGuidanceStep request={request} />
-          <RemindersSection request={request} />
-          <FlightDayMode
-            request={request}
-            onHelp={(category) => {
-              setHelpCategory(category);
-              setSection("support");
-            }}
-          />
-          {request.service_type === "umrah" ? <UmrahGuide /> : null}
-            </>
-          ) : null}
-        </>
-      ) : null}
-      {section === "support" ? (
-        <SupportChat request={request} initialCategory={helpCategory} />
-      ) : null}
+      <section className="capp-card capp-form" aria-label="Request steps">
+        <h2 className="capp-h2">Your journey, step by step</h2>
+        <ol className="capp-step-list">
+          {steps.map((st, i) => (
+            <li key={st.key}>
+              <button
+                type="button"
+                className={`capp-step-row capp-step-${st.state}`}
+                disabled={st.state === "locked"}
+                aria-current={st.state === "now" ? "step" : undefined}
+                onClick={() => onScreenChange(st.key)}
+              >
+                <span className="capp-step-dot" aria-hidden="true">
+                  {st.state === "done" ? (
+                    <Check size={15} />
+                  ) : st.state === "locked" ? (
+                    <Lock size={14} />
+                  ) : (
+                    i + 1
+                  )}
+                </span>
+                <span className="capp-step-main">
+                  <strong>{st.title}</strong>
+                  <small>{st.note}</small>
+                </span>
+                {st.state === "done" ? (
+                  <span className="capp-chip capp-chip-green">Done</span>
+                ) : st.state === "now" ? (
+                  <span className="capp-chip capp-chip-gold">Now</span>
+                ) : (
+                  <span className="capp-chip capp-chip-gold">Locked</span>
+                )}
+                {st.state !== "locked" ? <ChevronRight size={18} aria-hidden="true" /> : null}
+              </button>
+            </li>
+          ))}
+        </ol>
+      </section>
+      <SupportChat request={request} initialCategory={helpCategory} />
     </div>
   );
 }
 
 /* ---------------- Shell ------------------------------------------------- */
-export function CustomerApp() {
+export function CustomerApp({ onBack }: { onBack?: () => void } = {}) {
   const settings = useAppSettings();
   const [user, setUser] = useState<User | null>(null);
   const [demandService, setDemandService] = useState<ServiceType>("umrah");
@@ -1500,6 +2208,7 @@ export function CustomerApp() {
   const [tab, setTab] = useState<Tab>("home");
   const [requests, setRequests] = useState<CustomerRequest[]>([]);
   const [selected, setSelected] = useState<CustomerRequest | null>(null);
+  const [detailScreen, setDetailScreen] = useState<DetailScreen>("overview");
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showGuide, setShowGuide] = useState(false);
@@ -1611,10 +2320,10 @@ export function CustomerApp() {
       : servicePage
         ? `home:service-${servicePage}`
       : selected
-        ? `requests:${selected.id}`
+        ? `requests:${selected.id}:${detailScreen}`
         : tab;
   useHistoryScreen("customer", historyValue, (value) => {
-    const [nextTab, detail] = value.split(":", 2);
+    const [nextTab, detail, step] = value.split(":");
     setShowGuide(value === "home:guide");
     setShowHow(value === "home:how");
     setServicePage(
@@ -1628,21 +2337,38 @@ export function CustomerApp() {
         ? (requestsRef.current.find((r) => r.id === detail) ?? null)
         : null,
     );
+    setDetailScreen(
+      step && DETAIL_SCREENS.includes(step as DetailScreen) ? (step as DetailScreen) : "overview",
+    );
   });
 
   function go(next: Tab) {
     setTab(next);
     setSelected(null);
+    setDetailScreen("overview");
     setNotice(null);
     setShowGuide(false);
     setShowHow(false);
     setServicePage(null);
   }
 
+  function openRequest(r: CustomerRequest) {
+    setTab("requests");
+    setSelected(r);
+    setDetailScreen("overview");
+    setShowGuide(false);
+    setShowHow(false);
+  }
+
   return (
     <div className="capp-shell">
       <header className="capp-hero" style={heroStyle}>
         <div className="capp-hero-inner">
+          {onBack && !authLoading && !user && !recoveryMode ? (
+            <button type="button" className="capp-auth-exit" onClick={onBack}>
+              ← Back
+            </button>
+          ) : null}
           <img src="/logo.png" alt="Al-Bahr Horizon Travels" className="capp-logo" />
           <h1>
             {signedInCustomer && profile
@@ -1668,11 +2394,18 @@ export function CustomerApp() {
             <h2>This is a partner account</h2>
             <p className="capp-muted">
               This email belongs to a B2B partner or admin account, so it cannot be used in the
-              customer app. Please use a different email here, or continue to the Partner Portal.
+              customer app. Please use a different email here, or go back and choose “I am a B2B
+              Agent”.
             </p>
-            <a className="capp-btn-primary capp-btn-link" href="/b2b">
-              Go to Partner Portal
-            </a>
+            {onBack ? (
+              <button className="capp-btn-primary capp-btn-link" onClick={onBack}>
+                ← Back — choose “I am a B2B Agent”
+              </button>
+            ) : (
+              <a className="capp-btn-primary capp-btn-link" href="/b2b">
+                Go to Partner Portal
+              </a>
+            )}
             <button className="capp-btn-ghost" onClick={() => void supabase.auth.signOut()}>
               Sign out
             </button>
@@ -1683,6 +2416,7 @@ export function CustomerApp() {
           <AuthPanel
             startAt="set-password"
             onDone={() => {
+              clearRecoveryPending();
               setRecoveryMode(false);
               setNotice("Your password has been changed.");
               void loadAccount(user);
@@ -1749,11 +2483,17 @@ export function CustomerApp() {
                   <span className="capp-eyebrow">SERVICE</span>
                   <h2 className="capp-h2">{svc.label}</h2>
                   <p className="capp-note">{svc.hint}</p>
+                  <p className="capp-muted">{SERVICE_FRONT[svc.value]}</p>
                   <ol className="capp-how">
-                    <li><strong>Send your request</strong> — no documents are required at this stage.</li>
+                    <li><strong>Send your request</strong> — no documents and no payment at this stage.</li>
                     <li><strong>Receive a clear quote</strong> — total, advance and balance in this app.</li>
-                    <li><strong>Documents later</strong> — only after you accept the quote.</li>
+                    <li><strong>Accept, then documents</strong> — upload only after you accept the quote.</li>
+                    <li><strong>Advance after verification</strong> — pay only when our team verifies your documents.</li>
                   </ol>
+                  <p className="capp-hint">
+                    <ShieldCheck size={14} /> Everything stays inside this app — quote, documents,
+                    payments and updates. Never pay a personal number.
+                  </p>
                   <button
                     className="capp-btn-primary"
                     onClick={() => {
@@ -1778,15 +2518,34 @@ export function CustomerApp() {
             >
               {signedInCustomer ? "Start a New Request" : "Create Account & Start"}
             </button>
-            <div className="capp-service-grid">
-              {SERVICES.map((svc) => (
-                <ServiceCard
-                  key={svc.value}
-                  service={svc}
-                  onClick={() => setServicePage(svc.value)}
-                />
-              ))}
-            </div>
+            {/* Home services: the 7 mockup services as list rows,
+                Umrah first and highlighted. "Other" stays in the
+                New Request form picker only. */}
+            <section className="capp-card capp-form" aria-label="Our services">
+              <h2 className="capp-h2">Our services</h2>
+              <div className="capp-service-rows">
+                {SERVICES.filter((svc) => svc.value !== "other").map((svc) => {
+                  const Icon = SERVICE_ICONS[svc.value];
+                  return (
+                    <button
+                      key={svc.value}
+                      type="button"
+                      className={`capp-service-row${svc.value === "umrah" ? " capp-service-row-featured" : ""}`}
+                      onClick={() => setServicePage(svc.value)}
+                    >
+                      <span className="capp-service-row-icon" aria-hidden="true">
+                        <Icon size={22} />
+                      </span>
+                      <span className="capp-service-row-copy">
+                        <strong>{svc.label}</strong>
+                        <small>{svc.hint}</small>
+                      </span>
+                      <ChevronRight size={20} aria-hidden="true" />
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
             <div className="capp-grid2">
               <button className="capp-btn-outline" onClick={() => setShowGuide(true)}>Umrah Guide</button>
               <button className="capp-btn-outline" onClick={() => setShowHow(true)}>How It Works</button>
@@ -1799,20 +2558,17 @@ export function CustomerApp() {
                     See all
                   </button>
                 </div>
-                <button
-                  className="capp-request-row"
-                  onClick={() => {
-                    setTab("requests");
-                    setSelected(requests[0]);
-                  }}
-                >
+                <button className="capp-request-row" onClick={() => openRequest(requests[0])}>
                   <span>
                     <strong>{requests[0].reference}</strong>
                     <small>
                       {SERVICES.find((s) => s.value === requests[0].service_type)?.label}
                     </small>
                   </span>
-                  <StatusChip status={requests[0].status} />
+                  <span className="capp-request-side">
+                    <StatusChip status={requests[0].status} />
+                    <ChevronRight size={18} aria-hidden="true" />
+                  </span>
                 </button>
               </section>
             ) : null}
@@ -1830,8 +2586,7 @@ export function CustomerApp() {
                   `Request received. Your reference is ${r.reference}. Our team will send your quote here.`,
                 );
                 void refreshRequests();
-                setTab("requests");
-                setSelected(r);
+                openRequest(r);
               }}
             />
           ) : (
@@ -1852,15 +2607,25 @@ export function CustomerApp() {
             />
           ) : selected ? (
             <RequestDetail
+              key={selected.id}
               request={selected}
               userId={user?.id ?? ""}
               settings={settings}
-              onBack={() => setSelected(null)}
+              screen={detailScreen}
+              onScreenChange={setDetailScreen}
+              onBack={() => {
+                setSelected(null);
+                setDetailScreen("overview");
+              }}
               onChanged={() => void refreshRequests()}
             />
           ) : (
-            <div className="capp-form capp-scrollpane">
+            <div className="capp-form">
               <h2 className="capp-h2">My Requests</h2>
+              <p className="capp-muted">
+                Tap a request to see its journey — quote, documents, advance, visa, balance and
+                documents, one step at a time.
+              </p>
               {requests.length === 0 ? (
                 <div className="capp-card capp-center">
                   <p className="capp-muted">
@@ -1875,7 +2640,7 @@ export function CustomerApp() {
                   <button
                     key={r.id}
                     className="capp-card capp-request-row"
-                    onClick={() => setSelected(r)}
+                    onClick={() => openRequest(r)}
                   >
                     <span>
                       <strong>{r.reference}</strong>
@@ -1883,9 +2648,14 @@ export function CustomerApp() {
                         {SERVICES.find((s) => s.value === r.service_type)?.label}
                         {r.destination ? ` · ${r.destination}` : ""} · {r.travellers_count}{" "}
                         traveller{r.travellers_count > 1 ? "s" : ""}
+                        {r.travel_date ? ` · Travel ${r.travel_date}` : ""}
                       </small>
+                      <small className="capp-request-next">{requestNextStep(r.status)}</small>
                     </span>
-                    <StatusChip status={r.status} />
+                    <span className="capp-request-side">
+                      <StatusChip status={r.status} />
+                      <ChevronRight size={18} aria-hidden="true" />
+                    </span>
                   </button>
                 ))
               )}
@@ -1896,22 +2666,149 @@ export function CustomerApp() {
           )
         ) : null}
 
+        {!authLoading && !recoveryMode && !isPartner && user && tab === "alerts" ? (
+          signedInCustomer ? (
+            <AlertsScreen
+              requests={requests}
+              onOpenRequest={(r) => {
+                setTab("requests");
+                setSelected(r);
+              }}
+            />
+          ) : (
+            <AuthPanel
+              onDone={() => {
+                if (user) void loadAccount(user);
+              }}
+            />
+          )
+        ) : null}
+
+        {!authLoading && !recoveryMode && !isPartner && user && tab === "how" ? (
+          <div className="capp-form">
+            <button className="capp-back" onClick={() => go("home")}>
+              <ChevronLeft size={18} /> Home
+            </button>
+            <div>
+              <span className="capp-eyebrow">How It Works</span>
+              <h2 className="capp-h2">From request to return — inside this app</h2>
+              <p className="capp-note">
+                No documents and no payment to start. Every step, price and document stays here —
+                nothing is sent to WhatsApp.
+              </p>
+            </div>
+            <section className="capp-card capp-form">
+              <ol className="capp-how">
+                <li>
+                  <strong>Send your request</strong> — just your plan: service, month, days and
+                  travellers. No passport or CNIC at this stage.
+                </li>
+                <li>
+                  <strong>Receive a clear quote</strong> — every item priced separately, hotel
+                  distance included, advance and balance clear from the first day.
+                </li>
+                <li>
+                  <strong>Accept, then upload documents</strong> — each document has its own
+                  status: pending, uploaded, verified, or rejected with a reason.
+                </li>
+                <li>
+                  <strong>Pay the advance</strong> — {formatPKR(settings.advancePerPersonPkr)} per
+                  traveller to the company account shown in the app, with your payment reference.
+                  Never pay a personal number.
+                </li>
+                <li>
+                  <strong>Visa, then balance</strong> — a masked eVisa preview first; after the
+                  balance, the full visa PDF and all travel documents unlock.
+                </li>
+                <li>
+                  <strong>Reminders and packing</strong> — alerts 7, 3 and 1 day before, plus a
+                  packing checklist you tick off.
+                </li>
+                <li>
+                  <strong>Flight Day Mode</strong> — opens on your flight day: countdown, airport
+                  steps, driver, hotel and help, until you return home.
+                </li>
+                <li>
+                  <strong>Umrah Guide</strong> — Ihram to Halq, duas with meaning, and Tawaf and
+                  Sa'i counters, free inside the app.
+                </li>
+              </ol>
+              <button
+                className="capp-btn-primary"
+                onClick={() => go(signedInCustomer ? "new" : "profile")}
+              >
+                {signedInCustomer ? "Start a New Request" : "Create Account & Start"}
+              </button>
+              <button className="capp-btn-outline" onClick={() => go("alerts")}>
+                See My Alerts
+              </button>
+            </section>
+          </div>
+        ) : null}
+
         {!authLoading && !recoveryMode && !isPartner && user && tab === "profile" ? (
           signedInCustomer && profile ? (
-            <div className="capp-card capp-form">
-              <h2>My Profile</h2>
-              <p className="capp-note">
-                <strong>{profile.full_name}</strong>
-              </p>
-              <p className="capp-note">{profile.email ?? user?.email}</p>
-              {profile.whatsapp ? <p className="capp-note">WhatsApp: {profile.whatsapp}</p> : null}
-              {profile.city ? <p className="capp-note">City: {profile.city}</p> : null}
-              <button className="capp-btn-outline" onClick={() => go("requests")}>
-                My Requests
-              </button>
-              <button className="capp-btn-ghost" onClick={() => void supabase.auth.signOut()}>
-                <LogOut size={16} /> Sign out
-              </button>
+            <div className="capp-form">
+              <section className="capp-card capp-form" aria-label="My profile">
+                <span className="capp-eyebrow">Profile</span>
+                <div className="capp-profile-head">
+                  <span className="capp-profile-avatar" aria-hidden="true">
+                    {profile.full_name
+                      .split(" ")
+                      .filter(Boolean)
+                      .slice(0, 2)
+                      .map((part) => part[0]?.toUpperCase())
+                      .join("") || "A"}
+                  </span>
+                  <span>
+                    <h2>{profile.full_name}</h2>
+                    <p className="capp-note">{profile.email ?? user?.email}</p>
+                  </span>
+                </div>
+                <div className="capp-line">
+                  <span>Account</span>
+                  <strong>Customer</strong>
+                </div>
+                {profile.whatsapp ? (
+                  <div className="capp-line">
+                    <span>WhatsApp</span>
+                    <strong>{profile.whatsapp}</strong>
+                  </div>
+                ) : null}
+                {profile.city ? (
+                  <div className="capp-line">
+                    <span>City</span>
+                    <strong>{profile.city}</strong>
+                  </div>
+                ) : null}
+                <div className="capp-line">
+                  <span>My requests</span>
+                  <strong>{requests.length}</strong>
+                </div>
+              </section>
+              <section className="capp-card capp-form" aria-label="Profile shortcuts">
+                <button className="capp-btn-outline" onClick={() => go("requests")}>
+                  My Requests
+                </button>
+                <button className="capp-btn-outline" onClick={() => go("alerts")}>
+                  <Bell size={16} /> Alerts &amp; Reminders
+                </button>
+                <button
+                  className="capp-btn-outline"
+                  onClick={() => {
+                    setShowGuide(true);
+                    go("home");
+                  }}
+                >
+                  <MoonStar size={16} /> Umrah Guide
+                </button>
+                <button className="capp-btn-outline" onClick={() => go("how")}>
+                  How It Works
+                </button>
+                <button className="capp-btn-ghost" onClick={() => void supabase.auth.signOut()}>
+                  <LogOut size={16} /> Sign out
+                </button>
+              </section>
             </div>
           ) : user && !profile ? (
             <div className="capp-card capp-form">
@@ -1957,6 +2854,7 @@ export function CustomerApp() {
               ["home", Home, "Home"],
               ["new", PlusCircle, "New Request"],
               ["requests", ClipboardList, "My Requests"],
+              ["alerts", Bell, "Alerts"],
               ["profile", UserRound, "Profile"],
             ] as const
           ).map(([value, Icon, label]) => (

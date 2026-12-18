@@ -22,6 +22,7 @@ export const Route = createFileRoute("/app")({
     links: [
       { rel: "canonical", href: `${SITE_URL}/app` },
       { rel: "preload", as: "image", href: MAKKAH_HD_IMAGE },
+      { rel: "preload", as: "image", href: "/logo.png" },
     ],
   }),
   // UnifiedApp renders the Makkah splash screen on the server and the

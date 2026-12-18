@@ -1,0 +1,321 @@
+/* New Request steps (mockup V8) — DemandForm only.
+   Scoped .capp-demand-* under .capp-shell; no other screen is touched.
+   Every step is its own screen that fits the phone: content flexes to
+   the available height, Back/Continue stay pinned at the bottom of the
+   form (above the in-flow bottom bar, never overlaying it), and only
+   the travellers list scrolls inside itself when it grows. */
+
+.capp-shell .capp-demand {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow: hidden;
+}
+
+/* ---- Step header: "Step x of 3" + labelled progress segments ---- */
+.capp-shell .capp-demand-head {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.capp-shell .capp-demand-progress {
+  display: flex;
+  gap: 6px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.capp-shell .capp-demand-progress li {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #7a8aa0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.capp-shell .capp-demand-progress li span {
+  height: 5px;
+  border-radius: 999px;
+  background: #dbe7f5;
+}
+.capp-shell .capp-demand-progress li.now {
+  color: #0b2545;
+}
+.capp-shell .capp-demand-progress li.now span {
+  background: linear-gradient(90deg, #c79a2e, #e8c15a);
+}
+.capp-shell .capp-demand-progress li.done {
+  color: #116b36;
+}
+.capp-shell .capp-demand-progress li.done span {
+  background: #1faa55;
+}
+
+/* ---- One step = one screen ---- */
+.capp-shell .capp-demand-screen {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow: hidden;
+}
+.capp-shell .capp-demand-screen .capp-h2 {
+  flex: none;
+  margin: 0;
+}
+.capp-shell .capp-demand-summary {
+  flex: none;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: #7a5b00;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.capp-shell .capp-demand-note {
+  flex: none;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: #5a6b82;
+}
+
+/* ---- Step 1: service picker + Ziyarat ----
+   8 services: Umrah wide on top, three pairs, Other wide at the end.
+   Rows share the leftover height equally, so the grid always fits
+   without scrolling and no card text is pushed over another card. */
+.capp-shell .capp-demand-services {
+  flex: 1;
+  min-height: 0;
+  grid-template-rows: 1.3fr 1fr 1fr 1fr 0.85fr;
+}
+.capp-shell .capp-demand-services .capp-service:last-child {
+  grid-column: span 2;
+}
+.capp-shell .capp-demand-services .capp-service {
+  position: relative;
+  min-height: 0;
+  height: 100%;
+}
+.capp-shell .capp-demand-services .capp-service-photo-img,
+.capp-shell .capp-demand-services .capp-service-iconhead {
+  flex: 1;
+  min-height: 14px;
+  height: auto;
+}
+.capp-shell .capp-demand-services .capp-service-body {
+  flex: none;
+  min-width: 0;
+  padding: 5px 10px 6px;
+  line-height: 1.2;
+}
+.capp-shell .capp-demand-services .capp-service-body > span:first-child,
+.capp-shell .capp-demand-services .capp-service-body small {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.capp-shell .capp-demand-services .capp-service.selected::after {
+  content: "✓";
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #e8c15a;
+  color: #231a02;
+  font-size: 13px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 8px rgba(11, 37, 69, 0.35);
+}
+.capp-shell .capp-demand-ziyarat {
+  flex: none;
+  padding: 10px 12px;
+}
+.capp-shell .capp-demand-ziyarat .capp-ziyarat-title {
+  font-size: 15px;
+}
+.capp-shell .capp-demand-ziyarat .capp-ziyarat-total {
+  margin: 0;
+}
+
+/* ---- Step 2: trip details ---- */
+.capp-shell .capp-demand-card {
+  flex: 1;
+  min-height: 0;
+  gap: 8px;
+  padding: 12px;
+  overflow: hidden;
+}
+.capp-shell .capp-demand-card .capp-field {
+  flex: none;
+  gap: 3px;
+  font-size: 12.5px;
+}
+.capp-shell .capp-demand-card .capp-field > span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.capp-shell .capp-demand-card .capp-input {
+  min-height: 42px;
+  padding: 8px 11px;
+  min-width: 0;
+}
+.capp-shell .capp-demand-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.capp-shell .capp-demand-fields .capp-field {
+  min-width: 0;
+}
+/* A lone third field (Study in Germany) takes the full row. */
+.capp-shell .capp-demand-fields .capp-field:last-child:nth-child(odd) {
+  grid-column: span 2;
+}
+.capp-shell .capp-demand-card .capp-grid2 {
+  gap: 8px;
+}
+.capp-shell .capp-demand-card .capp-grid2 .capp-field {
+  min-width: 0;
+}
+.capp-shell .capp-demand-notes {
+  flex: 1 !important;
+  min-height: 0;
+}
+.capp-shell .capp-demand-notes textarea.capp-input {
+  flex: 1;
+  min-height: 42px;
+  resize: none;
+}
+
+/* ---- Step 3: travellers ----
+   The list is the only scrolling part, and only inside itself. */
+.capp-shell .capp-demand-travellers {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-right: 2px;
+}
+.capp-shell .capp-demand-traveller {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+}
+.capp-shell .capp-demand-traveller-num {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #fbf0cd;
+  color: #7a5b00;
+  font-size: 13px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.capp-shell .capp-demand-traveller .capp-input {
+  min-height: 44px;
+  padding: 8px 10px;
+  min-width: 0;
+}
+.capp-shell .capp-demand-traveller > input.capp-input {
+  flex: 1.5;
+}
+.capp-shell .capp-demand-relation {
+  flex: 1;
+}
+.capp-shell .capp-demand-remove {
+  flex: none;
+  width: 40px;
+  height: 44px;
+  border: 0;
+  border-radius: 12px;
+  background: #fdecea;
+  color: #9c2418;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.capp-shell .capp-demand-add {
+  flex: none;
+  min-height: 46px;
+}
+.capp-shell .capp-demand-advance {
+  flex: none;
+  display: block;
+}
+
+/* ---- Pinned Back / Continue / Send (always visible, never covered) ---- */
+.capp-shell .capp-demand-actions {
+  flex: none;
+  display: grid;
+  grid-template-columns: 1fr 1.6fr;
+  gap: 10px;
+}
+.capp-shell .capp-demand-actions-single {
+  grid-template-columns: 1fr;
+}
+.capp-shell .capp-demand-actions .capp-btn-primary,
+.capp-shell .capp-demand-actions .capp-btn-outline {
+  min-height: 52px;
+  width: 100%;
+  box-sizing: border-box;
+}
+.capp-shell .capp-demand .capp-alert {
+  flex: none;
+}
+
+/* ---- Short phones: shrink chrome, never cut the step content ----
+   Below 820px the picker hint line goes (label + photo stay clear),
+   so no card text is ever clipped by its row. */
+@media (max-height: 820px) {
+  .capp-shell .capp-demand-services .capp-service-body small {
+    display: none;
+  }
+}
+@media (max-height: 700px) {
+  .capp-shell .capp-demand {
+    gap: 6px;
+  }
+  .capp-shell .capp-demand-screen {
+    gap: 6px;
+  }
+  .capp-shell .capp-demand-services .capp-service-body small {
+    display: none;
+  }
+  .capp-shell .capp-demand-ziyarat .capp-ziyarat-sub {
+    display: none;
+  }
+  .capp-shell .capp-demand-card .capp-input {
+    min-height: 40px;
+  }
+  .capp-shell .capp-demand-actions .capp-btn-primary,
+  .capp-shell .capp-demand-actions .capp-btn-outline {
+    min-height: 48px;
+  }
+}

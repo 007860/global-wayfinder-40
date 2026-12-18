@@ -3,12 +3,15 @@ import type { FormEvent, ReactNode } from "react";
 import type { User } from "@supabase/supabase-js";
 import {
   BadgeCheck,
+  Bell,
   Building2,
+  ChevronRight,
+  CircleUserRound,
   CalendarDays,
   ClipboardList,
   Clock,
   FileCheck2,
-  LayoutGrid,
+  House,
   LogOut,
   MapPin,
   MessageCircle,
@@ -16,8 +19,6 @@ import {
   Plane,
   ReceiptText,
   ArrowLeft,
-  BellRing,
-  FileBadge2,
   Radio,
   RefreshCw,
   Search,
@@ -27,6 +28,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { clearRecoveryPending } from "@/lib/recovery-pending";
 import { requestAuthEmail } from "@/lib/auth-email";
 import { useHistoryScreen } from "@/lib/app-history";
 import { BrandLogo } from "@/components/BrandLogo";
@@ -40,6 +42,7 @@ import {
   TURNSTILE_FAILED_MESSAGE,
 } from "@/components/Turnstile";
 import { PartnerVoucher } from "@/components/b2b/PartnerVoucher";
+import "./b2b-agent.css";
 import {
   PulseFeed,
   fetchActivePulsePosts,
@@ -573,7 +576,7 @@ function LoginForm({ onSwitchToRegister }: { onSwitchToRegister: () => void }) {
 
   return (
     <form className="b2b-form" onSubmit={handleSubmit}>
-      <Field label="Email address" htmlFor="b2b-login-email">
+      <Field label="Agency email" htmlFor="b2b-login-email">
         <input
           id="b2b-login-email"
           maxLength={320}
@@ -606,7 +609,7 @@ function LoginForm({ onSwitchToRegister }: { onSwitchToRegister: () => void }) {
       {error ? <Alert kind="error">{error}</Alert> : null}
       {notice ? <Alert kind="success">{notice}</Alert> : null}
       <button type="submit" className="b2b-btn b2b-btn-gold b2b-btn-block" disabled={busy}>
-        {busy ? "Signing in…" : "Sign in to Partner Portal"}
+        {busy ? "Signing in…" : "Sign In"}
       </button>
       <div className="b2b-form-links">
         <button type="button" className="b2b-text-link" onClick={handleForgotPassword} disabled={busy}>
@@ -1032,144 +1035,53 @@ function RecoveryForm({
 }
 
 function Landing({ appMode = false }: { appMode?: boolean }) {
-  // Installed app opens on a proper landing page (Register is the
-  // primary action, registration form first); website keeps sign-in
-  // as the default tab. Rates stay locked until login + approval.
-  const [tab, setTab] = useState<"login" | "register">(appMode ? "register" : "login");
-  const [appView, setAppView] = useState<"landing" | "auth">("landing");
+  // Mockup V8 (frame 53): the app opens straight on "B2B Agent Login" —
+  // no marketing landing, no bottom bar before sign-in. Sign In is the
+  // first tab, Register Agency second. The website keeps sign-in as the
+  // default tab too. Rates stay locked until login + approval.
+  const [tab, setTab] = useState<"login" | "register">("login");
 
-  // Phone Back: auth screen returns to the B2B landing screen instead
-  // of closing the app (dashboard tabs already carry their own
-  // history entries via the ?tab= param).
-  useHistoryScreen(
-    "b2b-auth",
-    appMode ? `${appView}:${tab}` : "web",
-    (value) => {
-      const [view, authTab] = value.split(":", 2);
-      if (view === "landing" || view === "auth") setAppView(view);
-      if (authTab === "login" || authTab === "register") setTab(authTab);
-    },
-  );
-
-  if (appMode && appView === "landing") {
-    const benefits = [
-      {
-        icon: <Tags size={22} aria-hidden="true" />,
-        title: "Daily B2B Rates",
-        text: "Visit-visa, ticketing, Umrah and GAMCA rates updated daily by our Lahore desk.",
-      },
-      {
-        icon: <ClipboardList size={22} aria-hidden="true" />,
-        title: "Requirement Desk",
-        text: "Send your client's requirement in one form — quotes come back inside the app.",
-      },
-      {
-        icon: <FileBadge2 size={22} aria-hidden="true" />,
-        title: "Your Own Vouchers",
-        text: "Issue slips and vouchers under your own company name for your clients.",
-      },
-      {
-        icon: <BellRing size={22} aria-hidden="true" />,
-        title: "Instant Notifications",
-        text: "Phone popup the moment our desk quotes your requirement. No chasing on calls.",
-      },
-    ];
-    return (
-      <div className="b2b-app-shell">
-        <main className="b2b-app-scroll b2b-app-landing-scroll">
-          <section className="b2b-app-landing-hero">
-            <div className="b2b-logo-plate">
-              <BrandLogo />
-            </div>
-            <p className="b2b-eyebrow">AL BAHR HORIZON TRAVELS &amp; CONSULTANTS (PVT.) LTD.</p>
-            <h1 className="b2b-app-landing-title">B2B Partner Portal</h1>
-            <p className="b2b-app-landing-tagline">
-              Grow your agency with daily B2B rates, a tracked requirement
-              desk and vouchers in your own name — for travel agencies
-              across Pakistan.
-            </p>
-            <div className="b2b-app-landing-chips" aria-label="Services">
-              <span><MoonStar size={14} aria-hidden="true" /> Umrah</span>
-              <span><FileCheck2 size={14} aria-hidden="true" /> Visit Visas</span>
-              <span><Plane size={14} aria-hidden="true" /> Ticketing</span>
-              <span><ShieldCheck size={14} aria-hidden="true" /> GAMCA</span>
-            </div>
-          </section>
-
-          <section className="b2b-app-landing-benefits" aria-label="Partner benefits">
-            {benefits.map((b, i) => (
-              <article
-                key={b.title}
-                className="b2b-app-landing-card"
-                style={{ animationDelay: `${i * 70}ms` }}
-              >
-                <span className="b2b-app-landing-card-icon">{b.icon}</span>
-                <h2>{b.title}</h2>
-                <p>{b.text}</p>
-              </article>
-            ))}
-          </section>
-
-          <section className="b2b-app-landing-steps" aria-label="How it works">
-            <h2>How it works</h2>
-            <ol>
-              <li><span>1</span><div><strong>Register your agency</strong><p>Agency name, owner, city and WhatsApp — two minutes.</p></div></li>
-              <li><span>2</span><div><strong>Office approval</strong><p>Our Lahore team verifies and approves your account.</p></div></li>
-              <li><span>3</span><div><strong>Rates, quotes &amp; vouchers</strong><p>Daily rates unlock, quotes arrive with notifications.</p></div></li>
-            </ol>
-          </section>
-
-          <p className="b2b-app-footnote">
-            <ShieldCheck size={14} aria-hidden="true" /> SECP-registered Private
-            Limited Company · {B2B_OFFICE_ADDRESS} · WhatsApp {B2B_WHATSAPP_DISPLAY}
-          </p>
-        </main>
-
-        <div className="b2b-app-landing-actions">
-          <button
-            type="button"
-            className="b2b-btn b2b-btn-gold b2b-btn-block"
-            onClick={() => { setTab("register"); setAppView("auth"); }}
-          >
-            Register Agency
-          </button>
-          <button
-            type="button"
-            className="b2b-btn b2b-btn-navy b2b-btn-block"
-            onClick={() => { setTab("login"); setAppView("auth"); }}
-          >
-            Partner Sign In
-          </button>
-        </div>
-      </div>
-    );
-  }
+  // Phone Back: Register tab returns to Sign In instead of closing
+  // the app (dashboard tabs carry their own history entries).
+  useHistoryScreen("b2b-auth", appMode ? tab : "web", (value) => {
+    if (value === "login" || value === "register") setTab(value);
+  });
 
   if (appMode) {
     return (
       <div className="b2b-app-shell">
-        <header className="b2b-app-welcome">
+        <header className="b2b-app-welcome b2b-agent-login-head">
           <button
             type="button"
-            className="b2b-app-back"
-            onClick={() => setAppView("landing")}
-            aria-label="Back to landing page"
+            className="b2b-app-back b2b-agent-back"
+            aria-label="Back"
+            onClick={() => {
+              if (window.history.length > 1) window.history.back();
+              else window.location.assign("/app");
+            }}
           >
             <ArrowLeft size={18} aria-hidden="true" /> Back
           </button>
           <div className="b2b-logo-plate">
             <BrandLogo />
           </div>
-          <p className="b2b-eyebrow">AL BAHR HORIZON TRAVELS &amp; CONSULTANTS (PVT.) LTD.</p>
-          <h1 className="b2b-app-welcome-title">B2B Partner Portal</h1>
+          <h1 className="b2b-app-welcome-title">B2B Agent Login</h1>
           <p className="b2b-app-welcome-sub">
-            Daily B2B rates and the requirement desk for approved travel
-            agency partners across Pakistan.
+            For approved travel agencies only. Rates are visible after sign-in.
           </p>
         </header>
         <main className="b2b-app-scroll">
           <div className="b2b-auth-card b2b-app-auth-card">
             <div className="b2b-tabs" role="tablist" aria-label="Partner account">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab === "login"}
+                className={tab === "login" ? "b2b-tab b2b-tab-active" : "b2b-tab"}
+                onClick={() => setTab("login")}
+              >
+                Sign In
+              </button>
               <button
                 type="button"
                 role="tab"
@@ -1179,34 +1091,41 @@ function Landing({ appMode = false }: { appMode?: boolean }) {
               >
                 Register Agency
               </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={tab === "login"}
-                className={tab === "login" ? "b2b-tab b2b-tab-active" : "b2b-tab"}
-                onClick={() => setTab("login")}
-              >
-                Partner Sign In
-              </button>
             </div>
             {/* Both forms stay mounted (hidden) so a mis-tap on the other
                 tab never wipes half-typed registration details. */}
-            <div
-              hidden={tab !== "register"}
-              style={tab !== "register" ? { display: "none" } : undefined}
-            >
-              <RegisterForm onSwitchToLogin={() => setTab("login")} />
-            </div>
             <div
               hidden={tab !== "login"}
               style={tab !== "login" ? { display: "none" } : undefined}
             >
               <LoginForm onSwitchToRegister={() => setTab("register")} />
             </div>
+            <div
+              hidden={tab !== "register"}
+              style={tab !== "register" ? { display: "none" } : undefined}
+            >
+              <RegisterForm onSwitchToLogin={() => setTab("login")} />
+            </div>
           </div>
+
+          <div className="b2b-card b2b-agent-note-card">
+            <div className="b2b-agent-kv">
+              <span>Terms</span>
+              <strong>Advance only</strong>
+            </div>
+            <div className="b2b-agent-kv">
+              <span>Approval</span>
+              <strong>Office verification required</strong>
+            </div>
+          </div>
+
+          <p className="b2b-app-footnote b2b-agent-partner-desk">
+            Partner desk — within this app. Rates, requests, quotes and
+            own-name vouchers — all after sign-in, in one place.
+          </p>
           <p className="b2b-app-footnote">
             <ShieldCheck size={14} aria-hidden="true" /> SECP-registered Private
-            Limited Company · {B2B_OFFICE_ADDRESS}
+            Limited Company · {B2B_OFFICE_ADDRESS} · WhatsApp {B2B_WHATSAPP_DISPLAY}
           </p>
         </main>
       </div>
@@ -1444,10 +1363,10 @@ function StatusScreen({
 /* Approved-agent dashboard                                            */
 /* ------------------------------------------------------------------ */
 
-type DashboardTab = "pulse" | "rates" | "new" | "requests" | "voucher" | "more";
+type DashboardTab = "home" | "pulse" | "rates" | "new" | "requests" | "voucher" | "more";
 
 /** Bottom-navigation order in the installed app (also drives slide direction). */
-const APP_TAB_ORDER: DashboardTab[] = ["pulse", "rates", "new", "requests", "voucher", "more"];
+const APP_TAB_ORDER: DashboardTab[] = ["home", "requests", "rates", "voucher", "more", "new", "pulse"];
 
 function Dashboard({
   agent,
@@ -1458,9 +1377,12 @@ function Dashboard({
   onSignOut: () => void;
   appMode?: boolean;
 }) {
-  const DASHBOARD_TABS = ["pulse", "rates", "new", "requests", "voucher", "more"] as const;
+  const DASHBOARD_TABS = ["home", "pulse", "rates", "new", "requests", "voucher", "more"] as const;
+  // Mockup V8 frame 54: the app opens on Agent Home; the website
+  // dashboard keeps Daily Rates first. ?tab= still wins (deep links,
+  // push notifications, browser Back). "more" is the Profile tab.
   const [tab, setTabState] = useState<DashboardTab>(() =>
-    readTabParam(DASHBOARD_TABS, "rates"),
+    readTabParam(DASHBOARD_TABS, appMode ? "home" : "rates"),
   );
   const [tabDirection, setTabDirection] = useState<"left" | "right">("right");
   const [rates, setRates] = useState<B2BRate[]>([]);
@@ -1511,7 +1433,8 @@ function Dashboard({
     );
   }, [tab, tabDirection]);
   useEffect(() => {
-    const onPopState = () => setTabState(readTabParam(DASHBOARD_TABS, "rates"));
+    const onPopState = () =>
+      setTabState(readTabParam(DASHBOARD_TABS, appMode ? "home" : "rates"));
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1760,7 +1683,7 @@ function Dashboard({
   }, [tab, requests]);
 
   const pulseBanner =
-    activePulsePosts.length > 0 && tab !== "pulse" ? (
+    activePulsePosts.length > 0 && tab !== "pulse" && tab !== "home" ? (
       <button
         type="button"
         className="b2b-alert b2b-alert-info"
@@ -1801,8 +1724,85 @@ function Dashboard({
         </Alert>
       ) : null}
 
-      {/* Panels stay mounted (hidden) across tab switches and silent
-          refreshes so half-typed forms survive (M9). */}
+      {appMode && tab !== "home" ? (
+        <button
+          type="button"
+          className="b2b-agent-home-back"
+          onClick={() => selectTab("home")}
+        >
+          <ArrowLeft size={16} aria-hidden="true" /> Agent Home
+        </button>
+      ) : null}
+
+      {/* Mockup V8 frame 54 — Agent Home. Panels stay mounted (hidden)
+          across tab switches so half-typed forms survive (M9). */}
+      <div hidden={tab !== "home"} style={tab !== "home" ? { display: "none" } : undefined}>
+        <section className="b2b-agent-home" aria-label="Agent home">
+          <div className="b2b-agent-home-hero">
+            <p className="b2b-agent-home-badge">
+              {agent.agency_name}
+              {agent.city ? ` · ${agent.city}` : ""} · Approved Agent
+            </p>
+            <h2>
+              {ratesTotal > 0
+                ? `${ratesTotal} rate${ratesTotal === 1 ? "" : "s"} available`
+                : "Daily B2B rates"}
+            </h2>
+            <p>The supplier name and our margin are never visible to agents.</p>
+          </div>
+
+          <div className="b2b-agent-home-grid">
+            <button type="button" className="b2b-agent-home-card" onClick={() => selectTab("new")}>
+              <span className="b2b-agent-home-icon"><Send size={20} aria-hidden="true" /></span>
+              <strong>New request</strong>
+              <span>Umrah / Visa / Ticket</span>
+              <ChevronRight size={16} aria-hidden="true" className="b2b-agent-home-chev" />
+            </button>
+            <button type="button" className="b2b-agent-home-card" onClick={() => selectTab("requests")}>
+              <span className="b2b-agent-home-icon"><ClipboardList size={20} aria-hidden="true" /></span>
+              <strong>My requests</strong>
+              <span>
+                {unseenQuotes.length > 0
+                  ? `${unseenQuotes.length} new quote${unseenQuotes.length === 1 ? "" : "s"}`
+                  : "Status shown here"}
+              </span>
+              <ChevronRight size={16} aria-hidden="true" className="b2b-agent-home-chev" />
+            </button>
+            <button type="button" className="b2b-agent-home-card" onClick={() => selectTab("voucher")}>
+              <span className="b2b-agent-home-icon"><ReceiptText size={20} aria-hidden="true" /></span>
+              <strong>Voucher</strong>
+              <span>Under your agency name</span>
+              <ChevronRight size={16} aria-hidden="true" className="b2b-agent-home-chev" />
+            </button>
+            <button type="button" className="b2b-agent-home-card" onClick={() => selectTab("pulse")}>
+              <span className="b2b-agent-home-icon"><Radio size={20} aria-hidden="true" /></span>
+              <strong>Pulse</strong>
+              <span>
+                {activePulsePosts.length > 0
+                  ? `${activePulsePosts.length} update${activePulsePosts.length === 1 ? "" : "s"}`
+                  : "Updates"}
+              </span>
+              <ChevronRight size={16} aria-hidden="true" className="b2b-agent-home-chev" />
+            </button>
+          </div>
+
+          <button
+            type="button"
+            className="b2b-btn b2b-btn-gold b2b-btn-block"
+            onClick={() => selectTab("new")}
+          >
+            Send New Request
+          </button>
+          <button
+            type="button"
+            className="b2b-btn b2b-btn-navy b2b-btn-block"
+            onClick={() => selectTab("rates")}
+          >
+            <Tags size={16} aria-hidden="true" /> View Daily Rates
+          </button>
+        </section>
+      </div>
+
       <div hidden={tab !== "pulse"} style={tab !== "pulse" ? { display: "none" } : undefined}>
         <PulseFeed posts={activePulsePosts} unavailable={pulseUnavailable} />
       </div>
@@ -1848,6 +1848,21 @@ function Dashboard({
             <EnableNotifications agentId={agent.id} />
           </div>
           <div className="b2b-app-more-actions">
+            <button
+              type="button"
+              className="b2b-btn b2b-btn-navy b2b-btn-block"
+              onClick={() => selectTab("new")}
+            >
+              <Send size={16} aria-hidden="true" /> Send New Request
+            </button>
+            <button
+              type="button"
+              className="b2b-btn b2b-btn-ghost b2b-btn-block"
+              onClick={() => selectTab("pulse")}
+            >
+              <Radio size={16} aria-hidden="true" /> Pulse Updates
+              {activePulsePosts.length > 0 ? ` (${activePulsePosts.length})` : ""}
+            </button>
             {isB2BAdmin(agent) ? (
               <a
                 className="b2b-btn b2b-btn-gold b2b-btn-block"
@@ -1884,32 +1899,33 @@ function Dashboard({
   /* Installed-app shell: fixed screen, only the middle pane scrolls,
      everything is reached from the bottom navigation bar. */
   if (appMode) {
+    // Mockup V8 bottom bar: Home · Requests · Rates · Voucher · Profile.
+    // Pulse opens from the bell / Agent Home card; New Request from
+    // Agent Home and Profile — nothing is removed, only re-homed.
     const navItems: {
       value: DashboardTab;
       label: string;
       icon: ReactNode;
       badge?: number;
     }[] = [
-      {
-        value: "pulse",
-        label: "Pulse",
-        icon: <Radio size={21} aria-hidden="true" />,
-        badge: activePulsePosts.length || undefined,
-      },
-      { value: "rates", label: "Rates", icon: <Tags size={21} aria-hidden="true" /> },
-      { value: "new", label: "New", icon: <Send size={21} aria-hidden="true" /> },
+      { value: "home", label: "Home", icon: <House size={21} aria-hidden="true" /> },
       {
         value: "requests",
         label: "Requests",
         icon: <ClipboardList size={21} aria-hidden="true" />,
         badge: unseenQuotes.length || undefined,
       },
+      { value: "rates", label: "Rates", icon: <Tags size={21} aria-hidden="true" /> },
       {
         value: "voucher",
         label: "Voucher",
         icon: <ReceiptText size={21} aria-hidden="true" />,
       },
-      { value: "more", label: "More", icon: <LayoutGrid size={21} aria-hidden="true" /> },
+      {
+        value: "more",
+        label: "Profile",
+        icon: <CircleUserRound size={21} aria-hidden="true" />,
+      },
     ];
 
     return (
@@ -1917,8 +1933,25 @@ function Dashboard({
         <header className="b2b-app-topbar">
           <div className="b2b-app-topbar-text">
             <p className="b2b-eyebrow">B2B PARTNER PORTAL</p>
-            <h1 className="b2b-app-topbar-title">{agent.agency_name}</h1>
+            <h1 className="b2b-app-topbar-title">
+              {tab === "home" ? "Agent Home" : agent.agency_name}
+            </h1>
           </div>
+          <button
+            type="button"
+            className="b2b-agent-bell"
+            aria-label={
+              activePulsePosts.length > 0
+                ? `Pulse updates, ${activePulsePosts.length} new`
+                : "Pulse updates"
+            }
+            onClick={() => selectTab("pulse")}
+          >
+            <Bell size={20} aria-hidden="true" />
+            {activePulsePosts.length > 0 ? (
+              <span className="b2b-app-navbadge">{activePulsePosts.length}</span>
+            ) : null}
+          </button>
           <span className="b2b-pill b2b-pill-approved">
             <BadgeCheck size={13} aria-hidden="true" /> Approved
           </span>
@@ -1996,6 +2029,15 @@ function Dashboard({
       <section className="b2b-section b2b-section-tight" style={B2B_SECTION_STYLE}>
         {pulseBanner}
         <div ref={tabsRef} className="b2b-tabs b2b-tabs-dash" role="tablist" aria-label="Partner dashboard">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "home"}
+            className={tab === "home" ? "b2b-tab b2b-tab-active" : "b2b-tab"}
+            onClick={() => selectTab("home")}
+          >
+            <House size={15} aria-hidden="true" /> Agent Home
+          </button>
           <button
             type="button"
             role="tab"
@@ -2869,7 +2911,7 @@ export function B2BPortal({ appMode = false }: { appMode?: boolean }) {
       <RecoveryForm
         appMode={appMode}
         onDone={() => {
-          try { window.sessionStorage.removeItem(OTP_RECOVERY_FLAG); } catch { /* ignore */ }
+          clearRecoveryPending();
           setRecoveryMode(false);
           void loadAgent(user);
         }}

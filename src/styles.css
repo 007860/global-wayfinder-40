@@ -1558,6 +1558,35 @@ html.b2b-app-mode .global-whatsapp { display: none !important; }
 .capp-stars{display:flex;gap:4px}
 .capp-stars button{border:0;background:none;cursor:pointer;color:#c9d8ec;padding:4px}
 .capp-stars button.on{color:#c79a2e}
+/* Worker 7: Flight Day / Guide / How / Profile / Alerts — mockup V8 text
+   stays inside the screen (same wrap rules as the mockup phone frame). */
+.capp-shell,.capp-shell *{box-sizing:border-box;max-width:100%}
+.capp-main,.capp-card,.capp-form,.capp-doc-row,.capp-dua,.capp-counter,.capp-ticket{min-width:0}
+.capp-shell h1,.capp-shell h2,.capp-shell h3,.capp-shell p,.capp-shell li,.capp-shell small,.capp-shell strong,.capp-shell span,.capp-btn-primary,.capp-btn-outline,.capp-btn-ghost,.capp-service,.capp-guide-row,.capp-request-row,.capp-check,.capp-dua-arabic,.capp-dua-translit{overflow-wrap:break-word;word-wrap:break-word}
+.capp-line>span{flex:1 1 auto;min-width:0;overflow-wrap:break-word}
+.capp-line>strong{flex:0 1 auto;min-width:0;text-align:right;overflow-wrap:break-word}
+.capp-row-between>*{min-width:0}
+.capp-chip{white-space:normal;text-align:center}
+.capp-guide-row>span,.capp-request-row>span,.capp-flight-step-btn>span{min-width:0}
+.capp-service-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.capp-service{min-width:0}
+.capp-ticket-head{gap:12px}
+.capp-ticket-head>div{min-width:0}
+.capp-ticket-head>svg{flex:none}
+.capp-countdown span{min-width:0}
+.capp-counter-dots span{min-width:0}
+.capp-doc-actions>*{min-width:0}
+.capp-btn-primary,.capp-btn-outline{text-align:center}
+.capp-check-grow{flex:1 1 auto;min-width:0}
+.capp-quick-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.capp-quick-actions>*{min-width:0;padding-left:6px;padding-right:6px}
+.capp-profile-head{display:flex;align-items:center;gap:14px;min-width:0}
+.capp-profile-head>span:last-child{min-width:0}
+.capp-profile-avatar{flex:none;width:56px;height:56px;border-radius:50%;background:linear-gradient(145deg,#0b2545,#1c4a7d);color:#f3d98b;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:800;border:2px solid #e8c15a}
+.capp-bottombar{grid-template-columns:repeat(5,minmax(0,1fr))}
+.capp-bottombar button{min-width:0;padding-left:2px;padding-right:2px}
+.capp-bottombar button span{overflow-wrap:break-word;line-height:1.25}
+@media (max-width:380px){.capp-quick-actions{grid-template-columns:1fr}.capp-service-grid{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){.capp-flightday-head,.capp-guide-row,.capp-chat-msg{animation:none}.capp-progress span{transition:none}}
 
 /* Unified app entry (/app) — src/components/app/UnifiedApp.tsx (Scope A).
@@ -1567,33 +1596,44 @@ html.uapp-mode,html.uapp-mode body{height:100dvh;overflow:hidden;overscroll-beha
 .uapp-screen{height:100dvh;overflow:hidden}
 .uapp-welcome,.uapp-who,.uapp-splash-inner{height:100dvh;min-height:0;overflow:hidden}
 .uapp-screen::before{pointer-events:none}
-/* Makkah photo = top-left cell of the existing destinations-grid.jpg
-   (3x2 grid, set as inline background-image in UnifiedApp.tsx).
-   Cell is square and must cover the viewport, so the grid is sized
-   3x/2x max(100vw,100vh); position centres that cell (subject ~55%
-   down it) on any screen shape. No new binary file. */
+/* Splash/welcome = V8 mockup first page exactly: super HD night
+   Kaaba photo (src/lib/splash-image.ts, inline background), the
+   transparent original logo (no card), service chips in the glass
+   panel, gold Start and the rights line — space-between, no scroll,
+   nothing cut at phone width. Overlay values are the mockup's. */
 .uapp-screen{min-height:100dvh;background-color:#0b2545;background-repeat:no-repeat;background-size:cover;background-position:center 32%;color:#fff;font-family:Manrope,system-ui,sans-serif;position:relative}
 .uapp-screen::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(11,37,69,.30) 0%,rgba(11,37,69,.02) 42%,rgba(11,37,69,.58) 100%)}
+.uapp-splash::before,.uapp-loading::before,.uapp-welcome-screen::before{background:linear-gradient(180deg,rgba(11,37,69,.42) 0%,rgba(11,37,69,.08) 42%,rgba(11,37,69,.68) 100%)}
 .uapp-welcome,.uapp-who{position:relative;z-index:1;max-width:560px;margin:0 auto;min-height:100dvh;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:16px;padding:calc(38px + env(safe-area-inset-top)) 18px calc(16px + env(safe-area-inset-bottom));text-align:center}
+.uapp-welcome{gap:0}
+.uapp-welcome>*{flex:none;max-width:100%}
 .uapp-logo-card{background:transparent;padding:0;width:min(290px,78vw);box-sizing:border-box}
 .uapp-logo-card img{display:block;width:100%;height:auto;filter:drop-shadow(0 0 5px rgba(255,255,255,.95)) drop-shadow(0 0 10px rgba(255,255,255,.65)) drop-shadow(0 8px 18px rgba(0,0,0,.35))}
-.uapp-chips{list-style:none;margin:auto 0 0;padding:16px 12px;display:flex;flex-wrap:wrap;justify-content:center;gap:8px;width:100%;box-sizing:border-box;background:rgba(11,37,69,.46);-webkit-backdrop-filter:blur(9px);backdrop-filter:blur(9px);border:1px solid rgba(255,255,255,.38);border-radius:18px;box-shadow:0 12px 28px rgba(0,0,0,.24)}
+.uapp-chips{list-style:none;margin:0;padding:16px 12px;display:flex;flex-wrap:wrap;justify-content:center;gap:8px;width:100%;box-sizing:border-box;background:rgba(11,37,69,.46);-webkit-backdrop-filter:blur(9px);backdrop-filter:blur(9px);border:1px solid rgba(255,255,255,.38);border-radius:18px;box-shadow:0 12px 28px rgba(0,0,0,.24)}
 .uapp-chip{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.34);color:#fff;border-radius:999px;padding:8px 12px;font-size:12.5px;font-weight:800;line-height:1.2}
-.uapp-start{width:100%;min-height:58px;border:0;border-radius:16px;background:linear-gradient(145deg,#e8c15a,#c79a2e);color:#231a02;font:inherit;font-size:18px;font-weight:800;letter-spacing:.02em;cursor:pointer;box-shadow:0 16px 36px -12px rgba(199,154,46,.75);transition:transform .15s ease,filter .15s ease}
+.uapp-start{width:100%;box-sizing:border-box;min-height:56px;padding:17px;border:0;border-radius:16px;background:linear-gradient(145deg,#e8c15a,#c79a2e);color:#231a02;font:inherit;font-size:18px;line-height:1.2;font-weight:800;cursor:pointer;box-shadow:0 12px 28px rgba(0,0,0,.3);transition:transform .15s ease,filter .15s ease}
 .uapp-start:hover{filter:brightness(1.05)}
 .uapp-start:active{transform:scale(.98)}
-.uapp-rights{margin:0;width:100%;font-size:10.5px;line-height:1.45;font-weight:600;color:#fff;text-shadow:0 1px 8px rgba(0,0,0,.65)}
-.uapp-who{justify-content:center;align-items:stretch;text-align:left}
-.uapp-back{align-self:flex-start;min-height:44px;background:rgba(11,37,69,.55);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.45);border-radius:999px;color:#fff;font:inherit;font-size:14px;font-weight:700;padding:0 16px;cursor:pointer}
-.uapp-who-title{margin:10px 0 0;font-size:34px;line-height:1.15;font-weight:800;text-shadow:0 2px 18px rgba(4,18,38,.55)}
-.uapp-who-sub{margin:0 0 6px;font-size:16px;color:rgba(255,255,255,.92)}
-.uapp-role{display:flex;align-items:center;gap:16px;width:100%;box-sizing:border-box;text-align:left;background:rgba(255,255,255,.95);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.65);border-radius:20px;padding:20px;color:#0b2545;font:inherit;cursor:pointer;box-shadow:0 20px 48px -18px rgba(4,18,38,.6);transition:transform .15s ease}
+.uapp-rights{margin:0;width:100%;box-sizing:border-box;padding:0 4px;text-align:center;font-size:9.5px;line-height:1.45;font-weight:600;color:#fff;text-shadow:0 1px 8px rgba(0,0,0,.65)}
+/* Who-are-you = mockup V8 frame 2 exact: white screen, logo top-left,
+   gold Customer card, white B2B card, navy one-role card, services line. */
+.uapp-who-screen{min-height:100dvh;background:#fff;color:#0b2545;font-family:Manrope,system-ui,sans-serif}
+.uapp-who{justify-content:flex-start;align-items:stretch;text-align:left;gap:12px;padding:calc(16px + env(safe-area-inset-top)) 18px calc(20px + env(safe-area-inset-bottom))}
+.uapp-who-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.uapp-who-logo{height:42px;width:auto;display:block}
+.uapp-back{min-height:44px;background:#eef2f8;border:1px solid #e0e8f2;border-radius:999px;color:#0b2545;font:inherit;font-size:14px;font-weight:700;padding:0 16px;cursor:pointer}
+.uapp-who-title{margin:8px 0 0;font-size:22px;line-height:1.25;font-weight:800;color:#0b2545}
+.uapp-who-sub{margin:0 0 4px;font-size:13.5px;color:#68798f}
+.uapp-role{display:flex;align-items:center;gap:14px;width:100%;box-sizing:border-box;text-align:left;background:#fff;border:1px solid #e4eaf2;border-radius:16px;padding:26px 18px;color:#0b2545;font:inherit;cursor:pointer;box-shadow:0 4px 14px rgba(11,37,69,.06);transition:transform .15s ease}
+.uapp-role-gold{background:linear-gradient(145deg,#f7e7bd,#efd488);border-color:#e0c06a}
 .uapp-role:active{transform:scale(.985)}
-.uapp-role-icon{flex:none;width:52px;height:52px;border-radius:16px;background:linear-gradient(135deg,#0b2545,#1c4a7d);color:#f3d98b;display:flex;align-items:center;justify-content:center}
+.uapp-role-icon{flex:none;width:48px;height:48px;border-radius:14px;background:linear-gradient(135deg,#0b2545,#1c4a7d);color:#f3d98b;display:flex;align-items:center;justify-content:center}
 .uapp-role-copy{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
-.uapp-role-copy strong{font-size:18px;line-height:1.25}
-.uapp-role-copy small{font-size:14px;color:#43536a;line-height:1.4}
-.uapp-role-note{margin:6px 0 0;text-align:center;font-size:13.5px;line-height:1.65;color:rgba(255,255,255,.94)}
+.uapp-role-copy strong{font-size:19px;line-height:1.25}
+.uapp-role-copy small{font-size:13px;color:#68798f;line-height:1.4}
+.uapp-role-note{display:flex;flex-direction:column;gap:4px;background:linear-gradient(145deg,#0b2545,#14365f);border-radius:16px;padding:14px 16px;color:#fff;font-size:14.5px;line-height:1.5}
+.uapp-role-note span{font-size:12.5px;color:#dbe7f5}
+.uapp-who-services{margin:auto 0 0;padding-top:16px;text-align:center;font-size:12.5px;line-height:1.6;color:#68798f}
 .uapp-loading{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;box-sizing:border-box}
 .uapp-loading .uapp-logo-card{position:relative;z-index:1}
 .uapp-loading-text{position:relative;z-index:1;margin:0;font-weight:700;color:#fff}
@@ -1605,6 +1645,25 @@ html.uapp-mode,html.uapp-mode body{height:100dvh;overflow:hidden;overscroll-beha
 @keyframes uapp-splash-slide{from{transform:translateX(-30%)}to{transform:translateX(160%)}}
 @media (prefers-reduced-motion:reduce){.uapp-splash-logo,.uapp-splash-bar span{animation:none}}
 @media (prefers-reduced-motion:reduce){.uapp-start,.uapp-role{transition:none}}
+@media (max-height:560px){
+ .uapp-welcome{padding-top:calc(20px + env(safe-area-inset-top));padding-bottom:calc(12px + env(safe-area-inset-bottom))}
+ .uapp-welcome .uapp-logo-card,.uapp-splash-inner .uapp-logo-card,.uapp-loading .uapp-logo-card{width:min(220px,64vw)}
+ .uapp-chips{padding:12px 10px;gap:6px}
+ .uapp-chip{padding:6px 10px;font-size:11.5px}
+ .uapp-start{min-height:48px;padding:13px;font-size:16px}
+}
+@media (max-height:440px){
+ .uapp-welcome{padding-top:calc(12px + env(safe-area-inset-top))}
+ .uapp-welcome .uapp-logo-card,.uapp-splash-inner .uapp-logo-card,.uapp-loading .uapp-logo-card{width:min(160px,44vw)}
+ .uapp-chips{padding:9px 8px}
+ .uapp-chip{padding:5px 9px;font-size:11px}
+ .uapp-start{min-height:44px;padding:11px;font-size:15px}
+ .uapp-splash-inner{gap:12px;padding:16px 20px}
+}
+@media (max-width:340px){
+ .uapp-welcome{padding-left:14px;padding-right:14px}
+ .uapp-chip{padding:7px 10px;font-size:11.5px}
+}
 
 /* AUDIT FIX v3 (19 Dec 2026): B2B/admin data screens — nothing
    overlaps or squeezes when real data arrives. Long names/emails
@@ -1698,3 +1757,390 @@ html.uapp-mode,html.uapp-mode body{height:100dvh;overflow:hidden;overscroll-beha
 .capp-bottombar button.active svg{color:#c79a2e}
 /* Same splash */
 .b2b-app-splash{background-image:linear-gradient(180deg,rgba(11,37,69,.08),rgba(11,37,69,.82)),url("https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a6/Kaaba_at_night_in_2024.jpg/1920px-Kaaba_at_night_in_2024.jpg");background-size:cover;background-position:center}
+/* ADMIN V8 (Worker 9): Admin Home desks, Payments/Refunds/Profile,
+   Welcome 2FA and the 5-item bottom bar — same navy/gold/white UI,
+   same card/row language as the customer app mockup screens. */
+.admin-desk{display:flex;flex-direction:column;gap:14px;max-width:640px;margin:0 auto;width:100%}
+.admin-desk-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.admin-desk-top img{max-height:52px;width:auto}
+.admin-bell{position:relative;border:1px solid #e4eaf2;background:#fff;color:#0b2545;border-radius:999px;width:44px;height:44px;display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none}
+.admin-bell-count{position:absolute;top:-4px;right:-4px;background:#c0392b;color:#fff;font-size:10px;font-weight:800;border-radius:999px;min-width:18px;height:18px;display:flex;align-items:center;justify-content:center;padding:0 4px}
+.admin-desk-title{color:#0b2545;font-size:26px;line-height:1.2;margin:0}
+.admin-desk-subtitle{color:#0b2545;font-size:17px;margin:6px 0 0}
+.admin-desk-card{background:#fff;border:1px solid #e4eaf2;border-radius:18px;box-shadow:0 10px 24px rgba(11,37,69,.08);overflow:hidden}
+.admin-desk-pad{padding:18px;display:flex;flex-direction:column;gap:12px}
+.admin-desk-row{width:100%;display:flex;align-items:center;gap:12px;padding:15px 16px;border:0;border-bottom:1px solid #edf1f6;background:#fff;color:#0b2545;text-align:left;cursor:pointer;min-height:58px}
+.admin-desk-row:last-child{border-bottom:0}
+.admin-desk-row:active{background:#fbf0cd}
+.admin-desk-icon{color:#c79a2e;display:flex;flex:none}
+.admin-desk-copy{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.admin-desk-copy strong{font-size:15px;overflow-wrap:anywhere}
+.admin-desk-copy small{color:#68798f;font-size:12.5px;line-height:1.4;overflow-wrap:anywhere}
+.admin-desk-kv{display:flex;justify-content:space-between;gap:14px;padding:7px 0;border-bottom:1px solid #edf1f6;font-size:14px}
+.admin-desk-kv:last-child{border-bottom:0}
+.admin-desk-kv span{color:#68798f}
+.admin-desk-kv strong{color:#0b2545;text-align:right;overflow-wrap:anywhere}
+.admin-desk-primary{min-height:54px;font-size:16px}
+.admin-desk-note{text-align:center}
+.admin-role-badge{display:inline-block;background:#fbf0cd;color:#8a6d1c;border:1px solid #e8d28a;font-size:11px;font-weight:800;letter-spacing:.6px;border-radius:999px;padding:5px 12px}
+.admin-welcome{gap:12px}
+.admin-welcome-card{width:100%;max-width:480px;margin:0 auto;text-align:left}
+.admin-code-input{text-align:center;font-size:22px;letter-spacing:8px;min-height:56px}
+.admin-enroll{display:flex;flex-direction:column;align-items:center;gap:10px}
+.admin-enroll img{background:#fff;border:1px solid #e4eaf2;border-radius:14px;padding:8px}
+.admin-bottombar{flex:none;background:rgba(255,255,255,.97);border-top:1px solid #e4eaf2;display:grid;grid-template-columns:repeat(5,1fr);padding:6px 4px calc(6px + env(safe-area-inset-bottom));z-index:40}
+.admin-bottombar button{position:relative;border:0;background:none;min-height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:#68798f;font-size:11px;font-weight:700;cursor:pointer;border-radius:12px}
+.admin-bottombar button.active{color:#0b2545;background:#fbf0cd}
+.admin-bottombar button.active svg{color:#c79a2e}
+.admin-bottombar-count{position:absolute;top:4px;right:calc(50% - 22px);background:#c0392b;color:#fff;font-size:10px;font-weight:800;border-radius:999px;min-width:18px;height:18px;display:flex;align-items:center;justify-content:center;padding:0 4px}
+@media (max-width:430px){
+ .admin-desk-title{font-size:23px}
+ .admin-desk-pad{padding:15px}
+ .admin-bottombar button{font-size:10.5px;min-height:56px}
+}
+
+/* ================================================================
+   WORKER 10/10 — UI CONSISTENCY, ALL THREE CATEGORIES (19 Dec 2026)
+   Customer (.capp-shell) + B2B Agent/Admin (.b2b-app-shell) +
+   entry (.uapp-screen) = ONE design language, Mockup V8 tokens:
+   navy #0b2545 -> #1c4a7d, gold #c79a2e / light gold #e8c15a /
+   pale gold #f3d98b, gold-button ink #231a02, ink #12283f,
+   muted #68798f, border #e4eaf2, app bg #eef2f8.
+   Card radius 16, button radius 14, input radius 12, hero gold
+   rule 4px, bottom nav identical. Scoped to the app shells ONLY:
+   the public website and the desktop /b2b view keep their own
+   (Fraunces + soft-pill) language untouched. The printed partner
+   voucher (.b2b-pv-*) keeps its sample layout/serif untouched.
+   ================================================================ */
+
+/* ---- Shared tokens inside the agent/admin app shell: remap the
+   website variables so every b2b-* component (portal, admin,
+   Pulse, notifications, install prompt) inherits V8 colours
+   instead of website gold #d4af37 / border #dfe5eb / bg #f7f8fa. */
+.b2b-app-shell{
+  --primary:#e8c15a;
+  --gold:#7a5b00;
+  --gold-deep:#7a5b00;
+  --ring:#c79a2e;
+  --background:#eef2f8;
+  --secondary:#eef2f8;
+  --muted:#eef2f8;
+  --muted-foreground:#68798f;
+  --border:#e4eaf2;
+  --input:#c9d8ec;
+  --accent:#fbf0cd;
+  background:#eef2f8;
+  color:#12283f;
+  font-family:var(--font-sans);
+}
+
+/* ---- Typography: one sans (Manrope) for every app heading.
+   Fraunces serif was leaking in from the website base rule
+   (b2b hero/topbar/dash/section titles, capp h1/h2). Mockup V8
+   is sans throughout; serif stays on website + printed voucher. */
+.uapp-screen h1,.uapp-screen h2,.uapp-screen h3,.uapp-screen h4,
+.capp-shell h1,.capp-shell h2,.capp-shell h3,.capp-shell h4,
+.b2b-app-shell h1,.b2b-app-shell h2,.b2b-app-shell h3,.b2b-app-shell h4{
+  font-family:var(--font-sans);
+  letter-spacing:0;
+}
+.b2b-app-shell .b2b-pv-agency,
+.b2b-app-shell .b2b-pv-band-title{font-family:var(--font-display)}
+.b2b-app-shell .b2b-section-title{font-size:22px;line-height:1.25;margin:22px 0 14px}
+.b2b-app-shell .b2b-card-title{font-size:17px;color:#0b2545}
+.b2b-app-shell .b2b-eyebrow{font-size:11px;font-weight:800;letter-spacing:2px;color:#7a5b00}
+/* Eyebrow on navy = pale gold, same as .capp-eyebrow-light. */
+.b2b-app-shell .b2b-app-topbar .b2b-eyebrow,
+.b2b-app-shell .b2b-app-welcome .b2b-eyebrow,
+.b2b-app-shell .b2b-app-landing-hero .b2b-eyebrow,
+.b2b-app-shell .b2b-hero .b2b-eyebrow{color:#f3d98b}
+
+/* ---- Hero / top bar: same navy gradient + 4px gold rule as the
+   customer hero (.capp-hero) and ticket head. Was: flat navy,
+   3px website-gold rule; landing hero had its own radial mix. */
+.b2b-app-shell .b2b-app-topbar,
+.b2b-app-shell .b2b-app-welcome,
+.b2b-app-shell .b2b-app-splash{
+  background:linear-gradient(120deg,#0b2545,#1c4a7d);
+  border-bottom:4px solid #c79a2e;
+}
+.b2b-app-shell .b2b-app-landing-hero{
+  background:linear-gradient(120deg,#0b2545,#1c4a7d);
+  border-bottom:4px solid #c79a2e;
+  border-radius:0;
+}
+.b2b-app-shell .b2b-logo-plate{
+  border-radius:14px;
+  border:1px solid rgba(232,193,90,.85);
+}
+/* Admin app mode stacked TWO navy headers (shell topbar + the
+   in-page dash-head). Flatten the in-page one: one hero only,
+   title/sub become normal page heading on the app background. */
+.b2b-app-shell .b2b-dash-head{
+  background:transparent;
+  border-bottom:0;
+  color:#0b2545;
+}
+.b2b-app-shell .b2b-dash-head-inner{padding:2px 0 14px}
+.b2b-app-shell .b2b-dash-title{color:#0b2545;font-size:22px}
+.b2b-app-shell .b2b-dash-title svg{color:#c79a2e}
+.b2b-app-shell .b2b-dash-sub{color:#68798f}
+.b2b-app-shell .b2b-dash-head .b2b-eyebrow{color:#7a5b00}
+
+/* ---- Column + spacing: same 560px phone column as customer.
+   Was: agent scroll/landing actions 640px. Admin tables keep
+   their wider 920px pane (.b2b-app-scroll-admin, unchanged). */
+.b2b-app-shell .b2b-app-scroll{max-width:560px;padding:16px 16px 24px}
+.b2b-app-shell .b2b-app-scroll-admin{max-width:920px}
+.b2b-app-shell .b2b-app-landing-actions{max-width:560px}
+
+/* ---- Cards: radius 16, V8 border, customer card shadow.
+   Was: radius 6 (website) vs customer 18 vs landing 16. */
+.b2b-app-shell .b2b-card,
+.b2b-app-shell .b2b-request-card,
+.b2b-app-shell .b2b-rate-card,
+.b2b-app-shell .b2b-stat-card,
+.b2b-app-shell .b2b-benefit-card,
+.b2b-app-shell .b2b-step,
+.b2b-app-shell .b2b-auth-card,
+.b2b-app-shell .b2b-empty,
+.b2b-app-shell .b2b-table-wrap,
+.b2b-app-shell .b2b-quote-box,
+.b2b-app-shell .b2b-summary-list,
+.b2b-app-shell .b2b-app-more-card,
+.b2b-app-shell .b2b-app-landing-card,
+.b2b-app-shell .b2b-app-landing-steps,
+.b2b-app-shell .b2b-ios-guide{
+  border-radius:16px;
+  border-color:#e4eaf2;
+  box-shadow:0 8px 24px rgba(11,37,69,.07);
+}
+.b2b-app-shell .b2b-card,
+.b2b-app-shell .b2b-request-card,
+.b2b-app-shell .b2b-auth-card{padding:18px}
+.b2b-app-shell .b2b-auth-card{border-top:4px solid #c79a2e}
+.b2b-app-shell .b2b-stat-card{border-top:4px solid #c79a2e}
+.b2b-app-shell .b2b-cta-band{
+  background:linear-gradient(120deg,#0b2545,#1c4a7d);
+  border-radius:16px;
+}
+/* Customer-admin tab lives INSIDE the admin shell: its capp-*
+   cards/buttons take the same metrics as everywhere else. */
+.b2b-app-shell .capp-card{
+  border-radius:16px;
+  border-color:#e4eaf2;
+  padding:18px;
+  box-shadow:0 8px 24px rgba(11,37,69,.07);
+}
+.b2b-app-shell .capp-h2{font-size:20px}
+
+/* ---- Buttons: one language. Was three: website soft-pill
+   neumorphic (agent/admin), flat gold radius-14 (customer),
+   gold radius-16 (entry Start). Now: radius 14, min-height 52,
+   15px/800, V8 gold gradient #e8c15a -> #c79a2e, ink #231a02. */
+.b2b-app-shell .b2b-btn{
+  border-radius:14px;
+  min-height:52px;
+  padding:12px 18px;
+  font-size:15px;
+  font-weight:800;
+  box-shadow:none;
+}
+.b2b-app-shell .b2b-btn-sm{min-height:44px;padding:9px 14px;font-size:13px}
+.b2b-app-shell .b2b-btn-gold,
+.capp-shell .capp-btn-primary,
+.b2b-app-shell .capp-btn-primary,
+.uapp-start{
+  background:linear-gradient(145deg,#e8c15a,#c79a2e);
+  color:#231a02;
+  border:0;
+  border-radius:14px;
+  box-shadow:0 8px 18px rgba(199,154,46,.35);
+}
+.b2b-app-shell .b2b-btn-gold:hover:not(:disabled),
+.capp-shell .capp-btn-primary:hover:not(:disabled),
+.b2b-app-shell .capp-btn-primary:hover:not(:disabled){
+  background:linear-gradient(145deg,#e8c15a,#c79a2e);
+  box-shadow:0 8px 18px rgba(199,154,46,.35);
+  filter:brightness(1.04);
+}
+.b2b-app-shell .b2b-btn-navy{
+  background:linear-gradient(120deg,#0b2545,#1c4a7d);
+  color:#fff;
+  border:0;
+  box-shadow:0 8px 18px rgba(11,37,69,.30);
+}
+.b2b-app-shell .b2b-btn-navy:hover:not(:disabled){
+  background:linear-gradient(120deg,#0b2545,#1c4a7d);
+  color:#fff;
+  filter:brightness(1.08);
+}
+.b2b-app-shell .b2b-btn-ghost{
+  background:#fff;
+  color:#0b2545;
+  border:1.5px solid #c9d8ec;
+  box-shadow:none;
+}
+.b2b-app-shell .b2b-btn-ghost:hover:not(:disabled){
+  background:#eef2f8;
+  border-color:#c79a2e;
+}
+.b2b-app-shell .b2b-btn-ghost-light{
+  background:rgba(255,255,255,.10);
+  color:#fff;
+  border:1.5px solid rgba(255,255,255,.45);
+  box-shadow:none;
+}
+.b2b-app-shell .b2b-btn-ghost-light:hover:not(:disabled){
+  background:rgba(255,255,255,.18);
+  color:#f3d98b;
+}
+/* Flattened admin dash-head sits on light bg: its ghost-light
+   actions need the light treatment, not white-on-white. */
+.b2b-app-shell .b2b-dash-head .b2b-btn-ghost-light{
+  background:#fff;
+  color:#0b2545;
+  border:1.5px solid #c9d8ec;
+}
+.b2b-app-shell .b2b-dash-head .b2b-btn-ghost-light:hover:not(:disabled){
+  background:#eef2f8;
+  color:#0b2545;
+  border-color:#c79a2e;
+}
+.b2b-app-shell .b2b-btn-danger{
+  background:#fff;
+  color:#9c2418;
+  border:1.5px solid #f3c2bd;
+  box-shadow:none;
+}
+.b2b-app-shell .b2b-btn-danger:hover:not(:disabled){background:#fdecea;color:#9c2418}
+.b2b-app-shell .b2b-btn-whatsapp{box-shadow:0 8px 18px rgba(22,137,79,.30)}
+/* No website hover scale/drop-shadow inside the app shells. */
+.capp-shell button:hover:not(:disabled),
+.b2b-app-shell button:hover:not(:disabled){scale:none}
+
+/* ---- Tabs / chips / filters: pill chips stay pill (mockup),
+   tab bar becomes a 16px card with 12px tabs, active = navy,
+   same as customer .capp-filter.active. */
+.b2b-app-shell .b2b-tabs{
+  border-radius:16px;
+  background:#fff;
+  border:1px solid #e4eaf2;
+  box-shadow:0 8px 24px rgba(11,37,69,.07);
+  padding:6px;
+  gap:6px;
+}
+.b2b-app-shell .b2b-tab{border-radius:12px;min-height:48px;box-shadow:none;color:#68798f}
+.b2b-app-shell .b2b-tab-active{
+  background:linear-gradient(120deg,#0b2545,#1c4a7d);
+  color:#fff;
+  box-shadow:none;
+}
+.b2b-app-shell .b2b-tab-active:hover:not(:disabled){
+  background:linear-gradient(120deg,#0b2545,#1c4a7d);
+  color:#fff;
+}
+.b2b-app-shell .b2b-tab-count{background:#e8c15a;color:#231a02}
+.b2b-app-shell .b2b-chip{
+  background:#fff;
+  border:1.5px solid #c9d8ec;
+  color:#43536a;
+  box-shadow:none;
+}
+.b2b-app-shell .b2b-chip-active{
+  background:#0b2545;
+  border-color:#0b2545;
+  color:#fff;
+}
+
+/* ---- Inputs: radius 12, 1.5px #c9d8ec, gold focus — exactly
+   the customer .capp-input. Was radius 4, 1px website border. */
+.b2b-app-shell .b2b-input,
+.b2b-app-shell .b2b-select,
+.b2b-app-shell .b2b-textarea{
+  min-height:52px;
+  border:1.5px solid #c9d8ec;
+  border-radius:12px;
+  background:#fff;
+  padding:12px 14px;
+  color:#12283f;
+}
+.b2b-app-shell .b2b-input:focus,
+.b2b-app-shell .b2b-select:focus,
+.b2b-app-shell .b2b-textarea:focus{
+  outline:3px solid rgba(232,193,90,.55);
+  outline-offset:0;
+  border-color:#c79a2e;
+}
+.b2b-app-shell .b2b-search{
+  border:1.5px solid #c9d8ec;
+  border-radius:12px;
+  background:#fff;
+}
+.b2b-app-shell .b2b-search:focus-within{
+  outline:3px solid rgba(232,193,90,.55);
+  outline-offset:0;
+  border-color:#c79a2e;
+}
+.b2b-app-shell .b2b-label{font-size:14px;color:#0b2545}
+.b2b-app-shell .b2b-checkbox input{accent-color:#c79a2e}
+
+/* ---- Alerts + status pills: customer palette everywhere. */
+.b2b-app-shell .b2b-alert{border-radius:12px}
+.b2b-app-shell .b2b-alert-error{background:#fdecea;color:#9c2418;border-color:#f3c2bd}
+.b2b-app-shell .b2b-alert-success{background:#e7f7ee;color:#116b36;border-color:#b7e4c7}
+.b2b-app-shell .b2b-alert-info{background:#eef2f8;color:#43536a;border-color:#c9d8ec}
+.b2b-app-shell .b2b-pill-pending{background:#fbf0cd;color:#7a5b00}
+.b2b-app-shell .b2b-pill-approved,
+.b2b-app-shell .b2b-pill-completed{background:#e7f7ee;color:#116b36}
+.b2b-app-shell .b2b-pill-rejected,
+.b2b-app-shell .b2b-pill-cancelled{background:#fdecea;color:#9c2418}
+.b2b-app-shell .b2b-pill-confirmed,
+.b2b-app-shell .b2b-pill-category{background:#fbf0cd;color:#7a5b00}
+.b2b-app-shell .b2b-notify-on{border-color:rgba(199,154,46,.65);color:#7a5b00;background:#fffdf4}
+
+/* ---- Bottom navigation: IDENTICAL in customer and agent.
+   White bar, V8 top border, 6px padding + safe-area, items
+   min-height 56, label 11px/700, inactive #68798f, active =
+   navy label on pale-gold pill with gold icon (customer style;
+   agent was solid website-gold icon pill + lift + shadow).
+   Item count differs by role (customer 4, agent 6) — the bar
+   itself no longer does. */
+.b2b-app-shell .b2b-app-bottomnav{
+  width:100%;
+  max-width:560px;
+  margin:0 auto;
+  box-sizing:border-box;
+  background:rgba(255,255,255,.97);
+  border-top:1px solid #e4eaf2;
+  box-shadow:none;
+  padding:6px 4px calc(6px + env(safe-area-inset-bottom));
+}
+.b2b-app-shell .b2b-app-navitem{
+  min-height:56px;
+  padding:6px 2px;
+  border-radius:12px;
+  color:#68798f;
+  font-size:11px;
+  font-weight:700;
+  gap:3px;
+}
+.b2b-app-shell .b2b-app-navicon{width:auto;height:auto;border-radius:0}
+.b2b-app-shell .b2b-app-navlabel{font-size:11px;line-height:1.2}
+.b2b-app-shell .b2b-app-navitem-active{
+  color:#0b2545;
+  background:#fbf0cd;
+  font-weight:800;
+}
+.b2b-app-shell .b2b-app-navitem-active .b2b-app-navicon{
+  background:transparent;
+  color:#c79a2e;
+  transform:none;
+  box-shadow:none;
+}
+.b2b-app-shell .b2b-app-navbadge{background:#d63a2f}
+/* Install prompt is mounted site-wide (__root), outside the app
+   shells — align it explicitly: same card radius + gold rule. */
+.b2b-install-card{border-radius:16px;border-color:#e4eaf2;border-top:4px solid #c79a2e}
+.b2b-app-shell .b2b-app-landing-chips span{border-color:rgba(232,193,90,.55);color:#f3d98b}
+.b2b-app-shell .b2b-step-num{background:#e8c15a;color:#231a02}

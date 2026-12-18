@@ -15,10 +15,15 @@ import {
   LifeBuoy,
   Luggage,
   MapPin,
+  MessageCircle,
   Phone,
   Plane,
   PlaneLanding,
   PlaneTakeoff,
+  Plus,
+  ShieldCheck,
+  Ticket,
+  Trash2,
 } from "lucide-react";
 import destinationsGrid from "@/assets/destinations-grid.jpg";
 import {
@@ -102,6 +107,7 @@ function Countdown({ target, now }: { target: Date; now: Date }) {
 function useLocalChecks(key: string) {
   const [checked, setChecked] = useState<Record<string, boolean>>(() => {
     try {
+      if (typeof window === "undefined") return {};
       return JSON.parse(localStorage.getItem(key) ?? "{}") as Record<string, boolean>;
     } catch {
       return {};
@@ -261,12 +267,112 @@ function flightDayPhase(
   return { phase: "live", departure, returnAt };
 }
 
+/* Mockup V8 frame 30: packing checklist with progress + own items. */
+const PACKING_DEFAULTS = [
+  "Passport + visa print",
+  "Ticket + hotel vouchers",
+  "Ihram (2 sets) + belt",
+  "Daily medicines in hand carry",
+  "Phone charger + power bank",
+  "Saudi SIM / roaming plan",
+  "Cash and card kept separately",
+];
+
+export function PackingChecklist({ request }: { request: CustomerRequest }) {
+  const key = `albahr-packing-${request.id}`;
+  const [items, setItems] = useState<string[]>(() => {
+    try {
+      if (typeof window === "undefined") return PACKING_DEFAULTS;
+      const saved = JSON.parse(localStorage.getItem(`${key}-items`) ?? "null") as string[] | null;
+      return saved?.length ? saved : PACKING_DEFAULTS;
+    } catch {
+      return PACKING_DEFAULTS;
+    }
+  });
+  const [draft, setDraft] = useState("");
+  const { checked, toggle } = useLocalChecks(key);
+  const done = items.filter((item) => checked[item]).length;
+
+  function saveItems(next: string[]) {
+    setItems(next);
+    try {
+      localStorage.setItem(`${key}-items`, JSON.stringify(next));
+    } catch {
+      /* ignore */
+    }
+  }
+
+  return (
+    <div className="capp-doc-traveller" aria-label="Packing checklist">
+      <h3 className="capp-h3">
+        <Luggage size={17} /> Packing checklist
+      </h3>
+      {items.map((item) => (
+        <div className="capp-row-between" key={item}>
+          <label className="capp-check capp-check-grow">
+            <input type="checkbox" checked={!!checked[item]} onChange={() => toggle(item)} />
+            <span>{item}</span>
+          </label>
+          {!PACKING_DEFAULTS.includes(item) ? (
+            <button
+              type="button"
+              className="capp-text-btn"
+              aria-label={`Remove ${item}`}
+              onClick={() => saveItems(items.filter((i) => i !== item))}
+            >
+              <Trash2 size={16} />
+            </button>
+          ) : null}
+        </div>
+      ))}
+      <div
+        className="capp-progress"
+        role="progressbar"
+        aria-valuenow={done}
+        aria-valuemin={0}
+        aria-valuemax={items.length}
+        aria-label="Packing progress"
+      >
+        <span style={{ width: `${items.length ? (done / items.length) * 100 : 0}%` }} />
+      </div>
+      <p className="capp-hint">
+        {done} of {items.length} packed
+        {done === items.length ? " — all packed, Alhamdulillah!" : " — keep going!"}
+      </p>
+      <form
+        className="capp-doc-actions"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const value = draft.trim();
+          if (!value || items.includes(value)) return;
+          saveItems([...items, value]);
+          setDraft("");
+        }}
+      >
+        <input
+          className="capp-input"
+          value={draft}
+          maxLength={80}
+          placeholder="Add my own item…"
+          aria-label="Add my own packing item"
+          onChange={(e) => setDraft(e.target.value)}
+        />
+        <button type="submit" className="capp-btn-outline capp-btn-small" disabled={!draft.trim()}>
+          <Plus size={15} /> Add My Own Item
+        </button>
+      </form>
+    </div>
+  );
+}
+
 export function FlightDayMode({
   request,
   onHelp,
+  onOpenDocuments,
 }: {
   request: CustomerRequest;
   onHelp: (category: SupportCategory) => void;
+  onOpenDocuments?: () => void;
 }) {
   const [trip, setTrip] = useState<TripDetails | null>(null);
   const [preview, setPreview] = useState(false);
@@ -440,6 +546,33 @@ export function FlightDayMode({
             </div>
           </div>
 
+          {/* Mockup V8 frame 31: one-tap ticket, visa and help. */}
+          <div className="capp-quick-actions">
+            <button
+              type="button"
+              className="capp-btn-outline capp-btn-small"
+              onClick={onOpenDocuments}
+            >
+              <Ticket size={16} /> My Ticket
+            </button>
+            <button
+              type="button"
+              className="capp-btn-outline capp-btn-small"
+              onClick={onOpenDocuments}
+            >
+              <ShieldCheck size={16} /> My Visa
+            </button>
+            <button
+              type="button"
+              className="capp-btn-primary capp-btn-small"
+              onClick={() => onHelp("flight")}
+            >
+              <LifeBuoy size={16} /> I Need Help
+            </button>
+          </div>
+
+          <PackingChecklist request={request} />
+
           <h3 className="capp-h3">At the airport</h3>
           <StepList steps={AIRPORT_STEPS} checked={airport.checked} onToggle={airport.toggle} />
           <p className="capp-hint">
@@ -460,9 +593,14 @@ export function FlightDayMode({
                 {trip.driver_phone ? ` · ${trip.driver_phone}` : ""}
               </span>
               {trip.driver_phone ? (
-                <a className="capp-btn-primary capp-btn-small" href={`tel:${trip.driver_phone}`}>
-                  <Phone size={15} /> Call Driver
-                </a>
+                <span className="capp-doc-actions">
+                  <a className="capp-btn-primary capp-btn-small" href={`tel:${trip.driver_phone}`}>
+                    <Phone size={15} /> Call Driver
+                  </a>
+                  <a className="capp-btn-outline capp-btn-small" href={`sms:${trip.driver_phone}`}>
+                    <MessageCircle size={15} /> Message
+                  </a>
+                </span>
               ) : null}
             </div>
           ) : (
@@ -679,5 +817,160 @@ export function RemindersSection({ request }: { request: CustomerRequest }) {
         </p>
       ) : null}
     </section>
+  );
+}
+
+/* ---------------- Alerts screen (mockup V8 bottom-nav tab) ----------------
+   Every trip reminder across the customer's requests in one place, with
+   the reminder schedule explained even before any reminder exists. */
+export function AlertsScreen({
+  requests,
+  onOpenRequest,
+}: {
+  requests: CustomerRequest[];
+  onOpenRequest: (request: CustomerRequest) => void;
+}) {
+  const [rows, setRows] = useState<{ request: CustomerRequest; reminder: CustomerReminder }[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const now = useNow(60_000);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const perRequest = await Promise.all(
+        requests.map(async (request) => {
+          const reminders = await fetchReminders(request.id).catch(() => [] as CustomerReminder[]);
+          return reminders
+            .filter((r) => r.status !== "cancelled")
+            .map((reminder) => ({ request, reminder }));
+        }),
+      );
+      setRows(
+        perRequest.flat().sort((a, b) => a.reminder.remind_at.localeCompare(b.reminder.remind_at)),
+      );
+    } catch {
+      setError("Alerts could not be loaded. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  }, [requests]);
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function markSeen(reminder: CustomerReminder) {
+    const { error: err } = await customerDb.rpc("customer_mark_reminder_seen", {
+      p_reminder_id: reminder.id,
+    });
+    if (err && !/does not exist/i.test(err.message)) {
+      setError(friendlyCustomerError(err, "Could not mark this alert as seen."));
+      return;
+    }
+    setRows((prev) =>
+      prev.map((row) =>
+        row.reminder.id === reminder.id
+          ? { ...row, reminder: { ...row.reminder, seen_at: new Date().toISOString() } }
+          : row,
+      ),
+    );
+  }
+
+  const unseen = rows.filter((r) => !r.reminder.seen_at).length;
+
+  return (
+    <div className="capp-form">
+      <div>
+        <span className="capp-eyebrow">Alerts</span>
+        <h2 className="capp-h2">
+          <Bell size={20} /> Trip reminders
+        </h2>
+        <p className="capp-note">
+          {unseen > 0
+            ? `${unseen} new alert${unseen > 1 ? "s" : ""} for you.`
+            : "We will remind you here — and by app notification — before you travel."}
+        </p>
+      </div>
+
+      {loading ? <p className="capp-muted capp-center">Loading alerts…</p> : null}
+      {error ? (
+        <p className="capp-alert capp-alert-error" role="alert">
+          {error}
+        </p>
+      ) : null}
+
+      {!loading && rows.length === 0 ? (
+        <section className="capp-card capp-form" aria-label="No alerts yet">
+          <h3 className="capp-h3">No alerts yet</h3>
+          <p className="capp-note">
+            Once your travel date is confirmed, your reminders will appear here on this schedule:
+          </p>
+          <ul className="capp-how">
+            <li>
+              <strong>7 days before:</strong> check passport, visa and ticket in Documents.
+            </li>
+            <li>
+              <strong>3 days before:</strong> pack Ihram, medicines, chargers and copies.
+            </li>
+            <li>
+              <strong>1 day before:</strong> weigh bags, keep documents in hand carry.
+            </li>
+            <li>
+              <strong>Flight day:</strong> leave home on time — Flight Day Mode opens in the app.
+            </li>
+          </ul>
+        </section>
+      ) : null}
+
+      {rows.map(({ request, reminder: r }) => {
+        const rel = relativeLabel(r.remind_at, now);
+        const seen = !!r.seen_at;
+        return (
+          <section className="capp-card capp-form" key={r.id} aria-label={r.title}>
+            <div className="capp-row-between">
+              <strong>
+                <Bell size={15} /> {r.title}
+              </strong>
+              <span className={`capp-chip capp-chip-${seen ? "green" : rel.tone}`}>
+                {seen ? "Seen" : rel.text}
+              </span>
+            </div>
+            {r.body ? <p className="capp-note">{r.body}</p> : null}
+            <small className="capp-doc-hint">
+              {request.reference} ·{" "}
+              {new Date(r.remind_at).toLocaleString("en-PK", {
+                weekday: "short",
+                day: "numeric",
+                month: "short",
+                hour: "numeric",
+                minute: "2-digit",
+              })}
+            </small>
+            <div className="capp-doc-actions">
+              <button
+                type="button"
+                className="capp-btn-outline capp-btn-small"
+                onClick={() => onOpenRequest(request)}
+              >
+                Open {request.reference}
+              </button>
+              {!seen ? (
+                <button
+                  type="button"
+                  className="capp-btn-primary capp-btn-small"
+                  onClick={() => void markSeen(r)}
+                >
+                  <Check size={14} /> Mark Seen
+                </button>
+              ) : null}
+            </div>
+          </section>
+        );
+      })}
+
+      <button type="button" className="capp-btn-outline" onClick={() => void load()}>
+        Refresh Alerts
+      </button>
+    </div>
   );
 }

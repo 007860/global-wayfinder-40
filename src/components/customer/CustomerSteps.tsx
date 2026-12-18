@@ -22,6 +22,7 @@ import {
   PAYMENT_ACCOUNT,
   PAYMENT_ACCOUNT_NOT_CONFIGURED_NOTE,
   docTypesFor,
+  documentsVerifiedCount,
   formatPKR,
   friendlyCustomerError,
   fetchDocuments,
@@ -215,11 +216,13 @@ export function DocumentsStep({
   travellers,
   userId,
   onChanged,
+  onContinue,
 }: {
   request: CustomerRequest;
   travellers: RequestTraveller[];
   userId: string;
   onChanged: () => void;
+  onContinue?: () => void;
 }) {
   const [docs, setDocs] = useState<CustomerDocument[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -251,7 +254,10 @@ export function DocumentsStep({
   return (
     <section className="capp-card capp-form" aria-label="Documents">
       <div className="capp-row-between">
-        <h2 className="capp-h2">Step 1 — Documents</h2>
+        <div>
+          <span className="capp-eyebrow">Step 3 of 7 · Documents</span>
+          <h2 className="capp-h2">Upload your documents</h2>
+        </div>
         <span className="capp-chip capp-chip-gold">
           {done} of {required.length} sent
         </span>
@@ -296,6 +302,18 @@ export function DocumentsStep({
         <ShieldCheck size={14} /> Your documents are private. Only you and the Al-Bahr team can open
         them, and scans are deleted 30 days after your return or case closure.
       </p>
+      {onContinue ? (
+        documentsVerifiedCount(request.service_type, travellers, docs).allVerified ? (
+          <button type="button" className="capp-btn-primary" onClick={onContinue}>
+            Documents Verified — Continue to Advance
+          </button>
+        ) : (
+          <p className="capp-hint">
+            <ShieldCheck size={14} /> Advance payment opens only after our team verifies every
+            document above. No payment is due yet.
+          </p>
+        )
+      ) : null}
     </section>
   );
 }
@@ -337,11 +355,15 @@ function receiptText(r: CustomerReceipt, customerName?: string): string {
 export function AdvanceStep({
   request,
   quote,
+  travellers = [],
   onChanged,
+  onContinue,
 }: {
   request: CustomerRequest;
   quote: CustomerQuote;
+  travellers?: RequestTraveller[];
   onChanged: () => void;
+  onContinue?: () => void;
 }) {
   const settings = useAppSettings();
   // Official account: published app_settings payment_* rows when set,
@@ -389,6 +411,33 @@ export function AdvanceStep({
   const remaining = Math.max(0, advance - verified);
   const paid = verified >= advance;
   const checking = claims.filter((c) => c.status === "claimed");
+  // Payment cap: never claim more than the advance still due,
+  // counting payments already submitted and being checked.
+  const checkingTotal = checking
+    .filter((c) => c.purpose !== "balance")
+    .reduce((sum, c) => sum + Number(c.amount_pkr || 0), 0);
+  const claimCap = Math.max(0, remaining - checkingTotal);
+  // QA gate: advance opens only after all documents are verified
+  // (customers who already paid keep their paid screen).
+  const [docs, setDocs] = useState<CustomerDocument[] | null>(null);
+  useEffect(() => {
+    let mounted = true;
+    fetchDocuments(request.id)
+      .then((d) => {
+        if (mounted) setDocs(d);
+      })
+      .catch(() => {
+        if (mounted) setDocs([]);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [request.id]);
+  const docGate =
+    travellers.length > 0 && docs
+      ? documentsVerifiedCount(request.service_type, travellers, docs)
+      : null;
+  const advanceLocked = !paid && verified === 0 && docGate !== null && !docGate.allVerified;
 
   async function copyReference() {
     try {
@@ -403,12 +452,25 @@ export function AdvanceStep({
   async function submitClaim(e: FormEvent) {
     e.preventDefault();
     if (!paymentConfigured) return;
+    const amount = Number(form.amount);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setError("Please enter the amount you paid.");
+      return;
+    }
+    if (amount > claimCap) {
+      setError(
+        claimCap > 0
+          ? `This is more than the advance still due. You can submit at most ${formatPKR(claimCap)} now.`
+          : "Your advance is already fully submitted and being checked. Please wait for verification.",
+      );
+      return;
+    }
     setBusy(true);
     setError(null);
     setNotice(null);
     const { error: err } = await customerDb.rpc("submit_payment_claim", {
       p_request_id: request.id,
-      p_amount_pkr: Number(form.amount),
+      p_amount_pkr: amount,
       p_method: form.method,
       p_sender_name: form.sender.trim(),
       p_transaction_ref: form.txnRef.trim(),
@@ -437,10 +499,30 @@ export function AdvanceStep({
     URL.revokeObjectURL(url);
   }
 
+  if (advanceLocked && docGate) {
+    return (
+      <section className="capp-card capp-form" aria-label="Advance payment">
+        <span className="capp-eyebrow">Step 4 of 7 · Advance</span>
+        <h2 className="capp-h2">Advance opens after document verification</h2>
+        <p className="capp-muted">
+          For your safety, we do not take the advance until our team verifies every document.
+          Verified so far: {docGate.verified} of {docGate.required}. Please complete the
+          Documents step — the payment form opens here automatically after verification.
+        </p>
+        <p className="capp-hint">
+          <ShieldCheck size={14} /> No payment is due yet. Never pay any personal number.
+        </p>
+      </section>
+    );
+  }
+
   return (
     <section className="capp-card capp-form" aria-label="Advance payment">
       <div className="capp-row-between">
-        <h2 className="capp-h2">Step 2 — Advance Payment</h2>
+        <div>
+          <span className="capp-eyebrow">Step 4 of 7 · Advance</span>
+          <h2 className="capp-h2">Pay advance to confirm</h2>
+        </div>
         {paid ? (
           <span className="capp-chip capp-chip-green">Advance Paid</span>
         ) : verified > 0 ? (
@@ -567,6 +649,7 @@ export function AdvanceStep({
                     className="capp-input"
                     type="number"
                     min={1}
+                    max={claimCap || undefined}
                     required
                     inputMode="numeric"
                     value={form.amount}
@@ -700,6 +783,11 @@ export function AdvanceStep({
             </div>
           ))}
         </div>
+      ) : null}
+      {paid && onContinue ? (
+        <button type="button" className="capp-btn-primary" onClick={onContinue}>
+          Continue to Visa
+        </button>
       ) : null}
     </section>
   );

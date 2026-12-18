@@ -1,9 +1,8 @@
 // Unified Al-Bahr app entry (/app) — Scope A.
 //
-// One app for everyone: the welcome screen shows only the Makkah photo
-// (a CSS crop of the existing destinations-grid.jpg asset — see
-// .uapp-screen in styles.css — so no new binary file is needed),
-// the original company logo on a frosted card, the seven services, Start
+// One app for everyone: the splash and welcome screens show only the
+// super HD night Kaaba photo (src/lib/splash-image.ts), the transparent
+// original company logo, the seven service chips, Start
 // and the rights line. Start asks one question — Customer or B2B Agent
 // (one account, one role) — and then opens the existing CustomerApp or
 // B2BPortal unchanged. There is no public Admin option: a signed-in
@@ -18,6 +17,10 @@ import { SPLASH_MAKKAH_IMAGE } from "@/lib/splash-image";
 import { supabase } from "@/integrations/supabase/client";
 import { useHistoryScreen } from "@/lib/app-history";
 import { fetchCurrentAgent, isB2BAdmin } from "@/lib/b2b";
+import {
+  isRecoveryPending,
+  PASSWORD_SET_EVENT,
+} from "@/lib/recovery-pending";
 
 // The B2B shells are heavy (rates, vouchers, admin desks); load them
 // only when a partner/admin actually enters, so the welcome screen and
@@ -50,7 +53,12 @@ function Loading() {
       style={{ backgroundImage: `url(${SPLASH_MAKKAH_IMAGE})` }}
     >
       <div className="uapp-logo-card">
-        <img src="/logo.png" alt="Al-Bahr Horizon Travels & Consultants (Pvt.) Ltd." />
+        <img
+          src="/logo.png"
+          alt="Al-Bahr Horizon Travels & Consultants (Pvt.) Ltd."
+          width={910}
+          height={526}
+        />
       </div>
       <p className="uapp-loading-text">Loading…</p>
     </div>
@@ -126,6 +134,10 @@ export function UnifiedApp() {
   useEffect(() => {
     let cancelled = false;
     const recogniseAdmin = async (userId: string) => {
+      // QA critical: a recovery session (reset link / recovery OTP)
+      // must set a new password first — never skip straight into
+      // Admin Home. Recognition re-runs on PASSWORD_SET_EVENT.
+      if (isRecoveryPending()) return;
       try {
         const agent = await fetchCurrentAgent(userId);
         if (!cancelled && isB2BAdmin(agent)) {
@@ -140,10 +152,17 @@ export function UnifiedApp() {
       const user = data.session?.user;
       if (user) void recogniseAdmin(user.id);
     });
+    const onPasswordSet = () => {
+      void supabase.auth.getSession().then(({ data }) => {
+        const user = data.session?.user;
+        if (user && !cancelled) void recogniseAdmin(user.id);
+      });
+    };
+    window.addEventListener(PASSWORD_SET_EVENT, onPasswordSet);
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === "PASSWORD_RECOVERY") return;
+      if (event === "PASSWORD_RECOVERY" || isRecoveryPending()) return;
       const user = session?.user;
       if (!user) return;
       // Defer: calling Supabase inside the auth callback can deadlock
@@ -154,11 +173,12 @@ export function UnifiedApp() {
     });
     return () => {
       cancelled = true;
+      window.removeEventListener(PASSWORD_SET_EVENT, onPasswordSet);
       subscription.unsubscribe();
     };
   }, []);
 
-  if (screen === "customer") return <CustomerApp />;
+  if (screen === "customer") return <CustomerApp onBack={() => setScreen("who")} />;
   if (screen === "agent") {
     return (
       <Suspense fallback={<Loading />}>
@@ -188,6 +208,9 @@ export function UnifiedApp() {
             <img
               src="/logo.png"
               alt="Al-Bahr Horizon Travels & Consultants (Pvt.) Ltd."
+              width={910}
+              height={526}
+              fetchPriority="high"
             />
           </div>
           <div className="uapp-splash-bar" aria-hidden="true">
@@ -200,24 +223,31 @@ export function UnifiedApp() {
   }
 
   if (screen === "who") {
+    // Mockup V8 frame 2, exact: white screen, logo top-left, gold
+    // Customer card, white B2B card, navy one-role card, services
+    // line at the bottom. Back returns to the welcome screen.
     return (
-      <div
-        className="uapp-screen"
-        style={{ backgroundImage: `url(${MAKKAH_HD_IMAGE})` }}
-      >
+      <div className="uapp-who-screen">
         <main className="uapp-who">
-          <button
-            type="button"
-            className="uapp-back"
-            onClick={() => setScreen("welcome")}
-          >
-            ← Back
-          </button>
+          <div className="uapp-who-top">
+            <img
+              src="/logo.png"
+              alt="Al-Bahr Horizon Travels & Consultants (Pvt.) Ltd."
+              className="uapp-who-logo"
+            />
+            <button
+              type="button"
+              className="uapp-back"
+              onClick={() => setScreen("welcome")}
+            >
+              ← Back
+            </button>
+          </div>
           <h1 className="uapp-who-title">Who are you?</h1>
           <p className="uapp-who-sub">Choose one.</p>
           <button
             type="button"
-            className="uapp-role"
+            className="uapp-role uapp-role-gold"
             onClick={() => setScreen("customer")}
           >
             <span className="uapp-role-icon" aria-hidden="true">
@@ -243,10 +273,16 @@ export function UnifiedApp() {
             </span>
             <ChevronRight size={22} aria-hidden="true" />
           </button>
-          <p className="uapp-role-note">
-            One account, one role — always.
+          <div className="uapp-role-note">
+            <strong>One account, one role — always.</strong>
+            <span>
+              Customers never see agent rates. Agents never see customer data.
+            </span>
+          </div>
+          <p className="uapp-who-services">
+            Umrah · Visit Visa · Air Ticket · GAMCA
             <br />
-            Customers never see agent rates. Agents never see customer data.
+            Jobs Abroad · Study in Germany · Tours
           </p>
         </main>
       </div>
@@ -255,7 +291,7 @@ export function UnifiedApp() {
 
   return (
     <div
-      className="uapp-screen"
+      className="uapp-screen uapp-welcome-screen"
       style={{ backgroundImage: `url(${SPLASH_MAKKAH_IMAGE})` }}
     >
       <main className="uapp-welcome">
@@ -263,6 +299,8 @@ export function UnifiedApp() {
           <img
             src="/logo.png"
             alt="Al-Bahr Horizon Travels & Consultants (Pvt.) Ltd."
+            width={910}
+            height={526}
           />
         </div>
         <ul className="uapp-chips" aria-label="Our services">

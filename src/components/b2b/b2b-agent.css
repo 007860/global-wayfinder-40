@@ -1,0 +1,273 @@
+/* B2B Agent — Mockup V8 (frames 53-55), same visual language as the
+   customer app: navy #0b2545, gold #e8c15a/#c79a2e, white cards,
+   14-16px radii, centred phone column, 5-item bottom bar.
+   Imported by B2BPortal.tsx only; styles.css is not touched.
+   Every rule is scoped to .b2b-app-shell so the website portal and
+   the admin desks keep their existing layout. */
+
+/* One centred phone column on desktop, full-bleed on phones —
+   identical treatment to .capp-shell .capp-bottombar. */
+.b2b-app-shell .b2b-app-topbar,
+.b2b-app-shell .b2b-app-welcome,
+.b2b-app-shell .b2b-app-bottomnav {
+  width: 100%;
+  max-width: 560px;
+  margin-left: auto;
+  margin-right: auto;
+  box-sizing: border-box;
+}
+.b2b-app-shell .b2b-app-scroll {
+  max-width: 560px;
+}
+.b2b-app-shell {
+  box-shadow: 0 0 40px rgba(11, 37, 69, 0.12);
+}
+
+/* ---- Frame 53: B2B Agent Login ---- */
+.b2b-agent-login-head {
+  position: relative;
+}
+.b2b-agent-back {
+  position: absolute;
+  left: 8px;
+  top: calc(10px + env(safe-area-inset-top));
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+}
+.b2b-agent-note-card {
+  margin-top: 14px;
+  padding: 12px 16px;
+}
+.b2b-agent-kv {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 0;
+  font-size: 13.5px;
+  min-width: 0;
+}
+.b2b-agent-kv > span {
+  color: #68798f;
+  flex: 0 0 auto;
+}
+.b2b-agent-kv > strong {
+  text-align: right;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.b2b-agent-partner-desk {
+  font-weight: 700;
+  color: #0b2545;
+}
+
+/* ---- Frame 54: Agent Home ---- */
+.b2b-agent-home {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.b2b-agent-home-hero {
+  background: linear-gradient(145deg, #0b2545, #14365f);
+  color: #fff;
+  border-radius: 16px;
+  padding: 16px;
+  box-shadow: 0 4px 14px rgba(11, 37, 69, 0.14);
+  min-width: 0;
+}
+.b2b-agent-home-badge {
+  display: inline-block;
+  max-width: 100%;
+  background: rgba(232, 193, 90, 0.16);
+  color: #f3d98b;
+  border: 1px solid rgba(232, 193, 90, 0.45);
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  overflow-wrap: break-word;
+  margin: 0 0 10px;
+}
+.b2b-agent-home-hero h2 {
+  font-size: 22px;
+  line-height: 1.25;
+  margin: 0 0 6px;
+  overflow-wrap: break-word;
+}
+.b2b-agent-home-hero p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  opacity: 0.88;
+}
+.b2b-agent-home-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.b2b-agent-home-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  min-width: 0;
+  min-height: 104px;
+  padding: 13px;
+  text-align: left;
+  font: inherit;
+  color: #0b2545;
+  background: #fff;
+  border: 1px solid #e4eaf2;
+  border-radius: 16px;
+  box-shadow: 0 4px 14px rgba(11, 37, 69, 0.06);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+.b2b-agent-home-card:active {
+  transform: scale(0.98);
+  border-color: #e8c15a;
+}
+.b2b-agent-home-card strong {
+  font-size: 15px;
+  line-height: 1.3;
+  overflow-wrap: break-word;
+}
+.b2b-agent-home-card > span:last-of-type {
+  font-size: 12px;
+  line-height: 1.45;
+  color: #68798f;
+  overflow-wrap: break-word;
+}
+.b2b-agent-home-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  margin-bottom: 4px;
+  border-radius: 12px;
+  background: #fbf0cd;
+  color: #7a5b00;
+  flex: 0 0 auto;
+}
+.b2b-agent-home-chev {
+  position: absolute;
+  top: 14px;
+  right: 10px;
+  color: #b6c2d4;
+}
+
+/* Back to Agent Home (every non-home app pane) */
+.b2b-agent-home-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  margin: 0 0 10px;
+  padding: 8px 14px 8px 10px;
+  border: 1px solid #e4eaf2;
+  border-radius: 999px;
+  background: #fff;
+  color: #0b2545;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.b2b-agent-home-back:active {
+  transform: scale(0.97);
+}
+
+/* Bell (Pulse) in the top bar — mockup frames 54/55 */
+.b2b-agent-bell {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 auto;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.b2b-agent-bell:active {
+  transform: scale(0.94);
+}
+.b2b-agent-bell .b2b-app-navbadge {
+  top: 2px;
+  right: 2px;
+}
+
+/* Bottom bar: mockup/customer treatment — active item gold-tinted,
+   labels never wrap or overlap at phone width. */
+.b2b-app-shell .b2b-app-navitem {
+  min-width: 0;
+  padding-left: 2px;
+  padding-right: 2px;
+}
+.b2b-app-shell .b2b-app-navlabel {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.b2b-app-shell .b2b-app-navitem-active .b2b-app-navicon {
+  background: #fbf0cd;
+  color: #7a5b00;
+  box-shadow: none;
+}
+
+/* Long agency names / emails / amounts wrap instead of overlapping. */
+.b2b-app-shell .b2b-card,
+.b2b-app-shell .b2b-auth-card,
+.b2b-app-shell .b2b-alert,
+.b2b-app-shell .b2b-request-card,
+.b2b-app-shell .b2b-rate-card {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.b2b-app-shell .b2b-app-topbar-title {
+  overflow-wrap: break-word;
+}
+
+@media (max-width: 360px) {
+  .b2b-agent-home-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .b2b-agent-home-card {
+    padding: 11px;
+    min-height: 96px;
+  }
+  .b2b-agent-home-hero h2 {
+    font-size: 19px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .b2b-agent-home-card,
+  .b2b-agent-home-back,
+  .b2b-agent-bell {
+    transition: none;
+  }
+}
+
+/* Top bar: title shrinks with ellipsis, bell + Approved pill never
+   squeeze or overlap it at 320px. */
+.b2b-app-shell .b2b-app-topbar-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.b2b-app-shell .b2b-app-topbar .b2b-pill {
+  flex: 0 0 auto;
+}
