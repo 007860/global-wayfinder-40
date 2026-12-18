@@ -16,6 +16,7 @@ import { CustomerApp } from "@/components/customer/CustomerApp";
 import { MAKKAH_HD_IMAGE } from "@/lib/makkah-image";
 import { SPLASH_MAKKAH_IMAGE } from "@/lib/splash-image";
 import { supabase } from "@/integrations/supabase/client";
+import { useHistoryScreen } from "@/lib/app-history";
 import { fetchCurrentAgent, isB2BAdmin } from "@/lib/b2b";
 
 // The B2B shells are heavy (rates, vouchers, admin desks); load them
@@ -64,6 +65,12 @@ export function UnifiedApp() {
   // recognition run in effects after mount and may move past the
   // splash sooner — the timer never overrides those.
   const [screen, setScreen] = useState<Screen>("splash");
+
+  // Phone Back returns to the previous app screen instead of closing
+  // the app; only the welcome (first) screen lets Back leave.
+  useHistoryScreen("unified", screen, (value) => {
+    if (value !== "splash") setScreen(value as Screen);
+  }, { seedValues: ["splash", "welcome"] });
 
   useEffect(() => {
     const timer = window.setTimeout(() => {

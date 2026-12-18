@@ -28,6 +28,7 @@ import {
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { requestAuthEmail } from "@/lib/auth-email";
+import { useHistoryScreen } from "@/lib/app-history";
 import { BrandLogo } from "@/components/BrandLogo";
 import { WhatsAppIcon } from "@/components/SocialIcons";
 import { EnableNotifications } from "@/components/b2b/EnableNotifications";
@@ -976,7 +977,7 @@ function RecoveryForm({
     }
     // Clear the recovery tokens from the URL so a refresh does not
     // re-enter recovery mode.
-    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
     setNotice("Password changed successfully. Taking you to your portal…");
     window.setTimeout(onDone, 900);
   }
@@ -1036,6 +1037,19 @@ function Landing({ appMode = false }: { appMode?: boolean }) {
   // as the default tab. Rates stay locked until login + approval.
   const [tab, setTab] = useState<"login" | "register">(appMode ? "register" : "login");
   const [appView, setAppView] = useState<"landing" | "auth">("landing");
+
+  // Phone Back: auth screen returns to the B2B landing screen instead
+  // of closing the app (dashboard tabs already carry their own
+  // history entries via the ?tab= param).
+  useHistoryScreen(
+    "b2b-auth",
+    appMode ? `${appView}:${tab}` : "web",
+    (value) => {
+      const [view, authTab] = value.split(":", 2);
+      if (view === "landing" || view === "auth") setAppView(view);
+      if (authTab === "login" || authTab === "register") setTab(authTab);
+    },
+  );
 
   if (appMode && appView === "landing") {
     const benefits = [
@@ -2878,7 +2892,7 @@ export function B2BPortal({ appMode = false }: { appMode?: boolean }) {
               type="button"
               className="b2b-btn b2b-btn-gold"
               onClick={() => {
-                window.history.replaceState(null, "", window.location.pathname);
+                window.history.replaceState(window.history.state, "", window.location.pathname);
                 setRecoveryMode(false);
               }}
             >
@@ -2906,7 +2920,7 @@ export function B2BPortal({ appMode = false }: { appMode?: boolean }) {
               type="button"
               className="b2b-btn b2b-btn-gold"
               onClick={() => {
-                window.history.replaceState(null, "", window.location.pathname);
+                window.history.replaceState(window.history.state, "", window.location.pathname);
                 window.location.reload();
               }}
             >
