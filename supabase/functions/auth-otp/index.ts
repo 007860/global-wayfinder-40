@@ -92,6 +92,28 @@ async function secretMatches(provided: string, expected: string): Promise<boolea
   return diff === 0;
 }
 
+// Platform-injected service-role key. Lovable Cloud fills the
+// legacy SUPABASE_SERVICE_ROLE_KEY name; newer Supabase projects
+// inject SUPABASE_SECRET_KEYS as a JSON object instead, so accept
+// either shape — the key itself is never handled by a human.
+function injectedServiceRoleKey(): string {
+  const legacy = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  if (legacy) return legacy;
+  try {
+    const parsed = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}") as Record<
+      string,
+      unknown
+    >;
+    if (typeof parsed.default === "string") return parsed.default;
+    for (const value of Object.values(parsed)) {
+      if (typeof value === "string" && value) return value;
+    }
+  } catch {
+    // Fall through to the not_configured refusal below.
+  }
+  return "";
+}
+
 function sanitizeMetadata(input: unknown): Record<string, string> {
   const out: Record<string, string> = {};
   if (!input || typeof input !== "object") return out;
@@ -124,9 +146,9 @@ Deno.serve(async (request: Request): Promise<Response> => {
   }
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
-  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  const serviceRoleKey = injectedServiceRoleKey();
   if (!supabaseUrl || !serviceRoleKey) {
-    console.error("[auth-otp] injected SUPABASE_URL/SUPABASE_SERVICE_ROLE_KEY missing");
+    console.error("[auth-otp] injected SUPABASE_URL/service-role key missing");
     return json({ ok: false, error: "not_configured" }, 503);
   }
 
