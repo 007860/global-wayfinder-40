@@ -33,7 +33,6 @@ import { useHistoryScreen } from "@/lib/app-history";
 import { clearRecoveryPending } from "@/lib/recovery-pending";
 import destinationsGrid from "@/assets/destinations-grid.jpg";
 import travelIstanbul from "@/assets/travel-istanbul.jpg";
-import { MAKKAH_HD_IMAGE } from "@/lib/makkah-image";
 import {
   customerDb,
   SERVICES,
@@ -2300,14 +2299,6 @@ export function CustomerApp({ onBack }: { onBack?: () => void } = {}) {
   const signedInCustomer = !!user && !isPartner && !!profile;
   // No bottom navigation before sign-in (or in partner/recovery states).
   const showBottomNav = signedInCustomer && !recoveryMode;
-  const hour = new Date().getHours();
-  const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
-  const heroStyle = useMemo(
-    () => ({
-      backgroundImage: `linear-gradient(180deg, rgba(11,37,69,.08), rgba(11,37,69,.82)), url(${MAKKAH_HD_IMAGE})`,
-    }),
-    [],
-  );
 
   // Phone Back returns to the previous customer screen (tab, request
   // detail, guide) instead of closing the app.
@@ -2362,24 +2353,23 @@ export function CustomerApp({ onBack }: { onBack?: () => void } = {}) {
 
   return (
     <div className="capp-shell">
-      <header className="capp-hero" style={heroStyle}>
-        <div className="capp-hero-inner">
+      {/* Mockup V8 top bar: small original logo left, bell right,
+          white background. No photo hero, no greeting heading. */}
+      <header className="capp-topbar">
+        <div className="capp-topbar-inner">
           {onBack && !authLoading && !user && !recoveryMode ? (
-            <button type="button" className="capp-auth-exit" onClick={onBack}>
-              ← Back
+            <button type="button" className="capp-topbar-back" onClick={onBack} aria-label="Back">
+              ←
             </button>
           ) : null}
           <img src="/logo.png" alt="Al-Bahr Horizon Travels" className="capp-logo" />
-          <h1>
-            {signedInCustomer && profile
-              ? `${greeting}, ${profile.full_name.split(" ")[0]}`
-              : greeting}
-          </h1>
-          <p>
-            {signedInCustomer
-              ? "Your requests, quotes and trip documents — all in one place."
-              : "Umrah, visit visas, air tickets and more. Send a request, receive a clear quote, and travel with everything in one place."}
-          </p>
+          {signedInCustomer ? (
+            <button type="button" className="capp-bell" aria-label="Alerts" onClick={() => go("requests")}>
+              🔔
+            </button>
+          ) : (
+            <span className="capp-bell-spacer" aria-hidden="true" />
+          )}
         </div>
       </header>
 
@@ -2522,7 +2512,8 @@ export function CustomerApp({ onBack }: { onBack?: () => void } = {}) {
                 Umrah first and highlighted. "Other" stays in the
                 New Request form picker only. */}
             <section className="capp-card capp-form" aria-label="Our services">
-              <h2 className="capp-h2">Our services</h2>
+              <h2 className="capp-h2">Home — All Services</h2>
+              <p className="capp-muted"><strong>No service is hidden inside another.</strong> Every service name, purpose and next step is clearly shown here.</p>
               <div className="capp-service-rows">
                 {SERVICES.filter((svc) => svc.value !== "other").map((svc) => {
                   const Icon = SERVICE_ICONS[svc.value];
