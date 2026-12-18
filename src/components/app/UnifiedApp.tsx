@@ -14,6 +14,7 @@ import { Suspense, lazy, useEffect, useState } from "react";
 import { Building2, ChevronRight, Luggage } from "lucide-react";
 import { CustomerApp } from "@/components/customer/CustomerApp";
 import { MAKKAH_HD_IMAGE } from "@/lib/makkah-image";
+import { SPLASH_MAKKAH_IMAGE } from "@/lib/splash-image";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchCurrentAgent, isB2BAdmin } from "@/lib/b2b";
 
@@ -45,7 +46,7 @@ function Loading() {
       className="uapp-screen uapp-loading"
       role="status"
       aria-live="polite"
-      style={{ backgroundImage: `url(${MAKKAH_HD_IMAGE})` }}
+      style={{ backgroundImage: `url(${SPLASH_MAKKAH_IMAGE})` }}
     >
       <div className="uapp-logo-card">
         <img src="/logo.png" alt="Al-Bahr Horizon Travels & Consultants (Pvt.) Ltd." />
@@ -173,7 +174,7 @@ export function UnifiedApp() {
         role="status"
         aria-live="polite"
         aria-label="Loading Al-Bahr Horizon Travels"
-        style={{ backgroundImage: `url(${MAKKAH_HD_IMAGE})` }}
+        style={{ backgroundImage: `url(${SPLASH_MAKKAH_IMAGE})` }}
       >
         <main className="uapp-splash-inner">
           <div className="uapp-logo-card uapp-splash-logo">
@@ -248,7 +249,7 @@ export function UnifiedApp() {
   return (
     <div
       className="uapp-screen"
-      style={{ backgroundImage: `url(${MAKKAH_HD_IMAGE})` }}
+      style={{ backgroundImage: `url(${SPLASH_MAKKAH_IMAGE})` }}
     >
       <main className="uapp-welcome">
         <div className="uapp-logo-card">

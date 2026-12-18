@@ -270,3 +270,30 @@
 
 .capp-shell .capp-grid2{grid-template-columns:1fr 1fr}
 .capp-shell .capp-main>form{overflow:hidden}
+
+/* Fit-to-screen v2: content SHRINKS to fit, nothing is cut off.
+   Flexible rows/cards absorb the phone height instead of overflow. */
+.capp-shell .capp-hero-inner{padding:8px 16px 10px}
+.capp-shell .capp-logo{width:44px;height:44px}
+.capp-shell .capp-hero h1{font-size:19px}
+.capp-shell .capp-main>*{flex:1;min-height:0}
+.capp-shell .capp-main>form,.capp-shell .capp-main>.capp-form{display:flex;flex-direction:column}
+.capp-shell .capp-service-grid{flex:1;min-height:0;grid-auto-rows:1fr}
+.capp-shell .capp-service-photo{min-height:0;height:100%}
+.capp-shell .capp-service-photo .capp-service-photo-img{flex:1;min-height:26px;height:auto}
+.capp-shell .capp-service-photo.capp-service-featured .capp-service-photo-img{min-height:40px}
+.capp-shell .capp-service-compact .capp-service-photo-img{min-height:20px}
+.capp-shell .capp-field{gap:4px;font-size:13px}
+.capp-shell .capp-input{min-height:44px}
+.capp-shell .capp-card{padding:13px}
+.capp-shell .capp-ziyarat{padding:10px 12px;gap:5px}
+.capp-shell .capp-ziyarat-sub{font-size:12px;line-height:1.35}
+@media (max-height:760px){
+ .capp-shell .capp-hero p{display:none}
+ .capp-shell .capp-hint{display:none}
+ .capp-shell .capp-logo{width:36px;height:36px}
+ .capp-shell .capp-hero h1{font-size:17px;margin:2px 0 0}
+ .capp-shell .capp-btn-primary{min-height:46px}
+ .capp-shell .capp-input{min-height:42px;padding:8px 11px}
+ .capp-shell .capp-form{gap:7px}
+}
