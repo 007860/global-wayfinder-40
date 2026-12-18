@@ -5,7 +5,7 @@
 // Dual control: the refund proposer can never decide their own refund
 // (UI disables it here; unified-app-v8.sql enforces it in the RPC and
 // with a table check constraint).
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Bell,
   ChevronRight,
@@ -891,8 +891,21 @@ export function AdminWelcomeGate({
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Parent re-renders (stats/notifications) must never reset an in-progress
+  // enrolment: switching to the authenticator app and back used to wipe the
+  // QR/code screen and strand an unverified factor, which then blocked
+  // every new setup attempt. Keep callbacks in refs and check only once.
+  const onReadyRef = useRef(onReady);
+  onReadyRef.current = onReady;
+  const checkedRef = useRef(false);
+  const stateRef = useRef<MfaState>(state);
+  stateRef.current = state;
 
-  const check = useCallback(async () => {
+  const check = useCallback(async (force = false) => {
+    if (!force && checkedRef.current) return;
+    if (!force && (stateRef.current.kind === "enroll" || stateRef.current.kind === "challenge"))
+      return;
+    checkedRef.current = true;
     setState({ kind: "checking" });
     const [{ data: aal, error: aalError }, { data: factors, error: factorsError }] =
       await Promise.all([
@@ -908,13 +921,15 @@ export function AdminWelcomeGate({
     }
     if (aal?.currentLevel === "aal2") {
       setState({ kind: "ready" });
-      onReady();
+      onReadyRef.current();
       return;
     }
-    const verified = (factors?.totp ?? []).find((f) => f.status === "verified");
+    const verified = (factors?.all ?? factors?.totp ?? []).find(
+      (f) => f.factor_type === "totp" && f.status === "verified",
+    );
     if (verified) setState({ kind: "challenge", factorId: verified.id });
     else setState({ kind: "setup" });
-  }, [onReady]);
+  }, []);
 
   useEffect(() => {
     void check();
@@ -923,21 +938,52 @@ export function AdminWelcomeGate({
   async function startEnroll() {
     setBusy(true);
     setError(null);
-    const { data, error: err } = await supabase.auth.mfa.enroll({
-      factorType: "totp",
-      friendlyName: "Al-Bahr Admin",
-    });
-    setBusy(false);
-    if (err || !data) {
-      setError("Authenticator setup could not start. Please try again.");
-      return;
+    try {
+      // A previous attempt that was interrupted (app switch, reload) leaves
+      // an unverified factor behind; enrolling again then fails. Remove
+      // unverified TOTP factors first. A verified factor is never removed:
+      // if one exists, go straight to the code challenge instead.
+      const { data: factors } = await supabase.auth.mfa.listFactors();
+      const all = factors?.all ?? [];
+      const verified = all.find((f) => f.factor_type === "totp" && f.status === "verified");
+      if (verified) {
+        setState({ kind: "challenge", factorId: verified.id });
+        return;
+      }
+      for (const stale of all.filter(
+        (f) => f.factor_type === "totp" && f.status !== "verified",
+      )) {
+        await supabase.auth.mfa.unenroll({ factorId: stale.id });
+      }
+      let { data, error: err } = await supabase.auth.mfa.enroll({
+        factorType: "totp",
+        friendlyName: "Al-Bahr Admin",
+      });
+      if (err || !data) {
+        // One retry with a unique name in case a stale factor could not be
+        // removed above (duplicate friendly-name is the usual blocker).
+        const retry = await supabase.auth.mfa.enroll({
+          factorType: "totp",
+          friendlyName: `Al-Bahr Admin ${Date.now()}`,
+        });
+        data = retry.data;
+        err = retry.error;
+      }
+      if (err || !data) {
+        setError(
+          "Authenticator setup could not start. Sign out, sign in again, then tap Set Up Authenticator.",
+        );
+        return;
+      }
+      setState({
+        kind: "enroll",
+        factorId: data.id,
+        qrCode: data.totp.qr_code,
+        secret: data.totp.secret,
+      });
+    } finally {
+      setBusy(false);
     }
-    setState({
-      kind: "enroll",
-      factorId: data.id,
-      qrCode: data.totp.qr_code,
-      secret: data.totp.secret,
-    });
   }
 
   async function verify(factorId: string) {
@@ -966,7 +1012,8 @@ export function AdminWelcomeGate({
       return;
     }
     setCode("");
-    onReady();
+    setState({ kind: "ready" });
+    onReadyRef.current();
   }
 
   const factorId = state.kind === "challenge" || state.kind === "enroll" ? state.factorId : null;
@@ -1002,7 +1049,7 @@ export function AdminWelcomeGate({
           <button
             type="button"
             className="b2b-btn b2b-btn-gold b2b-btn-block"
-            onClick={() => void check()}
+            onClick={() => void check(true)}
           >
             Try again
           </button>
