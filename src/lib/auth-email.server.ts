@@ -10,9 +10,26 @@
 // in Resend, DNS in Spaceship). The existing verifyOtp() UI is
 // unchanged. No database/user migration, sessions/RLS untouched.
 //
+// Where generateLink runs: Lovable Cloud does not expose the
+// service-role key, and the copy in Vercel proved invalid (401
+// "Invalid API key" in runtime logs), with no correct key
+// available. So when AUTH_EDGE_SECRET is set, code generation is
+// delegated to the `auth-otp` Supabase Edge Function
+// (supabase/functions/auth-otp), which receives the real
+// SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY injected by the
+// platform and returns ONLY the email_otp digits to this route
+// over HTTPS, gated by the shared secret. The action link and
+// hashed token never leave Supabase. Rate limits, generic
+// responses and the Resend send stay here. With AUTH_EDGE_SECRET
+// unset, the previous direct generateLink path runs unchanged.
+//
 // Rollout is flag-gated and fail-safe:
 //   AUTH_EMAIL_VIA_RESEND=1   enables this path (default: off)
 //   RESEND_API_KEY            Resend API key (Vercel env, secret)
+//   AUTH_EDGE_SECRET          shared secret with the auth-otp
+//                             Edge Function (same generated value
+//                             in Vercel env and Lovable Cloud
+//                             function secrets, >= 32 chars)
 // With the flag off or the key missing, the handler answers
 // { mode: "fallback" } and the client runs the previous direct
 // Supabase flow (signUp / resetPasswordForEmail / auth.resend), so
@@ -40,6 +57,8 @@ import { clientIpFromRequest, rateLimit } from "./rate-limit.server";
 
 const RESEND_API_URL = "https://api.resend.com/emails";
 const FROM = "Al Bahr Horizon Travels <no-reply@albahrtravels.com>";
+// Lovable Cloud project gpwwjosckbesylfrqnvg, function auth-otp.
+const AUTH_EDGE_URL = "https://gpwwjosckbesylfrqnvg.supabase.co/functions/v1/auth-otp";
 
 export type AuthEmailAction = "signup" | "recovery" | "resend-signup";
 
@@ -181,6 +200,142 @@ function authRedirectTo(host: string | null): string {
   return "https://www.albahrtravels.com/app";
 }
 
+// Mint the code via the auth-otp Edge Function, which holds the
+// platform-injected service-role key. Returns the digits, or
+// undefined for every generic/failure outcome (the caller answers
+// mode "generic" either way, so nothing here can leak account
+// existence). Failures log status/error codes only — never the
+// email, password, secret or code. No silent fallback to the
+// direct path: if the secret is configured, this path is the
+// configuration, and a failure must stay visible in logs instead
+// of masking itself behind the known-invalid Vercel key.
+async function generateCodeViaEdge(
+  action: AuthEmailAction,
+  email: string,
+  password: string,
+  data: Record<string, string>,
+  redirectTo: string,
+  secret: string,
+): Promise<string | undefined> {
+  try {
+    const publishableKey =
+      process.env.SUPABASE_PUBLISHABLE_KEY || process.env.VITE_SUPABASE_PUBLISHABLE_KEY || "";
+    const res = await fetch(AUTH_EDGE_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-auth-edge-secret": secret,
+        // Publishable key only (already public in the browser
+        // bundle); helps gateway routing, grants nothing. The
+        // shared secret above is the actual gate.
+        ...(publishableKey ? { apikey: publishableKey } : {}),
+      },
+      body: JSON.stringify({
+        action,
+        email,
+        ...(action === "signup" ? { password, data } : {}),
+        redirectTo,
+      }),
+      signal: AbortSignal.timeout(10000),
+    });
+    const text = (await res.text()).slice(0, 4096);
+    let body: {
+      ok?: unknown;
+      code?: unknown;
+      error?: unknown;
+      upstreamStatus?: unknown;
+      upstreamCode?: unknown;
+    } = {};
+    try {
+      body = JSON.parse(text) as typeof body;
+    } catch {
+      // Non-JSON (e.g. gateway 404 before the function is
+      // deployed) — handled by the status log below.
+    }
+    if (res.ok && body.ok === true) {
+      // code: null is the function's anti-enumeration answer
+      // (unknown email / duplicate signup), not a failure.
+      if (body.code === null) {
+        console.info("[auth-email] edge generateLink generic outcome", { action });
+        return undefined;
+      }
+      if (typeof body.code === "string" && /^\d{6,8}$/.test(body.code)) {
+        return body.code;
+      }
+      console.error("[auth-email] edge returned no usable code", { action });
+      return undefined;
+    }
+    console.error("[auth-email] edge generateLink failed", {
+      action,
+      status: res.status,
+      error: typeof body.error === "string" ? body.error.slice(0, 100) : undefined,
+      upstreamStatus: typeof body.upstreamStatus === "number" ? body.upstreamStatus : undefined,
+      upstreamCode:
+        typeof body.upstreamCode === "string" ? body.upstreamCode.slice(0, 100) : undefined,
+    });
+    return undefined;
+  } catch {
+    console.error("[auth-email] edge function unreachable", { action });
+    return undefined;
+  }
+}
+
+// Direct generateLink with the Vercel service-role key. Kept for
+// when AUTH_EDGE_SECRET is unset (and as the rollback path);
+// currently known-broken in production because that key is
+// invalid and Lovable Cloud does not expose the real one.
+async function generateCodeDirect(
+  action: AuthEmailAction,
+  email: string,
+  password: string,
+  data: Record<string, string>,
+  redirectTo: string,
+): Promise<string | undefined> {
+  if (action === "signup") {
+    const { data: link, error } = await supabaseAdmin.auth.admin.generateLink({
+      type: "signup",
+      email,
+      password,
+      options: { data, redirectTo },
+    });
+    if (error) {
+      // Duplicate/confirmed email and any other failure look the
+      // same from outside (anti-enumeration).
+      logGenerateLinkFailure(action, error);
+      return undefined;
+    }
+    return link.properties?.email_otp;
+  }
+  if (action === "recovery") {
+    const { data: link, error } = await supabaseAdmin.auth.admin.generateLink({
+      type: "recovery",
+      email,
+      options: { redirectTo },
+    });
+    if (error) {
+      logGenerateLinkFailure(action, error);
+      return undefined;
+    }
+    return link.properties?.email_otp;
+  }
+  // Resend-signup: the account exists but is unconfirmed and we
+  // do not have (and must not ask for) the password again. A
+  // magiclink code verifies through verifyOtp type "email" and
+  // confirms the address; the client tries "signup" first, then
+  // "email". Proven in the dummy-email preview test before the
+  // flag is enabled in production.
+  const { data: link, error } = await supabaseAdmin.auth.admin.generateLink({
+    type: "magiclink",
+    email,
+    options: { redirectTo },
+  });
+  if (error) {
+    logGenerateLinkFailure(action, error);
+    return undefined;
+  }
+  return link.properties?.email_otp;
+}
+
 /**
  * POST /api/auth-email
  * { action: "signup" | "recovery" | "resend-signup", email,
@@ -257,53 +412,25 @@ export async function handleAuthEmail(request: Request): Promise<Response> {
   }
 
   try {
+    const redirectTo = authRedirectTo(host);
+    const metadata = sanitizeMetadata(payload.data);
+    const edgeSecret = process.env.AUTH_EDGE_SECRET?.trim() ?? "";
     let code: string | undefined;
-    if (action === "signup") {
-      const { data, error } = await supabaseAdmin.auth.admin.generateLink({
-        type: "signup",
-        email,
-        password,
-        options: { data: sanitizeMetadata(payload.data), redirectTo: authRedirectTo(host) },
-      });
-      if (error) {
-        // Duplicate/confirmed email and any other failure look the
-        // same from outside (anti-enumeration).
-        logGenerateLinkFailure(action, error);
+    if (edgeSecret) {
+      if (edgeSecret.length < 32) {
+        // Configured but unusable: fail generic and loud in logs
+        // rather than silently using the known-invalid direct key.
+        console.error("[auth-email] AUTH_EDGE_SECRET set but shorter than 32 chars", { action });
         return json({ ok: true, mode: "generic" });
       }
-      code = data.properties?.email_otp;
-    } else if (action === "recovery") {
-      const { data, error } = await supabaseAdmin.auth.admin.generateLink({
-        type: "recovery",
-        email,
-        options: { redirectTo: authRedirectTo(host) },
-      });
-      if (error) {
-        logGenerateLinkFailure(action, error);
-        return json({ ok: true, mode: "generic" });
-      }
-      code = data.properties?.email_otp;
+      code = await generateCodeViaEdge(action, email, password, metadata, redirectTo, edgeSecret);
     } else {
-      // Resend-signup: the account exists but is unconfirmed and we
-      // do not have (and must not ask for) the password again. A
-      // magiclink code verifies through verifyOtp type "email" and
-      // confirms the address; the client tries "signup" first, then
-      // "email". Proven in the dummy-email preview test before the
-      // flag is enabled in production.
-      const { data, error } = await supabaseAdmin.auth.admin.generateLink({
-        type: "magiclink",
-        email,
-        options: { redirectTo: authRedirectTo(host) },
-      });
-      if (error) {
-        logGenerateLinkFailure(action, error);
-        return json({ ok: true, mode: "generic" });
-      }
-      code = data.properties?.email_otp;
+      code = await generateCodeDirect(action, email, password, metadata, redirectTo);
     }
 
     if (!code || !/^\d{6,8}$/.test(code)) {
-      console.error("[auth-email] generateLink returned no usable code", { action });
+      // generateCode* already logged the specific reason; the
+      // browser only ever sees the generic mode.
       return json({ ok: true, mode: "generic" });
     }
     const sent = await sendCodeEmail(email, code, action);

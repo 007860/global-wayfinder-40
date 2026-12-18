@@ -1,1 +1,9 @@
 project_id = "gpwwjosckbesylfrqnvg"
+
+# auth-otp is called server-to-server by the Vercel route
+# (src/lib/auth-email.server.ts), which has no user JWT. JWT
+# verification is off; the function itself gates on the shared
+# AUTH_EDGE_SECRET secret (x-auth-edge-secret header, constant-time
+# compare, fail-closed) and returns only the email_otp digits.
+[functions.auth-otp]
+verify_jwt = false
