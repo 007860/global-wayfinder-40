@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { UnifiedApp } from "@/components/app/UnifiedApp";
 import { SITE_URL, LOGO_URL } from "@/lib/seo";
+import { MAKKAH_HD_IMAGE } from "@/lib/makkah-image";
 
 const TITLE = "Al-Bahr App | Umrah, Visas, Tickets & More";
 const DESC =
@@ -18,9 +19,12 @@ export const Route = createFileRoute("/app")({
       { property: "og:url", content: `${SITE_URL}/app` },
       { property: "og:image", content: LOGO_URL },
     ],
-    links: [{ rel: "canonical", href: `${SITE_URL}/app` }],
+    links: [
+      { rel: "canonical", href: `${SITE_URL}/app` },
+      { rel: "preload", as: "image", href: MAKKAH_HD_IMAGE },
+    ],
   }),
-  // UnifiedApp renders the Makkah welcome screen on the server and the
+  // UnifiedApp renders the Makkah splash screen on the server and the
   // same screen first on the client (role/admin recognition runs in
   // effects after mount), so there is no hydration mismatch and the
   // installed app opens straight onto the welcome screen.
