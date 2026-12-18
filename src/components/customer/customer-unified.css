@@ -297,3 +297,84 @@
  .capp-shell .capp-input{min-height:42px;padding:8px 11px}
  .capp-shell .capp-form{gap:7px}
 }
+
+/* ================================================================
+   AUDIT FIX v3 (19 Dec 2026) — owner: screens mockup jaisi nahi,
+   data aane par cheezen compact/overlap ho jati hain.
+   Root cause: "fit-to-screen" shrink rules (flex:1 on every child,
+   grid-auto-rows:1fr, overflow:hidden on main/form) squeezed cards
+   when real data arrived. New rule: NOTHING shrinks or overlaps.
+   Page itself never scrolls; the middle pane scrolls only when
+   content is genuinely longer than the phone (lists, quotes,
+   documents) — exactly like the B2B shell. Short screens sit
+   still with comfortable mockup spacing.
+   ================================================================ */
+.capp-shell .capp-main{overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:16px 16px 20px;gap:14px;scrollbar-width:none}
+.capp-shell .capp-main::-webkit-scrollbar{display:none}
+.capp-shell .capp-main>*{flex:none;min-height:auto}
+.capp-shell .capp-main>form{overflow:visible}
+.capp-shell .capp-form{gap:14px}
+.capp-shell .capp-card{padding:18px;border-radius:18px}
+.capp-shell .capp-card h2{font-size:22px;line-height:1.25}
+.capp-shell .capp-h2{font-size:20px;line-height:1.3}
+.capp-shell .capp-muted{font-size:14.5px;line-height:1.55}
+.capp-shell .capp-hero-inner{padding:14px 18px 16px}
+.capp-shell .capp-logo{width:64px;height:64px}
+.capp-shell .capp-hero h1{font-size:23px;line-height:1.2;margin:6px 0 4px;overflow-wrap:anywhere}
+.capp-shell .capp-hero p{font-size:13.5px;line-height:1.5}
+.capp-shell .capp-input{min-height:52px;padding:12px 14px;font-size:16px}
+.capp-shell textarea.capp-input{min-height:84px}
+.capp-shell .capp-field{gap:6px;font-size:14px}
+.capp-shell .capp-btn-primary{min-height:56px;padding:14px 18px;font-size:16.5px}
+.capp-shell .capp-btn-outline{min-height:52px;padding:12px 16px}
+.capp-shell .capp-service-grid{gap:12px;flex:none;grid-auto-rows:auto}
+.capp-shell .capp-service-photo{height:auto;min-height:0}
+.capp-shell .capp-service-photo .capp-service-photo-img{flex:none;height:96px;min-height:0}
+.capp-shell .capp-service-photo.capp-service-featured .capp-service-photo-img{height:150px}
+.capp-shell .capp-service-compact .capp-service-photo-img{height:60px}
+.capp-shell .capp-service-compact.capp-service-featured .capp-service-photo-img{height:88px}
+.capp-shell .capp-service-photo .capp-service-body{padding:11px 13px 13px;gap:3px}
+.capp-shell .capp-service{font-size:15px;line-height:1.3;overflow-wrap:anywhere}
+.capp-shell .capp-service small{font-size:12px;line-height:1.4}
+.capp-shell .capp-service-next{display:block}
+.capp-shell .capp-scrollpane{flex:none;overflow:visible}
+.capp-shell .capp-request-row{gap:12px;align-items:flex-start}
+.capp-shell .capp-request-row>span{min-width:0;flex:1}
+.capp-shell .capp-request-row strong,.capp-shell .capp-request-row small{overflow-wrap:anywhere;line-height:1.45}
+.capp-shell .capp-chip{white-space:normal;text-align:center;line-height:1.3}
+.capp-shell .capp-row-between{flex-wrap:wrap}
+.capp-shell .capp-line{flex-wrap:wrap}
+.capp-shell .capp-line>*{min-width:0;overflow-wrap:anywhere}
+.capp-shell .capp-totals p{flex-wrap:wrap}
+.capp-shell .capp-links{gap:8px 16px}
+.capp-shell .capp-links button{min-height:44px}
+.capp-shell .capp-bottombar button{min-height:58px;font-size:11.5px}
+.capp-shell .capp-bottombar button span{white-space:normal;line-height:1.25;text-align:center}
+.capp-shell .capp-note,.capp-shell .capp-hint,.capp-shell .capp-alert{overflow-wrap:anywhere}
+.capp-shell .capp-ziyarat{padding:14px 16px;gap:8px}
+.capp-shell .capp-ziyarat-sub{font-size:13px;line-height:1.45}
+.capp-shell img{max-width:100%}
+@media (max-height:760px){
+ .capp-shell .capp-hero p{display:block}
+ .capp-shell .capp-hint{display:flex}
+ .capp-shell .capp-logo{width:54px;height:54px}
+ .capp-shell .capp-hero h1{font-size:21px}
+ .capp-shell .capp-btn-primary{min-height:54px}
+ .capp-shell .capp-input{min-height:50px;padding:11px 13px}
+ .capp-shell .capp-form{gap:12px}
+ .capp-shell .capp-service-photo .capp-service-photo-img{height:82px}
+ .capp-shell .capp-service-photo.capp-service-featured .capp-service-photo-img{height:128px}
+}
+.capp-shell .capp-logo{width:min(190px,58vw);height:auto;object-fit:contain}
+.capp-shell .capp-hero-inner{padding-top:calc(12px + env(safe-area-inset-top))}
+.capp-shell .capp-reference strong{font-size:clamp(22px,7vw,34px);letter-spacing:1px;overflow-wrap:anywhere;text-align:center}
+.capp-shell .capp-traveller-chips span{max-width:100%;overflow-wrap:anywhere}
+.capp-shell .capp-guide-row,.capp-shell .capp-doc-row,.capp-shell .capp-ticket-body>*{min-width:0}
+.capp-shell .capp-chat{max-height:none;overflow:visible}
+.capp-shell .capp-doc-preview{max-height:220px}
+@media (max-width:430px){
+ .capp-shell .capp-grid2{grid-template-columns:1fr}
+ .capp-shell .capp-service-grid{grid-template-columns:1fr 1fr}
+ .capp-shell .capp-logo{width:min(170px,56vw)}
+}
+@media (max-height:760px){.capp-shell .capp-logo{width:min(150px,52vw);height:auto}}
