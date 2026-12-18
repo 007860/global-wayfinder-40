@@ -9,12 +9,14 @@ import {
   Inbox,
   LogOut,
   MessageCircle,
+  Package,
   Plus,
   Radio,
   ReceiptText,
   RefreshCw,
   Save,
   Search,
+  Settings as SettingsIcon,
   ShieldCheck,
   Tags,
   Trash2,
@@ -1599,10 +1601,631 @@ function RequestsTab({
 }
 
 /* ------------------------------------------------------------------ */
+/* Settings desk (app_settings, unified-app-v8.sql)                    */
+/* Published rows are publicly readable by the customer app;          */
+/* unpublished rows are admin-only. Payment fields start blank and    */
+/* unpublished — the company account does not exist yet, so nothing   */
+/* here is ever pre-filled or invented.                               */
+/* ------------------------------------------------------------------ */
+
+interface AppSettingRow {
+  key: string;
+  value: unknown;
+  is_published: boolean;
+  description: string | null;
+  updated_at: string | null;
+}
+
+const CORE_SETTING_KEYS = [
+  "advance_per_person_pkr",
+  "ziyarat_price_sar",
+  "refund_policy_text",
+  "payment_bank_name",
+  "payment_account_title",
+  "payment_account_number",
+  "payment_iban",
+  "payment_raast_id",
+  "announcement_text",
+] as const;
+type CoreSettingKey = (typeof CORE_SETTING_KEYS)[number];
+
+const PAYMENT_SETTING_KEYS: CoreSettingKey[] = [
+  "payment_bank_name",
+  "payment_account_title",
+  "payment_account_number",
+  "payment_iban",
+  "payment_raast_id",
+];
+
+type SettingDraft = { value: string; published: boolean };
+type CoreDrafts = Record<CoreSettingKey, SettingDraft>;
+
+function emptyCoreDrafts(): CoreDrafts {
+  return Object.fromEntries(
+    CORE_SETTING_KEYS.map((key) => [key, { value: "", published: false }]),
+  ) as CoreDrafts;
+}
+
+function settingValueToText(value: unknown): string {
+  if (value === null || value === undefined) return "";
+  if (typeof value === "string") return value;
+  return JSON.stringify(value);
+}
+
+/** Custom values: JSON when it clearly is JSON, plain text otherwise. */
+function parseCustomSettingValue(text: string): unknown {
+  const trimmed = text.trim();
+  if (/^[{["]/.test(trimmed) || /^-?\d/.test(trimmed) || /^(true|false|null)$/.test(trimmed)) {
+    try {
+      return JSON.parse(trimmed) as unknown;
+    } catch {
+      return text;
+    }
+  }
+  return text;
+}
+
+function SettingsTab({
+  adminUserId,
+  onOpenRates,
+  setError,
+  setNotice,
+}: {
+  adminUserId: string;
+  onOpenRates: () => void;
+  setError: (msg: string | null) => void;
+  setNotice: (msg: string | null) => void;
+}) {
+  const [loading, setLoading] = useState(true);
+  const [unavailable, setUnavailable] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [core, setCore] = useState<CoreDrafts>(emptyCoreDrafts);
+  const [coreSnapshot, setCoreSnapshot] = useState("");
+  const [customRows, setCustomRows] = useState<AppSettingRow[]>([]);
+  const [customDrafts, setCustomDrafts] = useState<Record<string, SettingDraft>>({});
+  const [newSetting, setNewSetting] = useState({ key: "", value: "", published: false });
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    const { data, error } = await b2bDb
+      .from("app_settings")
+      .select("key, value, is_published, description, updated_at")
+      .order("key", { ascending: true });
+    setLoading(false);
+    if (error) {
+      const code = (error as { code?: string }).code ?? "";
+      if (
+        code === "42P01" ||
+        code === "PGRST205" ||
+        /app_settings/.test(error.message ?? "")
+      ) {
+        // Migration not applied yet — honest state, no fake defaults.
+        setUnavailable(true);
+        return;
+      }
+      setError(friendlyB2BError(error, "Settings could not be loaded. Please tap Reload."));
+      return;
+    }
+    setUnavailable(false);
+    const rows = (data ?? []) as AppSettingRow[];
+    const nextCore = emptyCoreDrafts();
+    const nextCustom: AppSettingRow[] = [];
+    const nextCustomDrafts: Record<string, SettingDraft> = {};
+    for (const row of rows) {
+      if ((CORE_SETTING_KEYS as readonly string[]).includes(row.key)) {
+        nextCore[row.key as CoreSettingKey] = {
+          value: settingValueToText(row.value),
+          published: row.is_published,
+        };
+      } else {
+        nextCustom.push(row);
+        nextCustomDrafts[row.key] = {
+          value: settingValueToText(row.value),
+          published: row.is_published,
+        };
+      }
+    }
+    setCore(nextCore);
+    setCoreSnapshot(JSON.stringify(nextCore));
+    setCustomRows(nextCustom);
+    setCustomDrafts(nextCustomDrafts);
+  }, [setError]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const coreDirty = JSON.stringify(core) !== coreSnapshot;
+
+  function updateCore(key: CoreSettingKey, patch: Partial<SettingDraft>) {
+    setCore((prev) => ({ ...prev, [key]: { ...prev[key], ...patch } }));
+  }
+
+  function validateCore(): string | null {
+    const advance = core.advance_per_person_pkr.value.trim();
+    if (advance === "" || Number.isNaN(Number(advance)) || Number(advance) <= 0) {
+      return "Advance per person must be a PKR amount more than 0.";
+    }
+    const ziyarat = core.ziyarat_price_sar.value.trim();
+    if (ziyarat !== "" && (Number.isNaN(Number(ziyarat)) || Number(ziyarat) < 0)) {
+      return "Ziyarat price must be a SAR amount of 0 or more, or left blank until it is set.";
+    }
+    const iban = core.payment_iban.value.replace(/\s+/g, "").toUpperCase();
+    if (iban !== "" && !/^PK\d{2}[A-Z0-9]{4}\d{16}$/.test(iban)) {
+      return "IBAN does not look like a valid Pakistani IBAN (PK + 22 characters). Check it before saving — customers will pay to this account.";
+    }
+    if (core.refund_policy_text.value.length > 4000) {
+      return "Refund policy text is too long (max 4000 characters).";
+    }
+    if (core.announcement_text.value.length > 500) {
+      return "Announcement text is too long (max 500 characters).";
+    }
+    for (const key of PAYMENT_SETTING_KEYS) {
+      if (core[key].value.trim().length > 200) {
+        return "Payment account fields must be 200 characters or less.";
+      }
+    }
+    return null;
+  }
+
+  async function handleSaveCore() {
+    const validationError = validateCore();
+    if (validationError) {
+      setError(validationError);
+      return;
+    }
+    // Publishing filled payment details is the moment customers start
+    // paying into that account — force a deliberate double-check.
+    const publishingPayment = PAYMENT_SETTING_KEYS.some(
+      (key) => core[key].published && core[key].value.trim() !== "",
+    );
+    if (
+      publishingPayment &&
+      !window.confirm(
+        "You are publishing payment account details. Customers will see and pay to this account. Have you checked every digit against the bank document?",
+      )
+    ) {
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    const rows = CORE_SETTING_KEYS.map((key) => {
+      const draft = core[key];
+      const text = draft.value.trim();
+      const value: unknown =
+        key === "advance_per_person_pkr"
+          ? Number(text)
+          : key === "ziyarat_price_sar"
+            ? text === ""
+              ? null
+              : Number(text)
+            : key === "payment_iban"
+              ? text.replace(/\s+/g, "").toUpperCase()
+              : draft.value;
+      return {
+        key,
+        value,
+        is_published: draft.published,
+        updated_by: adminUserId,
+      };
+    });
+    const { data: saved, error } = await b2bDb
+      .from("app_settings")
+      .upsert(rows, { onConflict: "key" })
+      .select("key");
+    setBusy(false);
+    if (error) {
+      setError(friendlyB2BError(error, "Settings could not be saved. Please try again."));
+      return;
+    }
+    if (!saved || saved.length !== rows.length) {
+      setError("Settings were not fully saved — the database did not accept every row. Please reload and check.");
+      return;
+    }
+    setNotice("Settings saved. Published values are now live in the app.");
+    await load();
+  }
+
+  async function handleAddCustom(event: FormEvent) {
+    event.preventDefault();
+    const key = newSetting.key.trim().toLowerCase();
+    if (!/^[a-z][a-z0-9_]{1,63}$/.test(key)) {
+      setError("Setting key must start with a letter and use only lowercase letters, numbers and underscores (max 64).");
+      return;
+    }
+    if ((CORE_SETTING_KEYS as readonly string[]).includes(key)) {
+      setError(`“${key}” is a built-in setting — edit it in the form above.`);
+      return;
+    }
+    if (customRows.some((row) => row.key === key)) {
+      setError(`Setting “${key}” already exists — edit it in the list below.`);
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    const { data: inserted, error } = await b2bDb
+      .from("app_settings")
+      .insert({
+        key,
+        value: parseCustomSettingValue(newSetting.value),
+        is_published: newSetting.published,
+        updated_by: adminUserId,
+      })
+      .select("key");
+    setBusy(false);
+    if (error) {
+      setError(friendlyB2BError(error, "Setting could not be added. Please try again."));
+      return;
+    }
+    if (!inserted || inserted.length === 0) {
+      setError("Setting was not added — the database did not accept it. Please reload and try again.");
+      return;
+    }
+    setNewSetting({ key: "", value: "", published: false });
+    setNotice(`Setting “${key}” added.`);
+    await load();
+  }
+
+  async function handleSaveCustom(row: AppSettingRow) {
+    const draft = customDrafts[row.key];
+    if (!draft) return;
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    const { data: updated, error } = await b2bDb
+      .from("app_settings")
+      .update({
+        value: parseCustomSettingValue(draft.value),
+        is_published: draft.published,
+        updated_by: adminUserId,
+      })
+      .eq("key", row.key)
+      .select("key");
+    setBusy(false);
+    if (error) {
+      setError(friendlyB2BError(error, `Setting “${row.key}” could not be saved.`));
+      return;
+    }
+    if (!updated || updated.length === 0) {
+      setError(`Setting “${row.key}” was not saved — please reload and try again.`);
+      return;
+    }
+    setNotice(`Setting “${row.key}” saved.`);
+    await load();
+  }
+
+  async function handleDeleteCustom(row: AppSettingRow) {
+    if (!window.confirm(`Delete setting “${row.key}”? The app will stop receiving this value.`)) {
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    const { data: deleted, error } = await b2bDb
+      .from("app_settings")
+      .delete()
+      .eq("key", row.key)
+      .select("key");
+    setBusy(false);
+    if (error) {
+      setError(friendlyB2BError(error, `Setting “${row.key}” could not be deleted.`));
+      return;
+    }
+    if (!deleted || deleted.length === 0) {
+      setError(`Setting “${row.key}” was not deleted — please reload and try again.`);
+      return;
+    }
+    setNotice(`Setting “${row.key}” deleted.`);
+    await load();
+  }
+
+  function publishToggle(key: CoreSettingKey, label: string) {
+    return (
+      <label className="b2b-checkbox">
+        <input
+          type="checkbox"
+          checked={core[key].published}
+          onChange={(e) => updateCore(key, { published: e.target.checked })}
+        />
+        Published — {label}
+      </label>
+    );
+  }
+
+  if (loading) return <Spinner label="Loading settings…" />;
+
+  if (unavailable) {
+    return (
+      <div>
+        <Alert kind="info">
+          The Settings desk table (<code>app_settings</code>) is not in the
+          database yet. Apply <code>supabase/unified-app-v8.sql</code> once
+          in the Supabase SQL editor after merging, then reload this tab.
+          Nothing is shown here until then, so no setting can be mistaken
+          for live.
+        </Alert>
+        <button type="button" className="b2b-btn b2b-btn-navy" onClick={() => void load()}>
+          <RefreshCw size={15} aria-hidden="true" /> Reload
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <Alert kind="info">
+        <Package size={15} aria-hidden="true" /> Umrah packages themselves
+        are website listings — they power the public{" "}
+        <a href="/umrah-packages" target="_blank" rel="noopener noreferrer">
+          Umrah Packages page
+        </a>{" "}
+        and are not edited here. B2B net rates live in the{" "}
+        <button type="button" className="b2b-text-link" onClick={onOpenRates}>
+          Daily Rates tab
+        </button>
+        . This desk only controls app-wide settings below.
+      </Alert>
+
+      <form
+        className="b2b-card b2b-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void handleSaveCore();
+        }}
+      >
+        <h3 className="b2b-card-title">
+          <SettingsIcon size={17} aria-hidden="true" /> App settings
+        </h3>
+        <p className="b2b-small b2b-muted">
+          Published values are readable by the customer app (and the public
+          website). Unpublished values stay admin-only. Payment fields are
+          blank until the company account opens — leave them blank and
+          unpublished until then; the app shows its placeholder meanwhile.
+        </p>
+
+        <div className="b2b-form-grid b2b-form-grid-3">
+          <Field label="Advance per person (PKR) *" htmlFor="b2b-setting-advance">
+            <input
+              id="b2b-setting-advance"
+              className="b2b-input"
+              type="number"
+              min={1}
+              step="any"
+              required
+              value={core.advance_per_person_pkr.value}
+              onChange={(e) => updateCore("advance_per_person_pkr", { value: e.target.value })}
+            />
+            {publishToggle("advance_per_person_pkr", "shown in the app")}
+          </Field>
+          <Field label="Ziyarat price per person (SAR, blank = not set)" htmlFor="b2b-setting-ziyarat">
+            <input
+              id="b2b-setting-ziyarat"
+              className="b2b-input"
+              type="number"
+              min={0}
+              step="any"
+              value={core.ziyarat_price_sar.value}
+              onChange={(e) => updateCore("ziyarat_price_sar", { value: e.target.value })}
+              placeholder="Blank until set"
+            />
+            {publishToggle("ziyarat_price_sar", "offered in the app")}
+          </Field>
+          <Field label="Announcement (banner text)" htmlFor="b2b-setting-announcement">
+            <input
+              id="b2b-setting-announcement"
+              className="b2b-input"
+              maxLength={500}
+              value={core.announcement_text.value}
+              onChange={(e) => updateCore("announcement_text", { value: e.target.value })}
+              placeholder="e.g. Ramadan groups now booking"
+            />
+            {publishToggle("announcement_text", "banner visible")}
+          </Field>
+        </div>
+
+        <Field label="Refund policy text" htmlFor="b2b-setting-refund-policy">
+          <textarea
+            id="b2b-setting-refund-policy"
+            className="b2b-textarea"
+            rows={5}
+            maxLength={4000}
+            value={core.refund_policy_text.value}
+            onChange={(e) => updateCore("refund_policy_text", { value: e.target.value })}
+            placeholder="Refund policy wording shown to customers (seeded from the current fault-only policy)."
+          />
+          {publishToggle("refund_policy_text", "shown to customers")}
+        </Field>
+
+        <h3 className="b2b-card-title">Payment account (blank until company account opens)</h3>
+        <div className="b2b-form-grid b2b-form-grid-3">
+          <Field label="Bank name" htmlFor="b2b-setting-bank-name">
+            <input
+              id="b2b-setting-bank-name"
+              className="b2b-input"
+              value={core.payment_bank_name.value}
+              onChange={(e) => updateCore("payment_bank_name", { value: e.target.value })}
+              placeholder="Blank"
+            />
+            {publishToggle("payment_bank_name", "shown for payment")}
+          </Field>
+          <Field label="Account title" htmlFor="b2b-setting-account-title">
+            <input
+              id="b2b-setting-account-title"
+              className="b2b-input"
+              value={core.payment_account_title.value}
+              onChange={(e) => updateCore("payment_account_title", { value: e.target.value })}
+              placeholder="Blank"
+            />
+            {publishToggle("payment_account_title", "shown for payment")}
+          </Field>
+          <Field label="Account number" htmlFor="b2b-setting-account-number">
+            <input
+              id="b2b-setting-account-number"
+              className="b2b-input"
+              value={core.payment_account_number.value}
+              onChange={(e) => updateCore("payment_account_number", { value: e.target.value })}
+              placeholder="Blank"
+            />
+            {publishToggle("payment_account_number", "shown for payment")}
+          </Field>
+          <Field label="IBAN" htmlFor="b2b-setting-iban">
+            <input
+              id="b2b-setting-iban"
+              className="b2b-input"
+              value={core.payment_iban.value}
+              onChange={(e) => updateCore("payment_iban", { value: e.target.value })}
+              placeholder="Blank"
+            />
+            {publishToggle("payment_iban", "shown for payment")}
+          </Field>
+          <Field label="Raast ID" htmlFor="b2b-setting-raast">
+            <input
+              id="b2b-setting-raast"
+              className="b2b-input"
+              value={core.payment_raast_id.value}
+              onChange={(e) => updateCore("payment_raast_id", { value: e.target.value })}
+              placeholder="Blank"
+            />
+            {publishToggle("payment_raast_id", "shown for payment")}
+          </Field>
+        </div>
+
+        <div className="b2b-row-actions">
+          <button type="submit" className="b2b-btn b2b-btn-gold" disabled={busy || !coreDirty}>
+            <Save size={15} aria-hidden="true" /> {busy ? "Saving…" : "Save settings"}
+            {coreDirty ? " (unsaved changes)" : ""}
+          </button>
+          <button
+            type="button"
+            className="b2b-btn b2b-btn-ghost"
+            disabled={busy}
+            onClick={() => void load()}
+          >
+            <RefreshCw size={15} aria-hidden="true" /> Reload
+          </button>
+        </div>
+      </form>
+
+      <form className="b2b-card b2b-form" onSubmit={handleAddCustom}>
+        <h3 className="b2b-card-title">
+          <Plus size={17} aria-hidden="true" /> Add a custom setting
+        </h3>
+        <div className="b2b-form-grid b2b-form-grid-3">
+          <Field label="Key *" htmlFor="b2b-setting-new-key">
+            <input
+              id="b2b-setting-new-key"
+              className="b2b-input"
+              required
+              value={newSetting.key}
+              onChange={(e) => setNewSetting((p) => ({ ...p, key: e.target.value }))}
+              placeholder="e.g. support_hours_text"
+            />
+          </Field>
+          <Field label="Value (text, number or JSON)" htmlFor="b2b-setting-new-value">
+            <input
+              id="b2b-setting-new-value"
+              className="b2b-input"
+              value={newSetting.value}
+              onChange={(e) => setNewSetting((p) => ({ ...p, value: e.target.value }))}
+            />
+          </Field>
+        </div>
+        <label className="b2b-checkbox">
+          <input
+            type="checkbox"
+            checked={newSetting.published}
+            onChange={(e) => setNewSetting((p) => ({ ...p, published: e.target.checked }))}
+          />
+          Publish immediately (publicly readable)
+        </label>
+        <button type="submit" className="b2b-btn b2b-btn-gold" disabled={busy}>
+          <Plus size={15} aria-hidden="true" /> Add Setting
+        </button>
+      </form>
+
+      {customRows.length > 0 ? (
+        <div className="b2b-rate-admin-list">
+          {customRows.map((row) => {
+            const draft = customDrafts[row.key] ?? { value: "", published: false };
+            return (
+              <article key={row.key} className="b2b-card b2b-rate-admin-card">
+                <div className="b2b-rate-admin-top">
+                  <strong>{row.key}</strong>
+                  <span
+                    className={`b2b-pill ${draft.published ? "b2b-pill-approved" : "b2b-pill-pending"}`}
+                  >
+                    {draft.published ? "Published" : "Admin-only"}
+                  </span>
+                  {row.updated_at ? (
+                    <span className="b2b-small b2b-muted">
+                      Updated {formatDate(row.updated_at)}
+                    </span>
+                  ) : null}
+                </div>
+                {row.description ? <p className="b2b-small b2b-muted">{row.description}</p> : null}
+                <Field label="Value" htmlFor={`b2b-setting-custom-${row.key}`}>
+                  <textarea
+                    id={`b2b-setting-custom-${row.key}`}
+                    className="b2b-textarea"
+                    rows={2}
+                    value={draft.value}
+                    onChange={(e) =>
+                      setCustomDrafts((prev) => ({
+                        ...prev,
+                        [row.key]: { ...draft, value: e.target.value },
+                      }))
+                    }
+                  />
+                </Field>
+                <label className="b2b-checkbox">
+                  <input
+                    type="checkbox"
+                    checked={draft.published}
+                    onChange={(e) =>
+                      setCustomDrafts((prev) => ({
+                        ...prev,
+                        [row.key]: { ...draft, published: e.target.checked },
+                      }))
+                    }
+                  />
+                  Published (publicly readable)
+                </label>
+                <div className="b2b-row-actions">
+                  <button
+                    type="button"
+                    className="b2b-btn b2b-btn-gold b2b-btn-sm"
+                    disabled={busy}
+                    onClick={() => void handleSaveCustom(row)}
+                  >
+                    <Save size={14} aria-hidden="true" /> Save
+                  </button>
+                  <button
+                    type="button"
+                    className="b2b-btn b2b-btn-danger b2b-btn-sm"
+                    disabled={busy}
+                    onClick={() => void handleDeleteCustom(row)}
+                  >
+                    <Trash2 size={14} aria-hidden="true" /> Delete
+                  </button>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      ) : (
+        <p className="b2b-hint">No custom settings yet. Built-in settings above cannot be deleted, only unpublished.</p>
+      )}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
 /* Admin root                                                          */
 /* ------------------------------------------------------------------ */
 
-type AdminTab = "agents" | "rates" | "requests" | "customers" | "pulse" | "vouchers";
+type AdminTab = "agents" | "rates" | "requests" | "customers" | "pulse" | "vouchers" | "settings";
 
 // Lazy so the self-contained studio app only downloads when an admin opens
 // the Voucher Studio tab.
@@ -1615,7 +2238,7 @@ export function B2BAdmin({ appMode = false }: { appMode?: boolean }) {
   const [agentLoading, setAgentLoading] = useState(false);
   const [agentError, setAgentError] = useState<string | null>(null);
 
-  const ADMIN_TABS = ["agents", "rates", "requests", "customers", "pulse", "vouchers"] as const;
+  const ADMIN_TABS = ["agents", "rates", "requests", "customers", "pulse", "vouchers", "settings"] as const;
   const [tab, setTabState] = useState<AdminTab>(() => readTabParam(ADMIN_TABS, "agents"));
   const [visitedTabs, setVisitedTabs] = useState<ReadonlySet<AdminTab>>(
     () => new Set([readTabParam(ADMIN_TABS, "agents")]),
@@ -2133,6 +2756,15 @@ export function B2BAdmin({ appMode = false }: { appMode?: boolean }) {
           >
             <ReceiptText size={15} aria-hidden="true" /> Voucher Studio
           </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "settings"}
+            className={tab === "settings" ? "b2b-tab b2b-tab-active" : "b2b-tab"}
+            onClick={() => setTab("settings")}
+          >
+            <SettingsIcon size={15} aria-hidden="true" /> Settings
+          </button>
         </div>
 
         {error ? <Alert kind="error">{error}</Alert> : null}
@@ -2192,6 +2824,16 @@ export function B2BAdmin({ appMode = false }: { appMode?: boolean }) {
             <Suspense fallback={<Spinner label="Loading Voucher Studio…" />}>
               <VoucherStudio />
             </Suspense>
+          </div>
+        ) : null}
+        {visitedTabs.has("settings") ? (
+          <div hidden={tab !== "settings"} style={tab !== "settings" ? { display: "none" } : undefined}>
+            <SettingsTab
+              adminUserId={user.id}
+              onOpenRates={() => setTab("rates")}
+              setError={setError}
+              setNotice={setNotice}
+            />
           </div>
         ) : null}
       </section>

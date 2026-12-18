@@ -14,6 +14,7 @@ const Toaster = lazy(() =>
   import("sonner").then((m) => ({ default: m.Toaster })),
 );
 import { FloatingEmailButton } from "@/components/FloatingEmailButton";
+import { InstallAppPrompt } from "@/components/b2b/InstallAppPrompt";
 import { TopUtilityStrip } from "@/components/TopUtilityStrip";
 import { BurgerMenu } from "@/components/BurgerMenu";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -292,6 +293,9 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <Outlet />
       <FloatingEmailButton />
+      {/* Unified app: service-worker registration + install offer on
+          every page (the card hides itself in the installed app). */}
+      <InstallAppPrompt />
       <Suspense fallback={null}>
         <Toaster theme="light" position="top-center" richColors />
       </Suspense>

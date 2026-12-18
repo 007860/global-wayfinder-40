@@ -1,43 +1,28 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
-import { CustomerApp } from "@/components/customer/CustomerApp";
+import { UnifiedApp } from "@/components/app/UnifiedApp";
 import { SITE_URL, LOGO_URL } from "@/lib/seo";
 
-const TITLE = "Al-Bahr Customer App | Umrah, Visas, Tickets & More";
+const TITLE = "Al-Bahr App | Umrah, Visas, Tickets & More";
+const DESC =
+  "One app for Al-Bahr Horizon Travels customers and B2B agents: Umrah, visit visas, air tickets, GAMCA, jobs abroad, Study in Germany and tours.";
 
 export const Route = createFileRoute("/app")({
   head: () => ({
     meta: [
       { title: TITLE },
-      {
-        name: "description",
-        content:
-          "Send your Umrah, visit visa, air ticket, GAMCA, jobs abroad or Study in Germany request to Al-Bahr Horizon Travels and receive a clear quote in the app.",
-      },
+      { name: "description", content: DESC },
       { name: "robots", content: "noindex, nofollow" },
       { property: "og:title", content: TITLE },
+      { property: "og:description", content: DESC },
       { property: "og:type", content: "website" },
       { property: "og:url", content: `${SITE_URL}/app` },
       { property: "og:image", content: LOGO_URL },
     ],
     links: [{ rel: "canonical", href: `${SITE_URL}/app` }],
   }),
-  component: CustomerAppPage,
+  // UnifiedApp renders the Makkah welcome screen on the server and the
+  // same screen first on the client (role/admin recognition runs in
+  // effects after mount), so there is no hydration mismatch and the
+  // installed app opens straight onto the welcome screen.
+  component: UnifiedApp,
 });
-
-function CustomerAppPage() {
-  // Auth-driven, client-only shell (same pattern as /b2b): static shell
-  // on the server, live app after mount — no hydration mismatch.
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
-  if (!mounted) {
-    return (
-      <div className="capp-shell">
-        <main className="capp-main">
-          <p className="capp-muted capp-center">Loading Al-Bahr Customer App…</p>
-        </main>
-      </div>
-    );
-  }
-  return <CustomerApp />;
-}

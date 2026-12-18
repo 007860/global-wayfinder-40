@@ -4,7 +4,6 @@ import { TopUtilityStrip } from "@/components/TopUtilityStrip";
 import { BurgerMenu } from "@/components/BurgerMenu";
 import { SiteFooter } from "@/components/SiteFooter";
 import { B2BPortal } from "@/components/b2b/B2BPortal";
-import { InstallAppPrompt } from "@/components/b2b/InstallAppPrompt";
 import { useB2BAppMode } from "@/components/b2b/appMode";
 import { BrandLogo } from "@/components/BrandLogo";
 import { B2B_OFFICE_ADDRESS, B2B_WHATSAPP_DISPLAY, B2B_WHATSAPP_LINK } from "@/lib/b2b";
@@ -65,7 +64,7 @@ function B2BPage() {
         <BurgerMenu />
       </div>
       {mounted ? <B2BPortal /> : <B2BShell />}
-      <InstallAppPrompt />
+      {/* InstallAppPrompt is mounted site-wide in __root. */}
       <div className="b2b-site-chrome">
         <SiteFooter />
       </div>

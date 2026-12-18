@@ -20,7 +20,7 @@ import {
   DOC_HINT,
   DOCUMENT_ACCEPT,
   PAYMENT_ACCOUNT,
-  PAYMENT_DETAILS_CONFIGURED,
+  PAYMENT_ACCOUNT_NOT_CONFIGURED_NOTE,
   docTypesFor,
   formatPKR,
   friendlyCustomerError,
@@ -41,6 +41,7 @@ import {
   type PaymentClaim,
   type RequestTraveller,
 } from "@/lib/customer";
+import { paymentAccountConfigured, useAppSettings } from "@/lib/app-settings";
 
 function Alert({ kind, children }: { kind: "error" | "success" | "info"; children: string }) {
   return (
@@ -342,6 +343,14 @@ export function AdvanceStep({
   quote: CustomerQuote;
   onChanged: () => void;
 }) {
+  const settings = useAppSettings();
+  // Official account: published app_settings payment_* rows when set,
+  // otherwise the (currently empty) PAYMENT_ACCOUNT constant. While
+  // neither is configured the claim form below stays disabled.
+  const account = paymentAccountConfigured(settings.paymentAccount)
+    ? settings.paymentAccount
+    : PAYMENT_ACCOUNT;
+  const paymentConfigured = paymentAccountConfigured(account);
   const [claims, setClaims] = useState<PaymentClaim[]>([]);
   const [ledger, setLedger] = useState<LedgerEntry[]>([]);
   const [receipts, setReceipts] = useState<CustomerReceipt[]>([]);
@@ -393,6 +402,7 @@ export function AdvanceStep({
 
   async function submitClaim(e: FormEvent) {
     e.preventDefault();
+    if (!paymentConfigured) return;
     setBusy(true);
     setError(null);
     setNotice(null);
@@ -445,7 +455,13 @@ export function AdvanceStep({
       <div className="capp-totals">
         <p>
           <span>
-            Advance ({formatPKR(70000)} × {request.travellers_count} traveller
+            Advance (
+            {formatPKR(
+              request.travellers_count > 0
+                ? Math.round(advance / request.travellers_count)
+                : advance,
+            )}{" "}
+            x {request.travellers_count} traveller
             {request.travellers_count > 1 ? "s" : ""})
           </span>
           <strong>{formatPKR(advance)}</strong>
@@ -493,45 +509,41 @@ export function AdvanceStep({
             </button>
           </div>
 
-          {PAYMENT_DETAILS_CONFIGURED ? (
+          {paymentConfigured ? (
             <div className="capp-totals">
-              {PAYMENT_ACCOUNT.bankName ? (
+              {account.bankName ? (
                 <p>
                   <span>Bank</span>
-                  <strong>{PAYMENT_ACCOUNT.bankName}</strong>
+                  <strong>{account.bankName}</strong>
                 </p>
               ) : null}
-              {PAYMENT_ACCOUNT.accountTitle ? (
+              {account.accountTitle ? (
                 <p>
                   <span>Account title</span>
-                  <strong>{PAYMENT_ACCOUNT.accountTitle}</strong>
+                  <strong>{account.accountTitle}</strong>
                 </p>
               ) : null}
-              {PAYMENT_ACCOUNT.accountNumber ? (
+              {account.accountNumber ? (
                 <p>
                   <span>Account number</span>
-                  <strong>{PAYMENT_ACCOUNT.accountNumber}</strong>
+                  <strong>{account.accountNumber}</strong>
                 </p>
               ) : null}
-              {PAYMENT_ACCOUNT.iban ? (
+              {account.iban ? (
                 <p>
                   <span>IBAN</span>
-                  <strong>{PAYMENT_ACCOUNT.iban}</strong>
+                  <strong>{account.iban}</strong>
                 </p>
               ) : null}
-              {PAYMENT_ACCOUNT.raastId ? (
+              {account.raastId ? (
                 <p>
                   <span>Raast ID</span>
-                  <strong>{PAYMENT_ACCOUNT.raastId}</strong>
+                  <strong>{account.raastId}</strong>
                 </p>
               ) : null}
             </div>
           ) : (
-            <Alert kind="info">
-              Company bank / Raast account details will be shown here when configured. Until then,
-              Al-Bahr team will share the company account details with you — please do not pay any
-              personal account.
-            </Alert>
+            <Alert kind="info">{PAYMENT_ACCOUNT_NOT_CONFIGURED_NOTE}</Alert>
           )}
           <p className="capp-alert capp-alert-error">
             <TriangleAlert size={16} /> Fraud warning: pay only into the Al-Bahr company account
@@ -540,77 +552,85 @@ export function AdvanceStep({
           </p>
 
           <form className="capp-form" onSubmit={submitClaim}>
-            <h3 className="capp-h3">I have paid — submit details</h3>
-            <div className="capp-grid2">
+            <fieldset className="capp-claim-fieldset" disabled={!paymentConfigured}>
+              <h3 className="capp-h3">I have paid — submit details</h3>
+              {!paymentConfigured ? (
+                <p className="capp-hint">
+                  This form opens once the official company account is configured above. No payment
+                  should be made before then.
+                </p>
+              ) : null}
+              <div className="capp-grid2">
+                <label className="capp-field">
+                  <span>Amount paid (Rs)</span>
+                  <input
+                    className="capp-input"
+                    type="number"
+                    min={1}
+                    required
+                    inputMode="numeric"
+                    value={form.amount}
+                    onChange={(e) => setForm((p) => ({ ...p, amount: e.target.value }))}
+                    placeholder={String(remaining || advance)}
+                  />
+                </label>
+                <label className="capp-field">
+                  <span>Payment method</span>
+                  <select
+                    className="capp-input"
+                    value={form.method}
+                    onChange={(e) =>
+                      setForm((p) => ({ ...p, method: e.target.value as "bank" | "raast" }))
+                    }
+                  >
+                    <option value="bank">Bank Transfer</option>
+                    <option value="raast">Raast</option>
+                  </select>
+                </label>
+              </div>
               <label className="capp-field">
-                <span>Amount paid (Rs)</span>
-                <input
-                  className="capp-input"
-                  type="number"
-                  min={1}
-                  required
-                  inputMode="numeric"
-                  value={form.amount}
-                  onChange={(e) => setForm((p) => ({ ...p, amount: e.target.value }))}
-                  placeholder={String(remaining || advance)}
-                />
-              </label>
-              <label className="capp-field">
-                <span>Payment method</span>
-                <select
-                  className="capp-input"
-                  value={form.method}
-                  onChange={(e) =>
-                    setForm((p) => ({ ...p, method: e.target.value as "bank" | "raast" }))
-                  }
-                >
-                  <option value="bank">Bank Transfer</option>
-                  <option value="raast">Raast</option>
-                </select>
-              </label>
-            </div>
-            <label className="capp-field">
-              <span>Sender account name</span>
-              <input
-                className="capp-input"
-                required
-                maxLength={200}
-                value={form.sender}
-                onChange={(e) => setForm((p) => ({ ...p, sender: e.target.value }))}
-                placeholder="Name on the sending account"
-              />
-            </label>
-            <div className="capp-grid2">
-              <label className="capp-field">
-                <span>Transaction reference</span>
+                <span>Sender account name</span>
                 <input
                   className="capp-input"
                   required
-                  maxLength={100}
-                  value={form.txnRef}
-                  onChange={(e) => setForm((p) => ({ ...p, txnRef: e.target.value }))}
-                  placeholder="From your bank app"
+                  maxLength={200}
+                  value={form.sender}
+                  onChange={(e) => setForm((p) => ({ ...p, sender: e.target.value }))}
+                  placeholder="Name on the sending account"
                 />
               </label>
-              <label className="capp-field">
-                <span>Payment date</span>
-                <input
-                  className="capp-input"
-                  type="date"
-                  required
-                  max={new Date().toISOString().slice(0, 10)}
-                  value={form.txnDate}
-                  onChange={(e) => setForm((p) => ({ ...p, txnDate: e.target.value }))}
-                />
-              </label>
-            </div>
-            <button className="capp-btn-primary" disabled={busy}>
-              {busy ? "Sending…" : "Submit Payment Details"}
-            </button>
-            <p className="capp-hint">
-              We verify every payment in our bank account. Your advance turns green here only after
-              the bank credit matches.
-            </p>
+              <div className="capp-grid2">
+                <label className="capp-field">
+                  <span>Transaction reference</span>
+                  <input
+                    className="capp-input"
+                    required
+                    maxLength={100}
+                    value={form.txnRef}
+                    onChange={(e) => setForm((p) => ({ ...p, txnRef: e.target.value }))}
+                    placeholder="From your bank app"
+                  />
+                </label>
+                <label className="capp-field">
+                  <span>Payment date</span>
+                  <input
+                    className="capp-input"
+                    type="date"
+                    required
+                    max={new Date().toISOString().slice(0, 10)}
+                    value={form.txnDate}
+                    onChange={(e) => setForm((p) => ({ ...p, txnDate: e.target.value }))}
+                  />
+                </label>
+              </div>
+              <button className="capp-btn-primary" disabled={busy || !paymentConfigured}>
+                {busy ? "Sending…" : "Submit Payment Details"}
+              </button>
+              <p className="capp-hint">
+                We verify every payment in our bank account. Your advance turns green here only
+                after the bank credit matches.
+              </p>
+            </fieldset>
           </form>
         </>
       ) : null}

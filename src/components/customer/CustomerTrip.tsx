@@ -21,7 +21,9 @@ import {
 import {
   customerDb,
   PAYMENT_ACCOUNT,
-  PAYMENT_DETAILS_CONFIGURED,
+  PAYMENT_ACCOUNT_NOT_CONFIGURED_NOTE,
+  formatSAR,
+  ziyaratChoice,
   VAULT_BUCKET,
   VAULT_LABEL,
   VAULT_MAX_BYTES,
@@ -50,6 +52,7 @@ import {
   type VaultDocument,
   type VaultKind,
 } from "@/lib/customer";
+import { paymentAccountConfigured, useAppSettings } from "@/lib/app-settings";
 
 function Alert({ kind, children }: { kind: "error" | "success" | "info"; children: string }) {
   return (
@@ -76,6 +79,14 @@ export function VisaBalanceVaultStep({
   travellers: RequestTraveller[];
   onChanged: () => void;
 }) {
+  const settings = useAppSettings();
+  // Official account: published app_settings payment_* rows when set,
+  // otherwise the (currently empty) PAYMENT_ACCOUNT constant. While
+  // neither is configured the balance claim form stays disabled.
+  const account = paymentAccountConfigured(settings.paymentAccount)
+    ? settings.paymentAccount
+    : PAYMENT_ACCOUNT;
+  const paymentConfigured = paymentAccountConfigured(account);
   const [vault, setVault] = useState<VaultDocument[]>([]);
   const [claims, setClaims] = useState<PaymentClaim[]>([]);
   const [ledger, setLedger] = useState<LedgerEntry[]>([]);
@@ -119,7 +130,7 @@ export function VisaBalanceVaultStep({
 
   async function submitBalance(e: FormEvent) {
     e.preventDefault();
-    if (busy) return;
+    if (busy || !paymentConfigured) return;
     setBusy(true);
     setError(null);
     setNotice(null);
@@ -216,8 +227,22 @@ export function VisaBalanceVaultStep({
         </div>
         <div className="capp-row-between">
           <span>Balance remaining</span>
-          <strong>{formatPKR(balanceDue)}</strong>
+          <strong>
+            {formatPKR(balanceDue)}
+            {ziyaratChoice(request).selected ? (
+              <span className="capp-sar"> + {formatSAR(ziyaratChoice(request).totalSar)}</span>
+            ) : null}
+          </strong>
         </div>
+        {ziyaratChoice(request).selected ? (
+          <div className="capp-row-between">
+            <span>
+              Ziyarat add-on ({formatSAR(ziyaratChoice(request).sarPerPerson)} x{" "}
+              {request.travellers_count})
+            </span>
+            <strong className="capp-sar">+{formatSAR(ziyaratChoice(request).totalSar)}</strong>
+          </div>
+        ) : null}
       </div>
 
       {request.status === "visa_ready" ? (
@@ -232,78 +257,83 @@ export function VisaBalanceVaultStep({
               <Copy size={14} /> Copy
             </button>
           </div>
-          {PAYMENT_DETAILS_CONFIGURED ? (
+          {paymentConfigured ? (
             <p className="capp-note">
-              Pay only to the company account: {PAYMENT_ACCOUNT.bankName}{" "}
-              {PAYMENT_ACCOUNT.accountTitle} {PAYMENT_ACCOUNT.accountNumber} {PAYMENT_ACCOUNT.iban}
-              {PAYMENT_ACCOUNT.raastId ? ` · Raast ${PAYMENT_ACCOUNT.raastId}` : ""}
+              Pay only to the company account: {account.bankName} {account.accountTitle}{" "}
+              {account.accountNumber} {account.iban}
+              {account.raastId ? ` · Raast ${account.raastId}` : ""}
             </p>
           ) : (
-            <Alert kind="info">
-              Company account details will be shown here when configured. Do not pay any personal
-              account.
-            </Alert>
+            <Alert kind="info">{PAYMENT_ACCOUNT_NOT_CONFIGURED_NOTE}</Alert>
           )}
           <p className="capp-note">
             <TriangleAlert size={14} /> Al-Bahr will never ask for your card number, password or
             OTP.
           </p>
           <form className="capp-form" onSubmit={submitBalance}>
-            <label className="capp-field">
-              <span>Balance amount paid (Rs)</span>
-              <input
-                className="capp-input"
-                inputMode="numeric"
-                required
-                value={form.amount}
-                onChange={(e) => setForm({ ...form, amount: e.target.value })}
-                placeholder={String(Math.round(balanceDue))}
-              />
-            </label>
-            <div className="capp-grid2">
+            <fieldset className="capp-claim-fieldset" disabled={!paymentConfigured}>
+              {!paymentConfigured ? (
+                <p className="capp-hint">
+                  This form opens once the official company account is configured above. No payment
+                  should be made before then.
+                </p>
+              ) : null}
               <label className="capp-field">
-                <span>Method</span>
-                <select
-                  className="capp-input"
-                  value={form.method}
-                  onChange={(e) => setForm({ ...form, method: e.target.value })}
-                >
-                  <option value="bank">Bank Transfer</option>
-                  <option value="raast">Raast</option>
-                </select>
-              </label>
-              <label className="capp-field">
-                <span>Payment date</span>
+                <span>Balance amount paid (Rs)</span>
                 <input
                   className="capp-input"
-                  type="date"
+                  inputMode="numeric"
                   required
-                  value={form.date}
-                  onChange={(e) => setForm({ ...form, date: e.target.value })}
+                  value={form.amount}
+                  onChange={(e) => setForm({ ...form, amount: e.target.value })}
+                  placeholder={String(Math.round(balanceDue))}
                 />
               </label>
-            </div>
-            <label className="capp-field">
-              <span>Sender account name</span>
-              <input
-                className="capp-input"
-                required
-                value={form.sender}
-                onChange={(e) => setForm({ ...form, sender: e.target.value })}
-              />
-            </label>
-            <label className="capp-field">
-              <span>Transaction reference</span>
-              <input
-                className="capp-input"
-                required
-                value={form.ref}
-                onChange={(e) => setForm({ ...form, ref: e.target.value })}
-              />
-            </label>
-            <button className="capp-btn-primary" disabled={busy}>
-              {busy ? "Submitting…" : "Submit Balance Payment"}
-            </button>
+              <div className="capp-grid2">
+                <label className="capp-field">
+                  <span>Method</span>
+                  <select
+                    className="capp-input"
+                    value={form.method}
+                    onChange={(e) => setForm({ ...form, method: e.target.value })}
+                  >
+                    <option value="bank">Bank Transfer</option>
+                    <option value="raast">Raast</option>
+                  </select>
+                </label>
+                <label className="capp-field">
+                  <span>Payment date</span>
+                  <input
+                    className="capp-input"
+                    type="date"
+                    required
+                    value={form.date}
+                    onChange={(e) => setForm({ ...form, date: e.target.value })}
+                  />
+                </label>
+              </div>
+              <label className="capp-field">
+                <span>Sender account name</span>
+                <input
+                  className="capp-input"
+                  required
+                  value={form.sender}
+                  onChange={(e) => setForm({ ...form, sender: e.target.value })}
+                />
+              </label>
+              <label className="capp-field">
+                <span>Transaction reference</span>
+                <input
+                  className="capp-input"
+                  required
+                  value={form.ref}
+                  onChange={(e) => setForm({ ...form, ref: e.target.value })}
+                />
+              </label>
+              <button className="capp-btn-primary" disabled={busy || !paymentConfigured}>
+                {busy ? "Submitting…" : "Submit Balance Payment"}
+              </button>
+            </fieldset>
           </form>
           {balanceClaims.map((c) => (
             <div className="capp-doc-row" key={c.id}>

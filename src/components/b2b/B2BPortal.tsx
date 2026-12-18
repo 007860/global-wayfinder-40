@@ -1607,6 +1607,55 @@ function Dashboard({
     };
   }, [agent.id, loadPulse]);
 
+  // Daily rates stay live in a long-open session (v8): realtime when
+  // b2b_rates is in the publication (unified-app-v8.sql adds it),
+  // focus/visibility refresh, and a 60s poll fallback. Silent: a
+  // failed background refresh keeps the last good rates on screen
+  // instead of replacing them with an error banner; the manual
+  // Refresh button (loadAll) still surfaces errors.
+  const loadRates = useCallback(async () => {
+    const ratesResult = await b2bDb
+      .from("b2b_rates")
+      .select(B2B_RATE_SELECT, { count: "exact" })
+      .eq("is_published", true)
+      .order("category", { ascending: true })
+      .order("sort_order", { ascending: true })
+      .order("title", { ascending: true })
+      .limit(B2B_LIST_LIMIT);
+    if (ratesResult.error) {
+      console.error("[b2b] background rates refresh failed", ratesResult.error);
+      return;
+    }
+    setRates((ratesResult.data ?? []) as unknown as B2BRate[]);
+    setRatesTotal(ratesResult.count ?? (ratesResult.data ?? []).length);
+  }, []);
+
+  useEffect(() => {
+    const channel = supabase
+      .channel(`b2b-rates-agent-${agent.id}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "b2b_rates" },
+        () => void loadRates(),
+      )
+      .subscribe();
+    const onFocus = () => void loadRates();
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") void loadRates();
+    };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisibility);
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === "visible") void loadRates();
+    }, 60_000);
+    return () => {
+      void supabase.removeChannel(channel);
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.clearInterval(interval);
+    };
+  }, [agent.id, loadRates]);
+
   const pulseNow = usePulseClock(pulsePosts);
   const activePulsePosts = useMemo(
     () => filterActivePulsePosts(pulsePosts, pulseNow),
