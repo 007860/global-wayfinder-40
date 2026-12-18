@@ -531,6 +531,12 @@ function AuthPanel({
     e.preventDefault();
     setBusy(true);
     setError(null);
+    const { data: sessionData } = await supabase.auth.getSession();
+    if (!sessionData.session) {
+      setBusy(false);
+      setError("Your reset session has expired. Please request a new code and try again.");
+      return;
+    }
     const { error: err } = await supabase.auth.updateUser({ password: form.password });
     setBusy(false);
     if (err)
@@ -615,7 +621,7 @@ function AuthPanel({
       <OtpForm
         email={form.email.trim()}
         type="recovery"
-        onVerified={() => setMode("set-password")}
+        onVerified={() => { clearPassword(); setMode("set-password"); }}
         onBack={() => setMode("login")}
       />
     );
