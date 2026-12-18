@@ -236,7 +236,7 @@ function OtpEntryForm({
     event.preventDefault();
     const token = code.replace(/\D/g, "");
     if (token.length < 6 || token.length > 8) {
-      setError("Code likhein jo email par aaya hai.");
+      setError("Enter the code sent to your email.");
       return;
     }
     setBusy(true);
@@ -264,7 +264,7 @@ function OtpEntryForm({
       setError(
         friendlyB2BError(
           verifyError,
-          "Code sahi nahi hai ya expire ho gaya hai. Naya code mangwa kar dobara try karein.",
+          "The code is incorrect or has expired. Request a new code and try again.",
         ),
       );
       return;
@@ -276,7 +276,7 @@ function OtpEntryForm({
       setError(
         friendlyB2BError(
           err,
-          "Code verify ho gaya, lekin profile save nahi ho saka. Dobara sign in karein ya WhatsApp par rabta karein.",
+          "The code was verified, but your profile could not be saved. Please sign in again or contact us on WhatsApp.",
         ),
       );
       return;
@@ -295,7 +295,7 @@ function OtpEntryForm({
     });
     if (via === "rate_limited") {
       setBusy(false);
-      setError("Bohat zyada codes mangwaye gaye hain. Ek minute ruk kar dobara try karein.");
+      setError("Too many codes have been requested. Please wait one minute and try again.");
       return;
     }
     const { error: resendError } =
@@ -313,15 +313,15 @@ function OtpEntryForm({
     setBusy(false);
     if (resendError) {
       setError(
-        friendlyB2BError(resendError, "Code dobara nahi bheja ja saka. Thodi dair baad try karein."),
+        friendlyB2BError(resendError, "The code could not be resent. Please try again shortly."),
       );
       return;
     }
     setCooldown(OTP_RESEND_COOLDOWN_SECONDS);
     setNotice(
       via === "fallback"
-        ? `Nayi email ${email} par bhej di gayi hai. Email khol kar andar wala link dabayein.`
-        : `Naya code ${email} par bhej diya gaya hai.`,
+        ? `A new email has been sent to ${email}. Open it and tap the link inside.`
+        : `A new code has been sent to ${email}.`,
     );
   }
 
@@ -347,7 +347,7 @@ function OtpEntryForm({
       {error ? <Alert kind="error">{error}</Alert> : null}
       {notice ? <Alert kind="success">{notice}</Alert> : null}
       <button type="submit" className="b2b-btn b2b-btn-gold b2b-btn-block" disabled={busy}>
-        {busy ? "Verify ho raha hai…" : "Code verify karein"}
+        {busy ? "Verifying…" : "Verify Code"}
       </button>
       <div className="b2b-form-links">
         <button
@@ -356,15 +356,14 @@ function OtpEntryForm({
           onClick={handleResend}
           disabled={busy || cooldown > 0}
         >
-          {cooldown > 0 ? `Code dobara bhejein (${cooldown}s)` : "Code dobara bhejein"}
+          {cooldown > 0 ? `Resend Code (${cooldown}s)` : "Resend Code"}
         </button>
         <button type="button" className="b2b-text-link" onClick={onBack} disabled={busy}>
           Wapas
         </button>
       </div>
       <p className="b2b-hint b2b-center">
-        Code na aaye to spam/junk folder bhi check karein. Email mein agar link
-        aaya hai to wo bhi chalega.
+        If the code does not arrive, please also check your spam or junk folder. If the email contains a link, that will work as well.
       </p>
     </form>
   );
@@ -398,31 +397,31 @@ function LinkSentScreen({
         });
     setBusy(false);
     if (err)
-      setError(friendlyB2BError(err, "Email dobara nahi bheji ja saki. Thodi dair baad try karein."));
-    else setNotice(`Naya link ${email} par bhej diya gaya hai.`);
+      setError(friendlyB2BError(err, "The email could not be resent. Please try again shortly."));
+    else setNotice(`A new link has been sent to ${email}.`);
   }
   return (
     <div className="b2b-form">
-      <h2 className="b2b-center" style={{ margin: "0 0 4px" }}>Email check karein</h2>
+      <h2 className="b2b-center" style={{ margin: "0 0 4px" }}>Check Your Email</h2>
       <p className="b2b-hint b2b-center" style={{ marginTop: 0 }}>
-        Hum ne <strong>{email}</strong> par email bheji hai. Email khol kar andar wala{" "}
-        {recovery ? "password reset" : "verification"} link dabayein —{" "}
+        We have sent an email to <strong>{email}</strong>. Open it and tap the{" "}
+        {recovery ? "password reset" : "verification"} link —{" "}
         {recovery
-          ? "naya password set ho jayega."
-          : "account ban jayega aur “Pending Approval” mein chala jayega."}{" "}
-        Link ek dafa chalta hai aur thodi dair mein expire ho jata hai.
+          ? "you will be able to set a new password."
+          : "your account will be created and moved to “Pending Approval”."}{" "}
+        The link can be used once and expires shortly.
       </p>
       {error ? <Alert kind="error">{error}</Alert> : null}
       {notice ? <Alert kind="success">{notice}</Alert> : null}
       <button type="button" className="b2b-btn b2b-btn-gold b2b-btn-block" disabled={busy} onClick={() => void resendLink()}>
-        {busy ? "Bhej rahe hain…" : "Email link dobara bhejein"}
+        {busy ? "Sending…" : "Resend Email Link"}
       </button>
       <div className="b2b-form-links">
         <button type="button" className="b2b-text-link" onClick={onBack} disabled={busy}>
-          Wapas sign in par
+          Back to Sign In
         </button>
       </div>
-      <p className="b2b-hint b2b-center">Email na aaye to spam/junk folder bhi check karein.</p>
+      <p className="b2b-hint b2b-center">If the email does not arrive, please also check your spam or junk folder.</p>
     </div>
   );
 }
@@ -500,7 +499,7 @@ function LoginForm({ onSwitchToRegister }: { onSwitchToRegister: () => void }) {
 
   async function handleForgotPassword() {
     if (!email.trim()) {
-      setError("Pehle upar apni email likhein, phir “Password bhool gaye?” dabayein.");
+      setError("Please enter your email above first, then tap “Forgot Password?”.");
       return;
     }
     setBusy(true);
@@ -513,7 +512,7 @@ function LoginForm({ onSwitchToRegister }: { onSwitchToRegister: () => void }) {
     const via = await requestAuthEmail({ action: "recovery", email: email.trim() });
     if (via === "rate_limited") {
       setBusy(false);
-      setError("Bohat zyada codes mangwaye gaye hain. Ek minute ruk kar dobara try karein.");
+      setError("Too many codes have been requested. Please wait one minute and try again.");
       return;
     }
     const { error: resetError } =
@@ -547,7 +546,7 @@ function LoginForm({ onSwitchToRegister }: { onSwitchToRegister: () => void }) {
         email={email.trim()}
         type="recovery"
         heading="Password reset code"
-        intro={`Hum ne code ${email.trim()} par bheja hai. Code daalein, phir naya password set karein.`}
+        intro={`We have sent a code to ${email.trim()}. Enter the code, then set a new password.`}
         onVerified={() => {
           // Session created; B2BPortal sees OTP_RECOVERY_FLAG and
           // shows the set-new-password screen before the portal.
@@ -561,8 +560,8 @@ function LoginForm({ onSwitchToRegister }: { onSwitchToRegister: () => void }) {
       <OtpEntryForm
         email={email.trim()}
         type="signup"
-        heading="Email verify karein"
-        intro={`Aap ki email abhi verify nahi hui. Hum ne code ${email.trim()} par bheja hai.`}
+        heading="Verify Your Email"
+        intro={`Your email is not verified yet. We have sent a code to ${email.trim()}.`}
         onVerified={async (verifiedUser) => {
           await ensureAgentProfile(verifiedUser, undefined, { allowCreate: true });
         }}
@@ -610,7 +609,7 @@ function LoginForm({ onSwitchToRegister }: { onSwitchToRegister: () => void }) {
       </button>
       <div className="b2b-form-links">
         <button type="button" className="b2b-text-link" onClick={handleForgotPassword} disabled={busy}>
-          Password bhool gaye?
+          Forgot Password?
         </button>
         <button type="button" className="b2b-text-link" onClick={onSwitchToRegister}>
           New partner? Register your agency
@@ -712,13 +711,13 @@ function RegisterForm({ onSwitchToLogin }: { onSwitchToLogin: () => void }) {
     if (via === "generic") {
       setBusy(false);
       setNotice(
-        "Agar ye email register ho sakti hai to code bhej diya gaya hai. Agar account pehle se hai to sign in karein, ya sign-in screen se password reset karein.",
+        "If this email can be registered, a code has been sent. If you already have an account, please sign in or reset your password from the sign-in screen.",
       );
       return;
     }
     if (via === "rate_limited") {
       setBusy(false);
-      setError("Bohat zyada koshishein ho gayi hain. Ek minute ruk kar dobara try karein.");
+      setError("Too many attempts. Please wait one minute and try again.");
       return;
     }
     const { data, error: signUpError } = await supabase.auth.signUp({
@@ -763,7 +762,7 @@ function RegisterForm({ onSwitchToLogin }: { onSwitchToLogin: () => void }) {
     if (data.user && (data.user.identities?.length ?? 0) === 0) {
       setBusy(false);
       setNotice(
-        "Ye email pehle se registered hai. Sign in karein, ya password bhool gaye hain to sign-in screen se “Password bhool gaye?” dabayein.",
+        "This email is already registered. Please sign in, or tap “Forgot Password?” on the sign-in screen to reset your password.",
       );
       return;
     }
@@ -787,8 +786,8 @@ function RegisterForm({ onSwitchToLogin }: { onSwitchToLogin: () => void }) {
       <OtpEntryForm
         email={form.email.trim()}
         type="signup"
-        heading="Email verify karein"
-        intro={`Hum ne code ${form.email.trim()} par bheja hai. Code daalein — account ban jayega aur “Pending Approval” mein chala jayega, rates office approval ke baad khulenge.`}
+        heading="Verify Your Email"
+        intro={`We have sent a code to ${form.email.trim()}. Enter the code — your account will be created and moved to “Pending Approval”, and rates will open after office approval.`}
         onVerified={async (verifiedUser) => {
           await ensureAgentProfile(
             verifiedUser,
@@ -921,8 +920,7 @@ function RegisterForm({ onSwitchToLogin }: { onSwitchToLogin: () => void }) {
         {busy ? "Submitting registration…" : "Register as B2B Partner"}
       </button>
       <p className="b2b-hint b2b-center">
-        Registration is free. Email par 6-digit code aayega — wo daalne se
-        account banega. Daily rates Lahore office ki approval ke baad khulenge.
+        Registration is free. A 6-digit code will be sent to your email — entering it will create your account. Daily rates will open after approval by our Lahore office.
       </p>
       <div className="b2b-form-links">
         <button type="button" className="b2b-text-link" onClick={onSwitchToLogin}>
@@ -1697,7 +1695,7 @@ function Dashboard({
               prev.quote_amount !== next.quote_amount ||
               (prev.status !== "quoted" && next.status === "quoted"));
           if (quoteChanged) {
-            toast.success("Reply aa gaya — your quote is ready", {
+            toast.success("Reply received — your quote is ready", {
               description: next.title,
             });
             playNotificationBeep();

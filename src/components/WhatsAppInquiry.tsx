@@ -76,8 +76,8 @@ export function WhatsAppInquiry({ destination = '', b2b = false }: { destination
     {captchaError && <small role="alert">{captchaError}</small>}
     <Button type="submit" className="consultation-submit" disabled={submitting}>{submitting ? 'Opening WhatsApp…' : b2b ? 'Request B2B Partnership' : 'Get Free Visa Consultation'}<ArrowUpRight /></Button>
     {status.kind === 'idle' && <small><LockKeyhole size={12}/>Your details stay private. No obligation, just guidance.</small>}
-    {status.kind === 'opened-forwarded' && <small role="status">WhatsApp khul gaya hai — please press send there so our team gets your message. A copy of your inquiry was also saved with our office.</small>}
-    {status.kind === 'opened-unforwarded' && <small role="alert">WhatsApp khul gaya hai — please press send there. Your inquiry reaches us only when you send that WhatsApp message, so do not close it without sending.</small>}
+    {status.kind === 'opened-forwarded' && <small role="status">WhatsApp is open — please press Send there so our team gets your message. A copy of your inquiry was also saved with our office.</small>}
+    {status.kind === 'opened-unforwarded' && <small role="alert">WhatsApp is open — please press Send there. Your inquiry reaches us only when you send that WhatsApp message, so do not close it without sending.</small>}
     {status.kind === 'blocked' && <small role="alert">WhatsApp could not open automatically, and nothing has been sent yet. <a href={status.waUrl} target="_blank" rel="noopener noreferrer">Tap here to open WhatsApp</a> and press send there.</small>}
   </form>;
 }

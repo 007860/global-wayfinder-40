@@ -1,4 +1,4 @@
-// "Notifications ON karein" button + guidance, shared by the agent portal
+// "Turn On Notifications" button + guidance, shared by the agent portal
 // and the admin panel. Handles every push state: subscribed, default,
 // denied, unsupported, and iPhone-needs-Add-to-Home-Screen.
 
@@ -85,13 +85,12 @@ export function EnableNotifications({
           onClick={() => setShowIosSteps((prev) => !prev)}
           aria-expanded={showIosSteps}
         >
-          <Bell size={15} aria-hidden="true" /> Notifications ON karein
+          <Bell size={15} aria-hidden="true" /> Turn On Notifications
         </button>
       ) : state === "denied" ? (
         <span className="b2b-notify-denied">
           <BellOff size={15} aria-hidden="true" /> Notifications blocked — browser
-          settings mein is site ke liye Notifications "Allow" karein, phir page
-          refresh karein.
+          settings, allow Notifications for this site, then refresh the page.
         </span>
       ) : (
         <button
@@ -101,35 +100,34 @@ export function EnableNotifications({
           disabled={busy}
         >
           <Bell size={15} aria-hidden="true" />
-          {busy ? "Please wait…" : "Notifications ON karein"}
+          {busy ? "Please wait…" : "Turn On Notifications"}
         </button>
       )}
 
       {state === "ios-needs-install" && showIosSteps ? (
         <div className="b2b-ios-guide" role="note">
           <p>
-            <strong>iPhone par notifications ke liye pehle ye karein:</strong>
+            <strong>To enable notifications on iPhone, first do this:</strong>
           </p>
           <ol>
             <li>
-              Neeche <Share size={13} aria-hidden="true" /> <strong>Share</strong>{" "}
-              button dabayein.
+              Tap the <Share size={13} aria-hidden="true" /> <strong>Share</strong>{" "}
+              button below.
             </li>
             <li>
               <SquarePlus size={13} aria-hidden="true" />{" "}
-              <strong>Add to Home Screen</strong> choose karein, phir{" "}
+              <strong>Add to Home Screen</strong> then tap{" "}
               <strong>Add</strong>.
             </li>
             <li>
-              Home screen par bane <strong>Al Bahr</strong> icon se portal
-              kholein aur login karein.
+              Open the portal from the <strong>Al Bahr</strong> icon on your home screen and sign in.
             </li>
             <li>
-              Phir <strong>Notifications ON karein</strong> dabayein aur{" "}
-              <strong>Allow</strong> karein.
+              Then tap <strong>Turn On Notifications</strong> and choose{" "}
+              <strong>Allow</strong>.
             </li>
           </ol>
-          <p>Us ke baad request/quote ki notification seedha phone par aayegi.</p>
+          <p>After that, request and quote notifications will arrive directly on your phone.</p>
         </div>
       ) : null}
 

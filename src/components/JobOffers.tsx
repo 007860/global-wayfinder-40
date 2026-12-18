@@ -244,7 +244,7 @@ function BookingModal({ o, onClose }: { o: JobOffer; onClose: () => void }) {
     // confirmed saved/emailed AND WhatsApp opened. Otherwise keep the
     // modal open with an error and a WhatsApp fallback link.
     if (delivered && opened) {
-      toast.success("Booking saved — WhatsApp khul gaya hai, please press send there.");
+      toast.success("Booking saved — WhatsApp is open. Please press Send there.");
       onClose();
     } else if (!opened) {
       setSendError(
@@ -255,7 +255,7 @@ function BookingModal({ o, onClose }: { o: JobOffer; onClose: () => void }) {
       toast.error("WhatsApp did not open — please use the button below.");
     } else {
       setSendError(
-        "WhatsApp khul gaya hai — please press send there. Your booking reaches us only when you send that WhatsApp message, so do not close it without sending.",
+        "WhatsApp is open — please press Send there. Your booking reaches us only when you send that WhatsApp message, so do not close it without sending.",
       );
       toast.error("Office copy not saved — please send the WhatsApp message.");
     }
@@ -322,7 +322,7 @@ function BookingModal({ o, onClose }: { o: JobOffer; onClose: () => void }) {
             <p>{sendError}</p>
             <a
               href={`https://wa.me/${to}?text=${encodeURIComponent(
-                `Assalam-o-Alaikum AL BAHR HORIZON TRAVELS AND CONSULTANTS! Main job offer book karna chahta hoon: ${o.country} — ${o.title}. Name: ${f.name}, Phone: ${f.phone}, City: ${f.city}.`,
+                `Hello AL BAHR HORIZON TRAVELS AND CONSULTANTS! I would like to book this job offer: ${o.country} — ${o.title}. Name: ${f.name}, Phone: ${f.phone}, City: ${f.city}.`,
               )}`}
               target="_blank"
               rel="noopener noreferrer"

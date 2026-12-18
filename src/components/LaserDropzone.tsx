@@ -91,10 +91,10 @@ export function LaserDropzone({
         <div className="relative px-5 py-5">
           <p className="text-sm font-semibold text-foreground/90">{label}</p>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-[13px] leading-relaxed text-muted-foreground">
-            <li>Passport ka <strong>front page (photo wala bio-data page)</strong> lagayein — wohi page jis par aap ki photo, naam aur passport number hai.</li>
-            <li>Poora page nazar aaye, konay (corners) cut na hon.</li>
-            <li>Photo saaf ho, blur na ho, light ki chamak (glare) na paray.</li>
-            <li>Page ke neeche wali <strong>do MRZ lines</strong> (P&lt;PAK… wali) saaf parhi ja sakain.</li>
+            <li>Upload the <strong>front page of your passport (the bio-data page with your photo)</strong> — the page showing your photo, name and passport number.</li>
+            <li>The full page must be visible, with no corners cut off.</li>
+            <li>The photo must be clear, not blurred, and free of glare.</li>
+            <li>The <strong>two MRZ lines</strong> at the bottom of the page (starting with P&lt;PAK…) must be clearly readable.</li>
           </ul>
 
           {file ? (

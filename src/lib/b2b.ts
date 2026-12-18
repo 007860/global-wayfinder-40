@@ -234,16 +234,16 @@ export function friendlyB2BError(error: unknown, fallback: string): string {
     msg.includes("otp expired") ||
     msg.includes("invalid token")
   ) {
-    return "Ye code expire ho gaya hai ya sahi nahi hai. “Code dobara bhejein” se naya code mangwayein.";
+    return "This code has expired or is incorrect. Please request a new code using “Resend Code”.";
   }
   if (
     e.code === "email_address_not_authorized" ||
     msg.includes("email address not authorized")
   ) {
-    return "Email bhejna abhi setup nahi hua. Barah-e-karam WhatsApp par B2B desk se rabta karein.";
+    return "Email sending is not set up yet. Please contact the B2B desk on WhatsApp.";
   }
   if (e.code === "over_email_send_rate_limit") {
-    return "Bohat zyada codes bheje gaye hain. Kuch dair intezar karke dobara try karein.";
+    return "Too many codes have been sent. Please wait a short while and try again.";
   }
   if (msg.includes("password should be") || msg.includes("weak password") || msg.includes("password is too")) {
     return "That password is too weak. Use at least 12 characters with letters and numbers.";
@@ -424,7 +424,7 @@ export function quoteConfirmWhatsAppLink(
   agent?: Pick<B2BAgent, "agency_name" | "owner_name" | "city"> | null,
 ): string {
   const lines: string[] = [
-    "Assalam-o-Alaikum, main is booking ko confirm karna chahta hoon.",
+    "Hello, I would like to confirm this booking.",
     "",
   ];
   const agency = agent?.agency_name?.trim();
@@ -451,7 +451,7 @@ export function quoteConfirmWhatsAppLink(
     lines.push(`Quote note: ${request.quote_text.trim()}`);
   }
   lines.push(`Request sent: ${formatDate(request.created_at)}`);
-  lines.push("", "Baraye meharbani booking confirm kar dein. Shukriya.");
+  lines.push("", "Please confirm this booking. Thank you.");
   return `${B2B_WHATSAPP_LINK}?text=${encodeURIComponent(lines.join("\n"))}`;
 }
 
