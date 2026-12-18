@@ -1,24 +1,30 @@
 import { useEffect, useRef, useState } from "react";
 
 /**
- * PWA install popup for the B2B portal (user request, 16 Dec 2026):
- * when a client opens /b2b in the browser, offer to install the portal
- * as an app — the same install prompt other non-Play-Store sites show.
+ * PWA install popup for the unified Al-Bahr app (mounted site-wide in
+ * __root): wherever a visitor opens the site in the browser, offer to
+ * install the one app (customers and B2B agents, start_url /app) —
+ * the same install prompt other non-Play-Store sites show.
  *
  * How it works:
- *  - Registers /sw.js as soon as the portal opens. The service worker
- *    used to be registered only when a partner enabled notifications,
- *    so Chrome never considered the portal installable for new clients
- *    and `beforeinstallprompt` never fired for them.
+ *  - Registers /sw.js at root scope on every page, whether or not the
+ *    card will show, so Chrome considers the app installable for every
+ *    visitor (not only partners who enabled push notifications), and
+ *    checks for a service-worker update whenever the tab regains focus
+ *    or becomes visible again, so a new worker is picked up promptly
+ *    instead of on some later full reload.
  *  - Android/desktop Chrome: captures `beforeinstallprompt`, shows a
  *    branded card, and the Install button opens Chrome's native
  *    install dialog.
  *  - iOS Safari has no install prompt API, so the same card shows the
  *    manual steps instead (Share → Add to Home Screen).
- *  - Never shows inside the installed app (standalone display-mode or
- *    iOS navigator.standalone), in the ?app=1 preview, or after the
- *    appinstalled event. Dismissing ("Baad mein" / ×) hides it for
- *    7 days via localStorage so it does not nag on every visit.
+ *  - The card never shows inside the installed app (standalone
+ *    display-mode or iOS navigator.standalone), in the ?app=1 preview,
+ *    or after the appinstalled event. Dismissing ("Later" / ×) hides
+ *    it for 7 days via localStorage so it does not nag on every visit.
+ *  - Storage keys are new for the unified app (manifest id moved from
+ *    /b2b to /app): a dismissal/install of the old B2B-only app must
+ *    not suppress the offer to install the unified one.
  */
 
 type BeforeInstallPromptEvent = Event & {
@@ -26,8 +32,8 @@ type BeforeInstallPromptEvent = Event & {
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 };
 
-const DISMISS_KEY = "al-bahr-b2b-install-dismissed-at";
-const INSTALLED_KEY = "al-bahr-b2b-app-installed";
+const DISMISS_KEY = "al-bahr-app-install-dismissed-at";
+const INSTALLED_KEY = "al-bahr-app-installed";
 const DISMISS_DAYS = 7;
 
 function isStandalone(): boolean {
@@ -78,24 +84,37 @@ export function InstallAppPrompt() {
   const deferredPrompt = useRef<BeforeInstallPromptEvent | null>(null);
 
   useEffect(() => {
-    if (isStandalone()) return;
-    if (new URLSearchParams(window.location.search).get("app") === "1") return;
-    if (recentlyDismissed()) return;
-
-    // Register the service worker up front so the portal meets
-    // Chrome's installability criteria for every visitor, not only
-    // partners who already enabled push notifications.
-    if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {
-        // Registration failure must never break the portal.
+    // Register the service worker at root scope on every page and keep
+    // it current: check for an update on focus/visibility return.
+    // This runs even when the install card itself will not show
+    // (installed app, dismissed, preview), so push and updates keep
+    // working everywhere.
+    let registration: ServiceWorkerRegistration | undefined;
+    const checkForUpdate = () => {
+      registration?.update().catch(() => {
+        // Offline or transient failure — the next focus retries.
       });
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") checkForUpdate();
+    };
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker
+        .register("/sw.js", { scope: "/" })
+        .then((reg) => {
+          registration = reg;
+        })
+        .catch(() => {
+          // Registration failure must never break the page.
+        });
+      window.addEventListener("focus", checkForUpdate);
+      document.addEventListener("visibilitychange", onVisibilityChange);
     }
 
     let timer: number | undefined;
     const showSoon = () => {
       timer = window.setTimeout(() => setVisible(true), 1500);
     };
-
     const onBeforeInstallPrompt = (event: Event) => {
       event.preventDefault();
       deferredPrompt.current = event as BeforeInstallPromptEvent;
@@ -106,15 +125,22 @@ export function InstallAppPrompt() {
       setVisible(false);
     };
 
-    window.addEventListener("beforeinstallprompt", onBeforeInstallPrompt);
-    window.addEventListener("appinstalled", onAppInstalled);
-
-    if (isIosSafari()) {
-      setIosMode(true);
-      showSoon();
+    const promptEligible =
+      !isStandalone() &&
+      new URLSearchParams(window.location.search).get("app") !== "1" &&
+      !recentlyDismissed();
+    if (promptEligible) {
+      window.addEventListener("beforeinstallprompt", onBeforeInstallPrompt);
+      window.addEventListener("appinstalled", onAppInstalled);
+      if (isIosSafari()) {
+        setIosMode(true);
+        showSoon();
+      }
     }
 
     return () => {
+      window.removeEventListener("focus", checkForUpdate);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("beforeinstallprompt", onBeforeInstallPrompt);
       window.removeEventListener("appinstalled", onAppInstalled);
       if (timer !== undefined) window.clearTimeout(timer);
@@ -146,11 +172,11 @@ export function InstallAppPrompt() {
   };
 
   return (
-    <div className="b2b-install-card" role="dialog" aria-label="Install Al Bahr B2B app">
+    <div className="b2b-install-card" role="dialog" aria-label="Install the Al Bahr app">
       <button
         type="button"
         className="b2b-install-close"
-        aria-label="Band karein"
+        aria-label="Close"
         onClick={dismiss}
       >
         ×
@@ -163,17 +189,16 @@ export function InstallAppPrompt() {
         height={52}
       />
       <div className="b2b-install-copy">
-        <strong>Al Bahr B2B App install karein</strong>
+        <strong>Install the Al Bahr app</strong>
         {iosMode ? (
           <p>
-            Portal ko app ki tarah phone par lagayein: neeche{" "}
-            <strong>Share</strong> button dabayein, phir{" "}
-            <strong>&ldquo;Add to Home Screen&rdquo;</strong> choose karein.
+            Put the app on your phone: tap the <strong>Share</strong> button
+            below, then choose <strong>&ldquo;Add to Home Screen&rdquo;</strong>.
           </p>
         ) : (
           <p>
-            Daily rates, requirement desk aur notifications — sab ek tap par,
-            bilkul asal app ki tarah.
+            Umrah, visit visas, air tickets, GAMCA, jobs abroad, Study in
+            Germany and tours — for customers and B2B agents, in one app.
           </p>
         )}
         <div className="b2b-install-actions">
@@ -183,7 +208,7 @@ export function InstallAppPrompt() {
             </button>
           )}
           <button type="button" className="b2b-install-later" onClick={dismiss}>
-            Baad mein
+            Later
           </button>
         </div>
       </div>

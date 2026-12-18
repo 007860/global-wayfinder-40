@@ -55,6 +55,9 @@ export interface CustomerRequest {
   notes: string | null;
   details: Record<string, string>;
   status: RequestStatus;
+  /** unified-app-v8.sql snapshot columns (absent before that SQL). */
+  ziyarat_included?: boolean | null;
+  ziyarat_price_sar?: number | null;
   advance_hold_until: string | null;
   created_at: string;
   updated_at: string;
@@ -82,6 +85,10 @@ export interface CustomerQuote {
   inclusions: string | null;
   exclusions: string | null;
   notes: string | null;
+  /** unified-app-v8.sql snapshot columns (absent before that SQL). */
+  ziyarat_included?: boolean | null;
+  ziyarat_price_sar?: number | null;
+  ziyarat_notes?: string | null;
   sent_at: string;
   accepted_at: string | null;
   declined_at: string | null;
@@ -95,19 +102,76 @@ export interface QuoteLine {
   sort_order: number;
 }
 
-export const SERVICES: { value: ServiceType; label: string; hint: string }[] = [
-  { value: "umrah", label: "Umrah Package", hint: "Makkah & Madinah, hotels, visa, transport" },
-  { value: "visit_visa", label: "Visit Visa", hint: "Tourist and business visit visas" },
-  { value: "air_ticket", label: "Air Ticket", hint: "International flights and group fares" },
-  { value: "gamca", label: "GAMCA Medical", hint: "Wafid medical appointment" },
-  { value: "jobs_abroad", label: "Jobs Abroad", hint: "Work visas and overseas jobs" },
+export interface ServiceInfo {
+  value: ServiceType;
+  label: string;
+  hint: string;
+  /** Photo card crop class (customer-unified.css): a CSS background crop
+   *  of the existing destinations-grid.jpg / travel-istanbul.jpg assets,
+   *  so no new binary files are needed. null = icon fallback. */
+  photoClass: string | null;
+  /** The clear next step shown on the service card. */
+  nextStep: string;
+}
+
+/** Owner-approved order: Umrah first, then every other service. */
+export const SERVICES: ServiceInfo[] = [
+  {
+    value: "umrah",
+    label: "Umrah Package",
+    hint: "Makkah & Madinah, hotels, visa, transport — air ticket included",
+    photoClass: "capp-photo-umrah",
+    nextStep: "Send request",
+  },
+  {
+    value: "visit_visa",
+    label: "Visit Visa",
+    hint: "Tourist and business visit visas",
+    photoClass: "capp-photo-visit-visa",
+    nextStep: "Choose country",
+  },
+  {
+    value: "air_ticket",
+    label: "Air Ticket",
+    hint: "Exact fare + luggage, international flights and group fares",
+    photoClass: "capp-photo-air-ticket",
+    nextStep: "Enter route",
+  },
+  {
+    value: "gamca",
+    label: "GAMCA Medical",
+    hint: "Wafid medical appointment",
+    photoClass: "capp-photo-gamca",
+    nextStep: "Book slot",
+  },
+  {
+    value: "jobs_abroad",
+    label: "Jobs Abroad",
+    hint: "Work visas and overseas jobs",
+    photoClass: "capp-photo-jobs-abroad",
+    nextStep: "Send demand",
+  },
   {
     value: "study_germany",
     label: "Study in Germany",
     hint: "University admission and student visa",
+    photoClass: "capp-photo-study-germany",
+    nextStep: "Check eligibility",
   },
-  { value: "tour", label: "Tour Package", hint: "Holiday tours" },
-  { value: "other", label: "Other", hint: "Tell us what you need" },
+  {
+    value: "tour",
+    label: "Tour Package",
+    hint: "Group and corporate holiday tours",
+    photoClass: "capp-photo-tour",
+    nextStep: "See tours",
+  },
+  {
+    value: "other",
+    label: "Other",
+    hint: "Tell us what you need",
+    photoClass: null,
+    nextStep: "Describe your requirement",
+  },
 ];
 
 /** Service-specific demand fields (stored in customer_requests.details). */
@@ -260,6 +324,61 @@ export function formatPKR(amount: number | null | undefined): string {
   return `Rs ${Math.round(Number(amount)).toLocaleString("en-PK")}`;
 }
 
+/** Saudi Riyal amount, mockup style: "90 SAR". */
+export function formatSAR(amount: number | null | undefined): string {
+  if (amount == null) return "—";
+  return `${Math.round(Number(amount)).toLocaleString("en-PK")} SAR`;
+}
+
+/**
+ * The customer's Ziyarat choice, stored in customer_requests.details
+ * by the demand form (existing submit_customer_request RPC payload):
+ *   details.ziyarat = "yes" | "no"
+ *   details.ziyarat_sar_per_person = "45"
+ *   details.ziyarat_total_sar = "90"   (per-person x travellers)
+ * Older requests without the keys simply have no add-on.
+ */
+export interface ZiyaratChoice {
+  selected: boolean;
+  sarPerPerson: number;
+  totalSar: number;
+}
+export function ziyaratChoice(
+  request: {
+    details?: Record<string, string> | null;
+    travellers_count: number;
+    ziyarat_included?: boolean | null;
+    ziyarat_price_sar?: number | null;
+  },
+  quote?: {
+    ziyarat_included?: boolean | null;
+    ziyarat_price_sar?: number | null;
+  } | null,
+): ZiyaratChoice {
+  const details = request.details ?? {};
+  // Selected if the customer asked for it at demand time OR the quote
+  // snapshots it as included. Price: quote snapshot first (the offer),
+  // then the demand-time price, then the request snapshot column.
+  const selected =
+    details.ziyarat === "yes" ||
+    request.ziyarat_included === true ||
+    quote?.ziyarat_included === true;
+  const candidates = [
+    quote?.ziyarat_included === true ? Number(quote.ziyarat_price_sar) : NaN,
+    Number(details.ziyarat_sar_per_person),
+    Number(request.ziyarat_price_sar),
+  ];
+  const perPerson = candidates.find((n) => Number.isFinite(n) && n > 0) ?? 0;
+  const sarPerPerson = perPerson;
+  const storedTotal = Number(details.ziyarat_total_sar);
+  const totalSar = !selected
+    ? 0
+    : Number.isFinite(storedTotal) && storedTotal > 0
+      ? storedTotal
+      : sarPerPerson * Math.max(1, request.travellers_count);
+  return { selected, sarPerPerson, totalSar };
+}
+
 export function friendlyCustomerError(err: unknown, fallback: string): string {
   const msg = err instanceof Error ? err.message : String(err ?? "");
   const known: Record<string, string> = {
@@ -273,7 +392,7 @@ export function friendlyCustomerError(err: unknown, fallback: string): string {
     quote_not_open: "This quote is no longer open.",
     quote_not_found: "Quote not found.",
     total_below_advance:
-      "Quote total is below the advance (Rs 70,000 per traveller). Increase the quote lines.",
+      "Quote total is below the required advance per traveller. Increase the quote lines.",
     bad_validity: "Quote validity must be a future date and time.",
     lines_required: "Add at least one quote line.",
     travellers_required: "Add at least one traveller.",
@@ -637,6 +756,11 @@ export const PAYMENT_ACCOUNT = {
 export const PAYMENT_DETAILS_CONFIGURED = Boolean(
   PAYMENT_ACCOUNT.accountNumber || PAYMENT_ACCOUNT.iban || PAYMENT_ACCOUNT.raastId,
 );
+/** Shown (with the claim form disabled) while no company account is set. */
+export const PAYMENT_ACCOUNT_NOT_CONFIGURED_NOTE =
+  "Payment submission is not open yet because the official company bank / Raast account " +
+  "is not configured in the app. Please do not pay any personal account. Al-Bahr team will " +
+  "share the official company account details here, and this form will open then.";
 
 /* ------------- Slice 3: visa proof, balance, vault, trip, refunds ------- */
 

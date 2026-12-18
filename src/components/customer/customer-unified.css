@@ -1,0 +1,224 @@
+/* Customer app unified v8 overrides.
+   Imported by CustomerApp.tsx only — styles.css is NOT touched here.
+   Higher-specificity .capp-shell selectors win over the base capp-*
+   rules wherever the two sheets' load order would otherwise matter. */
+
+/* ---- Fixed app shell: one centred phone column on every screen ---- */
+.capp-shell {
+  max-width: 560px;
+  margin: 0 auto;
+  box-shadow: 0 0 40px rgba(11, 37, 69, 0.12);
+}
+.capp-shell .capp-hero {
+  background-size: cover;
+  background-position: center;
+}
+.capp-shell .capp-hero-inner {
+  padding: 22px 20px 26px;
+}
+.capp-shell .capp-logo {
+  width: 72px;
+  height: 72px;
+}
+.capp-shell .capp-hero h1 {
+  margin-top: 14px;
+}
+/* Bottom bar fixed to the same column as the shell, never full-width. */
+.capp-shell .capp-bottombar {
+  left: 50%;
+  right: auto;
+  width: 100%;
+  max-width: 560px;
+  transform: translateX(-50%);
+}
+/* No bottom nav before sign-in: no dead space reserved for it. */
+.capp-shell .capp-main-nonnav {
+  padding-bottom: 36px;
+}
+.capp-shell .capp-main-nonnav .capp-sticky-btn {
+  bottom: 16px;
+}
+
+/* ---- Service photo cards (photo + label + next step) ---- */
+.capp-shell .capp-service-photo {
+  padding: 0;
+  overflow: hidden;
+  justify-content: flex-start;
+  gap: 0;
+}
+/* Existing-asset photo crops: destinations-grid.jpg is a 3x2 grid
+   (Makkah | Dubai | Istanbul / Paris | London | Thailand), so
+   background-size 300% auto makes one cell exactly card-width and
+   background-position picks the cell + subject. Air Ticket uses the
+   existing travel-istanbul.jpg whole (cover). No new binary files. */
+.capp-shell .capp-service-photo .capp-service-photo-img {
+  background-repeat: no-repeat;
+  background-size: 300% auto;
+}
+.capp-shell .capp-photo-umrah { background-position: 0% 22%; }
+.capp-shell .capp-photo-visit-visa { background-position: 50% 85%; }
+.capp-shell .capp-photo-air-ticket {
+  background-size: cover;
+  background-position: 65% center;
+}
+.capp-shell .capp-photo-gamca {
+  background-size: 450% auto;
+  background-position: 45% 33%;
+}
+.capp-shell .capp-photo-jobs-abroad { background-position: 50% 28%; }
+.capp-shell .capp-photo-study-germany { background-position: 0% 84%; }
+.capp-shell .capp-photo-tour { background-position: 100% 88%; }
+.capp-shell .capp-service-photo .capp-service-photo-img {
+  width: 100%;
+  height: 104px;
+  object-fit: cover;
+  display: block;
+  flex: none;
+}
+.capp-shell .capp-service-photo .capp-service-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 12px 14px 14px;
+}
+.capp-shell .capp-service-photo .capp-service-next {
+  margin-top: 5px;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #7a5b00;
+}
+/* Umrah stays first and featured, as a wide photo card. */
+.capp-shell .capp-service-photo.capp-service-featured {
+  background: #fff;
+  color: #0b2545;
+  border-color: #e8c15a;
+}
+.capp-shell .capp-service-photo.capp-service-featured .capp-service-photo-img {
+  height: 148px;
+}
+.capp-shell .capp-service-photo.capp-service-featured small {
+  color: #68798f;
+}
+.capp-shell .capp-service-photo.capp-service-featured.selected {
+  background: #fffdf4;
+  color: #0b2545;
+}
+/* Compact variant inside the demand form's service picker. */
+.capp-shell .capp-service-compact .capp-service-photo-img {
+  height: 64px;
+}
+.capp-shell .capp-service-compact.capp-service-featured .capp-service-photo-img {
+  height: 92px;
+}
+.capp-shell .capp-service-compact .capp-service-body {
+  padding: 9px 12px 11px;
+}
+.capp-shell .capp-service-iconhead {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 64px;
+  background: linear-gradient(120deg, #0b2545, #1c4a7d);
+  color: #f3d98b;
+  flex: none;
+}
+
+/* ---- Ziyarat add-on toggle (Umrah demand) ---- */
+.capp-shell .capp-ziyarat {
+  border: 1.5px solid #e8c15a;
+  background: #fffdf4;
+  border-radius: 16px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.capp-shell .capp-ziyarat label {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  cursor: pointer;
+}
+.capp-shell .capp-ziyarat input[type="checkbox"] {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  accent-color: #c79a2e;
+  margin-top: 1px;
+}
+.capp-shell .capp-ziyarat .capp-ziyarat-title {
+  font-weight: 800;
+  color: #0b2545;
+  font-size: 16px;
+}
+.capp-shell .capp-ziyarat .capp-ziyarat-sub {
+  display: block;
+  color: #68798f;
+  font-size: 13.5px;
+  line-height: 1.45;
+  margin-top: 2px;
+  font-weight: 500;
+}
+.capp-shell .capp-ziyarat-total {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  border-top: 1px dashed #e8c15a;
+  padding-top: 9px;
+  color: #43536a;
+  font-size: 14.5px;
+}
+.capp-shell .capp-ziyarat-total strong {
+  color: #7a5b00;
+}
+
+/* ---- Quote: ticket-included / Ziyarat SAR lines / refund terms ---- */
+.capp-shell .capp-sar {
+  color: #7a5b00;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.capp-shell .capp-terms {
+  border: 1.5px solid #e4eaf2;
+  background: #eef2f8;
+  border-radius: 14px;
+  padding: 13px 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.capp-shell .capp-terms strong {
+  color: #0b2545;
+  font-size: 14px;
+}
+.capp-shell .capp-terms p {
+  margin: 0;
+  color: #43536a;
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+/* ---- Disabled payment claim form (no company account configured) ---- */
+.capp-shell .capp-claim-fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.capp-shell .capp-claim-fieldset:disabled {
+  opacity: 0.55;
+}
+.capp-shell .capp-claim-fieldset:disabled .capp-input,
+.capp-shell .capp-claim-fieldset:disabled .capp-btn-primary {
+  cursor: not-allowed;
+}
+
+@media print {
+  .capp-shell {
+    box-shadow: none;
+    max-width: none;
+  }
+}

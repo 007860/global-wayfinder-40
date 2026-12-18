@@ -1,13 +1,20 @@
-/* Al Bahr Horizon Travels — service worker for B2B web-push notifications.
+/* Al Bahr Horizon Travels — service worker for the unified app (/app).
    Handles push display + notification click routing only (no offline cache,
-   so the live site is never served stale). */
+   so the live site/app is never served stale). */
 
 self.addEventListener("install", () => {
   self.skipWaiting();
 });
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(self.clients.claim());
+  // No cache is ever written; delete any cache a previous worker may
+  // have left so nothing stale can be served.
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) => Promise.all(keys.map((key) => caches.delete(key))))
+      .then(() => self.clients.claim()),
+  );
 });
 
 // Pass-through fetch handler (no respondWith, no caching): older Chrome
@@ -16,22 +23,27 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", () => {});
 
 // Notification click targets are allowlisted (audit minor 7): only
-// same-origin /b2b paths may be opened, whatever the payload says.
-// Anything else (external URL, other path, malformed) falls back to /b2b,
-// so a forged/compromised push payload can never route a tap off-site.
+// same-origin unified-app paths (/app, /b2b and their deep links such
+// as /b2b/admin?tab=requests) may be opened, whatever the payload
+// says. Anything else (external URL, other path, malformed) falls
+// back to /app, so a forged/compromised push payload can never route
+// a tap off-site.
 function safeNotificationUrl(rawUrl) {
   try {
-    const url = new URL(rawUrl || "/b2b", self.location.origin);
+    const url = new URL(rawUrl || "/app", self.location.origin);
     if (
       url.origin === self.location.origin &&
-      (url.pathname === "/b2b" || url.pathname.startsWith("/b2b/"))
+      (url.pathname === "/app" ||
+        url.pathname.startsWith("/app/") ||
+        url.pathname === "/b2b" ||
+        url.pathname.startsWith("/b2b/"))
     ) {
       return url.pathname + url.search + url.hash;
     }
   } catch {
     // Malformed URL — fall through to the default.
   }
-  return "/b2b";
+  return "/app";
 }
 
 self.addEventListener("push", (event) => {
@@ -46,7 +58,7 @@ self.addEventListener("push", (event) => {
     body: payload.body || "",
     icon: "/apple-touch-icon.png",
     badge: "/favicon-32x32.png",
-    tag: payload.tag || "al-bahr-b2b",
+    tag: payload.tag || "al-bahr-app",
     renotify: true,
     data: { url: safeNotificationUrl(payload.url) },
   };
@@ -70,8 +82,9 @@ self.addEventListener("notificationclick", (event) => {
             return false;
           }
         });
-        // Already on the target page (e.g. /b2b typing a requirement, or
-        // /b2b/admin): focus + tell the page to switch tab in-app.
+        // Already on the target page (e.g. /app, /b2b typing a
+        // requirement, or /b2b/admin): focus + tell the page to switch
+        // tab in-app.
         // A full navigate here would reload and wipe half-typed forms
         // (re-audit minor 15) — the old pathname !== targetUrl check
         // almost always navigated because targetUrl carries ?tab=.

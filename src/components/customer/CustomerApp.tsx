@@ -27,6 +27,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { requestAuthEmail } from "@/lib/auth-email";
 import destinationsGrid from "@/assets/destinations-grid.jpg";
+import travelIstanbul from "@/assets/travel-istanbul.jpg";
 import {
   customerDb,
   SERVICES,
@@ -37,6 +38,9 @@ import {
   ACCEPTED_STATUSES,
   CONSENT_TEXT,
   formatPKR,
+  formatSAR,
+  ziyaratChoice,
+  type ServiceInfo,
   friendlyCustomerError,
   fetchMyCustomerProfile,
   fetchAccountType,
@@ -51,7 +55,9 @@ import {
   type Relation,
   type ServiceType,
 } from "@/lib/customer";
-import { advanceForTravellers } from "@/lib/customer-spec";
+import { advanceForTravellers, ziyaratTotalSar } from "@/lib/customer-spec";
+import { useAppSettings, type AppSettings } from "@/lib/app-settings";
+import "./customer-unified.css";
 import { DocumentsStep, AdvanceStep } from "@/components/customer/CustomerSteps";
 import { TripGuidanceStep, VisaBalanceVaultStep } from "@/components/customer/CustomerTrip";
 import { FlightDayMode, RemindersSection } from "@/components/customer/CustomerFlightDay";
@@ -70,6 +76,55 @@ const SERVICE_ICONS: Record<ServiceType, typeof Plane> = {
   tour: Map,
   other: Sparkles,
 };
+
+/** Service photo card: photo + label + clear next step (unified v8).
+ *  Used on Home (tap = preselect in the demand form) and in the demand
+ *  form itself (radio). "Other" has no photo and keeps its icon. */
+function ServiceCard({
+  service,
+  selected,
+  compact = false,
+  onClick,
+}: {
+  service: ServiceInfo;
+  selected?: boolean;
+  compact?: boolean;
+  onClick: () => void;
+}) {
+  const Icon = SERVICE_ICONS[service.value];
+  const featured = service.value === "umrah";
+  return (
+    <button
+      type="button"
+      {...(selected !== undefined ? { role: "radio", "aria-checked": selected } : {})}
+      className={`capp-service capp-service-photo${compact ? " capp-service-compact" : ""}${
+        featured ? " capp-service-featured" : ""
+      }${selected ? " selected" : ""}`}
+      onClick={onClick}
+    >
+      {service.photoClass ? (
+        <span
+          aria-hidden="true"
+          className={`capp-service-photo-img ${service.photoClass}`}
+          style={{
+            backgroundImage: `url(${
+              service.value === "air_ticket" ? travelIstanbul : destinationsGrid
+            })`,
+          }}
+        />
+      ) : (
+        <span className="capp-service-iconhead">
+          <Icon size={26} />
+        </span>
+      )}
+      <span className="capp-service-body">
+        <span>{service.label}</span>
+        <small>{service.hint}</small>
+        <span className="capp-service-next">Next: {service.nextStep} ›</span>
+      </span>
+    </button>
+  );
+}
 
 function Alert({ kind, children }: { kind: "error" | "success" | "info"; children: string }) {
   return (
@@ -492,7 +547,10 @@ function AuthPanel({
               setBusy(false);
               if (err)
                 setError(
-                  friendlyCustomerError(err, "We could not resend the email. Please wait and try again."),
+                  friendlyCustomerError(
+                    err,
+                    "We could not resend the email. Please wait and try again.",
+                  ),
                 );
               else setNotice(`A new link was sent to ${form.email.trim()}.`);
             })();
@@ -659,8 +717,17 @@ function AuthPanel({
 }
 
 /* ---------------- Demand form (no documents) --------------------------- */
-function DemandForm({ onSubmitted }: { onSubmitted: (r: CustomerRequest) => void }) {
-  const [service, setService] = useState<ServiceType>("umrah");
+function DemandForm({
+  initialService = "umrah",
+  settings,
+  onSubmitted,
+}: {
+  initialService?: ServiceType;
+  settings: AppSettings;
+  onSubmitted: (r: CustomerRequest) => void;
+}) {
+  const [service, setService] = useState<ServiceType>(initialService);
+  const [addZiyarat, setAddZiyarat] = useState(false);
   const [destination, setDestination] = useState("");
   const [travelDate, setTravelDate] = useState("");
   const [returnDate, setReturnDate] = useState("");
@@ -688,19 +755,41 @@ function DemandForm({ onSubmitted }: { onSubmitted: (r: CustomerRequest) => void
       setError("Return date cannot be before the travel date.");
       return;
     }
+    // Ziyarat choice rides the existing RPC payload: structured keys in
+    // p_details (read back by ziyaratChoice()) plus a plain line in
+    // p_notes so the team sees it even without opening the details.
+    const ziyaratOn = service === "umrah" && addZiyarat;
+    const ziyaratSar = settings.ziyaratSarPerPerson;
+    const ziyaratTotal = ziyaratOn ? ziyaratTotalSar(clean.length, ziyaratSar) : 0;
+    const ziyaratNote =
+      service === "umrah"
+        ? ziyaratOn
+          ? `[Ziyarat: Yes — ${formatSAR(ziyaratSar)} x ${clean.length} = ${formatSAR(ziyaratTotal)}]`
+          : "[Ziyarat: No]"
+        : "";
+    const notesWithZiyarat = [notes.trim(), ziyaratNote].filter(Boolean).join("\n").slice(0, 2000);
     const { data, error: err } = await customerDb.rpc("submit_customer_request", {
       p_service_type: service,
       p_destination: destination.trim() || null,
       p_travel_date: travelDate || null,
       p_return_date: returnDate || null,
       p_budget_pkr: budget ? Number(budget) : null,
-      p_notes: notes.trim() || null,
+      p_notes: notesWithZiyarat || null,
       p_travellers: clean,
-      p_details: Object.fromEntries(
-        SERVICE_FIELDS[service].fields
-          .map((f) => [f.key, (details[f.key] ?? "").trim()])
-          .filter(([, v]) => v),
-      ),
+      p_details: {
+        ...Object.fromEntries(
+          SERVICE_FIELDS[service].fields
+            .map((f) => [f.key, (details[f.key] ?? "").trim()])
+            .filter(([, v]) => v),
+        ),
+        ...(service === "umrah"
+          ? {
+              ziyarat: ziyaratOn ? "yes" : "no",
+              ziyarat_sar_per_person: String(ziyaratSar),
+              ziyarat_total_sar: String(ziyaratTotal),
+            }
+          : {}),
+      },
     });
     setBusy(false);
     if (err) {
@@ -715,23 +804,48 @@ function DemandForm({ onSubmitted }: { onSubmitted: (r: CustomerRequest) => void
       <Steps current={0} />
       <h2 className="capp-h2">What do you need?</h2>
       <div className="capp-service-grid" role="radiogroup" aria-label="Service">
-        {SERVICES.map(({ value, label }) => {
-          const Icon = SERVICE_ICONS[value];
-          return (
-            <button
-              type="button"
-              key={value}
-              role="radio"
-              aria-checked={service === value}
-              className={`capp-service${service === value ? " selected" : ""}${value === "umrah" ? " capp-service-featured" : ""}`}
-              onClick={() => setService(value)}
-            >
-              <Icon size={22} />
-              <span>{label}</span>
-            </button>
-          );
-        })}
+        {SERVICES.map((svc) => (
+          <ServiceCard
+            key={svc.value}
+            service={svc}
+            compact
+            selected={service === svc.value}
+            onClick={() => setService(svc.value)}
+          />
+        ))}
       </div>
+      {service === "umrah" ? (
+        <div className="capp-ziyarat">
+          <label>
+            <input
+              type="checkbox"
+              checked={addZiyarat}
+              onChange={(e) => setAddZiyarat(e.target.checked)}
+            />
+            <span>
+              <span className="capp-ziyarat-title">
+                Add Ziyarat — {formatSAR(settings.ziyaratSarPerPerson)} per person
+              </span>
+              <span className="capp-ziyarat-sub">
+                Optional guided Ziyarat in Makkah and Madinah. Air ticket is included in the Umrah
+                package. The Ziyarat amount is added to your quote total in SAR and is payable with
+                the balance, not the advance.
+              </span>
+            </span>
+          </label>
+          {addZiyarat ? (
+            <p className="capp-ziyarat-total">
+              <span>
+                Ziyarat total ({formatSAR(settings.ziyaratSarPerPerson)} x {travellers.length}{" "}
+                traveller{travellers.length > 1 ? "s" : ""})
+              </span>
+              <strong>
+                +{formatSAR(ziyaratTotalSar(travellers.length, settings.ziyaratSarPerPerson))}
+              </strong>
+            </p>
+          ) : null}
+        </div>
+      ) : null}
       <div className="capp-card capp-form">
         <label className="capp-field">
           <span>{SERVICE_FIELDS[service].destinationLabel}</span>
@@ -863,8 +977,9 @@ function DemandForm({ onSubmitted }: { onSubmitted: (r: CustomerRequest) => void
         </button>
       ) : null}
       <p className="capp-hint">
-        Advance after quote acceptance is {formatPKR(advanceForTravellers(travellers.length))} (
-        {formatPKR(70000)} per traveller). No payment is taken in this step.
+        Advance after quote acceptance is{" "}
+        {formatPKR(advanceForTravellers(travellers.length, settings.advancePerPersonPkr))} (
+        {formatPKR(settings.advancePerPersonPkr)} per traveller). No payment is taken in this step.
       </p>
       {error ? <Alert kind="error">{error}</Alert> : null}
       <button className="capp-btn-primary capp-sticky-btn" disabled={busy}>
@@ -879,11 +994,13 @@ function QuoteView({
   request,
   quote,
   lines,
+  settings,
   onChanged,
 }: {
   request: CustomerRequest;
   quote: CustomerQuote;
   lines: QuoteLine[];
+  settings: AppSettings;
   onChanged: () => void;
 }) {
   const [ticks, setTicks] = useState({ refund: false, visa: false, privacy: false });
@@ -891,6 +1008,13 @@ function QuoteView({
   const [error, setError] = useState<string | null>(null);
   const expired = quote.status === "sent" && new Date(quote.valid_until) <= new Date();
   const serviceLabel = SERVICES.find((s) => s.value === request.service_type)?.label;
+  const isUmrah = request.service_type === "umrah";
+  const ziyarat = ziyaratChoice(request, quote);
+  // Per-person advance actually charged on this quote (server-computed).
+  const advancePerPerson =
+    request.travellers_count > 0
+      ? Math.round(Number(quote.advance_pkr) / request.travellers_count)
+      : settings.advancePerPersonPkr;
 
   async function accept() {
     setBusy(true);
@@ -943,19 +1067,58 @@ function QuoteView({
             <span>{formatPKR(l.amount_pkr)}</span>
           </div>
         ))}
+        {isUmrah ? (
+          <div className="capp-line">
+            <div>
+              <strong>Air ticket</strong>
+              <small>Included in the Umrah package</small>
+            </div>
+            <span>Included</span>
+          </div>
+        ) : null}
+        {isUmrah && ziyarat.selected ? (
+          <div className="capp-line">
+            <div>
+              <strong>Ziyarat add-on</strong>
+              <small>
+                {formatSAR(ziyarat.sarPerPerson)} x {request.travellers_count} traveller
+                {request.travellers_count > 1 ? "s" : ""} — payable with the balance
+              </small>
+            </div>
+            <span className="capp-sar">+{formatSAR(ziyarat.totalSar)}</span>
+          </div>
+        ) : isUmrah ? (
+          <div className="capp-line">
+            <div>
+              <strong>Ziyarat</strong>
+              <small>Optional add-on — not added to this request</small>
+            </div>
+            <span>Not added</span>
+          </div>
+        ) : null}
         <div className="capp-line capp-line-total">
           <strong>Total</strong>
-          <span>{formatPKR(quote.total_pkr)}</span>
+          <span>
+            {formatPKR(quote.total_pkr)}
+            {ziyarat.selected ? (
+              <span className="capp-sar"> + {formatSAR(ziyarat.totalSar)}</span>
+            ) : null}
+          </span>
         </div>
         <div className="capp-line">
           <span>
-            Advance ({formatPKR(70000)} × {request.travellers_count})
+            Advance ({formatPKR(advancePerPerson)} x {request.travellers_count})
           </span>
           <strong>{formatPKR(quote.advance_pkr)}</strong>
         </div>
         <div className="capp-line">
           <span>Balance after visa is shown</span>
-          <strong>{formatPKR(quote.balance_pkr)}</strong>
+          <strong>
+            {formatPKR(quote.balance_pkr)}
+            {ziyarat.selected ? (
+              <span className="capp-sar"> + {formatSAR(ziyarat.totalSar)}</span>
+            ) : null}
+          </strong>
         </div>
         {quote.hotel_makkah || quote.hotel_madinah ? (
           <div className="capp-hotels">
@@ -993,6 +1156,11 @@ function QuoteView({
           . Reference <strong>{request.reference}</strong> — keep it for payment.
         </p>
 
+        <div className="capp-terms">
+          <strong>Refund terms — only where Al-Bahr is at fault</strong>
+          <p>{settings.refundPolicyText}</p>
+        </div>
+
         {quote.status === "accepted" ? (
           <Alert kind="success">
             Quote accepted. Next steps are below: upload documents, then pay the advance.
@@ -1013,7 +1181,7 @@ function QuoteView({
               <legend>Before you accept, please confirm</legend>
               {(
                 [
-                  ["refund", CONSENT_TEXT.refund],
+                  ["refund", `Refund policy: ${settings.refundPolicyText}`],
                   ["visa", CONSENT_TEXT.visa],
                   ["privacy", CONSENT_TEXT.privacy],
                 ] as const
@@ -1052,11 +1220,13 @@ function QuoteView({
 function RequestDetail({
   request,
   userId,
+  settings,
   onBack,
   onChanged,
 }: {
   request: CustomerRequest;
   userId: string;
+  settings: AppSettings;
   onBack: () => void;
   onChanged: () => void;
 }) {
@@ -1097,11 +1267,22 @@ function RequestDetail({
         </div>
         <Timeline status={request.status} />
         {request.destination ? <p className="capp-note">{request.destination}</p> : null}
-        {Object.entries(request.details ?? {}).map(([k, v]) => (
-          <p className="capp-note" key={k}>
-            <strong>{k.replace(/_/g, " ")}:</strong> {v}
-          </p>
-        ))}
+        {Object.entries(request.details ?? {})
+          .filter(([k]) => k !== "ziyarat_sar_per_person" && k !== "ziyarat_total_sar")
+          .map(([k, v]) =>
+            k === "ziyarat" ? (
+              <p className="capp-note" key={k}>
+                <strong>Ziyarat:</strong>{" "}
+                {ziyaratChoice(request).selected
+                  ? `Yes — ${formatSAR(ziyaratChoice(request).sarPerPerson)} x ${request.travellers_count} = ${formatSAR(ziyaratChoice(request).totalSar)}`
+                  : "No"}
+              </p>
+            ) : (
+              <p className="capp-note" key={k}>
+                <strong>{k.replace(/_/g, " ")}:</strong> {v}
+              </p>
+            ),
+          )}
         <p className="capp-note">
           {request.travel_date ? `Travel: ${request.travel_date}` : "Travel date: flexible"}
           {request.return_date ? ` · Return: ${request.return_date}` : ""}
@@ -1130,6 +1311,7 @@ function RequestDetail({
         <QuoteView
           request={request}
           quote={latest}
+          settings={settings}
           lines={lines.filter((l) => l.quote_id === latest.id)}
           onChanged={() => {
             void load();
@@ -1173,7 +1355,9 @@ function RequestDetail({
 
 /* ---------------- Shell ------------------------------------------------- */
 export function CustomerApp() {
+  const settings = useAppSettings();
   const [user, setUser] = useState<User | null>(null);
+  const [demandService, setDemandService] = useState<ServiceType>("umrah");
   const [authLoading, setAuthLoading] = useState(true);
   const [accountType, setAccountType] = useState<string | null>(null);
   const [profile, setProfile] = useState<CustomerProfile | null>(null);
@@ -1267,6 +1451,10 @@ export function CustomerApp() {
 
   const isPartner = !!user && !!accountType && accountType !== "customer";
   const signedInCustomer = !!user && !isPartner && !!profile;
+  // No bottom navigation before sign-in (or in partner/recovery states).
+  const showBottomNav = signedInCustomer && !recoveryMode;
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
   const heroStyle = useMemo(
     () => ({
       backgroundImage: `linear-gradient(180deg, rgba(11,37,69,.25), rgba(11,37,69,.88)), url(${destinationsGrid})`,
@@ -1285,17 +1473,20 @@ export function CustomerApp() {
       <header className="capp-hero" style={heroStyle}>
         <div className="capp-hero-inner">
           <img src="/logo.png" alt="Al-Bahr Horizon Travels" className="capp-logo" />
-          <p className="capp-eyebrow capp-eyebrow-light">AL-BAHR HORIZON TRAVELS</p>
           <h1>
             {signedInCustomer && profile
-              ? `Assalam-o-Alaikum, ${profile.full_name.split(" ")[0]}`
-              : "Your Umrah journey, step by step"}
+              ? `${greeting}, ${profile.full_name.split(" ")[0]}`
+              : greeting}
           </h1>
-          <p>Send a request, receive a clear quote, and travel with everything in one place.</p>
+          <p>
+            {signedInCustomer
+              ? "Your requests, quotes and trip documents — all in one place."
+              : "Umrah, visit visas, air tickets and more. Send a request, receive a clear quote, and travel with everything in one place."}
+          </p>
         </div>
       </header>
 
-      <main className="capp-main">
+      <main className={`capp-main${showBottomNav ? "" : " capp-main-nonnav"}`}>
         {error ? <Alert kind="error">{error}</Alert> : null}
         {notice ? <Alert kind="success">{notice}</Alert> : null}
 
@@ -1366,20 +1557,16 @@ export function CustomerApp() {
               {signedInCustomer ? "Start a New Request" : "Create Account & Start"}
             </button>
             <div className="capp-service-grid">
-              {SERVICES.map(({ value, label, hint }) => {
-                const Icon = SERVICE_ICONS[value];
-                return (
-                  <button
-                    key={value}
-                    className={`capp-service capp-service-tall${value === "umrah" ? " capp-service-featured" : ""}`}
-                    onClick={() => go(signedInCustomer ? "new" : "profile")}
-                  >
-                    <Icon size={24} />
-                    <span>{label}</span>
-                    <small>{hint}</small>
-                  </button>
-                );
-              })}
+              {SERVICES.map((svc) => (
+                <ServiceCard
+                  key={svc.value}
+                  service={svc}
+                  onClick={() => {
+                    setDemandService(svc.value);
+                    go(signedInCustomer ? "new" : "profile");
+                  }}
+                />
+              ))}
             </div>
             <section className="capp-card capp-form">
               <span className="capp-eyebrow">Umrah Guide</span>
@@ -1408,8 +1595,9 @@ export function CustomerApp() {
                   documents.
                 </li>
                 <li>
-                  <strong>Advance, visa, balance</strong> — advance is {formatPKR(70000)} per
-                  traveller; balance after your visa is shown.
+                  <strong>Advance, visa, balance</strong> — advance is{" "}
+                  {formatPKR(settings.advancePerPersonPkr)} per traveller; balance after your visa
+                  is shown.
                 </li>
               </ol>
             </section>
@@ -1444,6 +1632,9 @@ export function CustomerApp() {
         {!authLoading && !recoveryMode && !isPartner && user && tab === "new" ? (
           signedInCustomer ? (
             <DemandForm
+              key={demandService}
+              initialService={demandService}
+              settings={settings}
               onSubmitted={(r) => {
                 setNotice(
                   `Request received. Your reference is ${r.reference}. Our team will send your quote here.`,
@@ -1473,6 +1664,7 @@ export function CustomerApp() {
             <RequestDetail
               request={selected}
               userId={user?.id ?? ""}
+              settings={settings}
               onBack={() => setSelected(null)}
               onChanged={() => void refreshRequests()}
             />
@@ -1568,26 +1760,28 @@ export function CustomerApp() {
         ) : null}
       </main>
 
-      <nav className="capp-bottombar" aria-label="Customer app">
-        {(
-          [
-            ["home", Home, "Home"],
-            ["new", PlusCircle, "New Request"],
-            ["requests", ClipboardList, "My Requests"],
-            ["profile", UserRound, "Profile"],
-          ] as const
-        ).map(([value, Icon, label]) => (
-          <button
-            key={value}
-            className={tab === value ? "active" : ""}
-            aria-current={tab === value ? "page" : undefined}
-            onClick={() => go(value)}
-          >
-            <Icon size={22} />
-            <span>{label}</span>
-          </button>
-        ))}
-      </nav>
+      {showBottomNav ? (
+        <nav className="capp-bottombar" aria-label="Customer app">
+          {(
+            [
+              ["home", Home, "Home"],
+              ["new", PlusCircle, "New Request"],
+              ["requests", ClipboardList, "My Requests"],
+              ["profile", UserRound, "Profile"],
+            ] as const
+          ).map(([value, Icon, label]) => (
+            <button
+              key={value}
+              className={tab === value ? "active" : ""}
+              aria-current={tab === value ? "page" : undefined}
+              onClick={() => go(value)}
+            >
+              <Icon size={22} />
+              <span>{label}</span>
+            </button>
+          ))}
+        </nav>
+      ) : null}
     </div>
   );
 }
