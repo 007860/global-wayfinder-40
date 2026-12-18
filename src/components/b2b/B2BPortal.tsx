@@ -301,7 +301,11 @@ function OtpEntryForm({
     const { error: resendError } =
       via === "fallback"
         ? type === "signup"
-          ? await supabase.auth.resend({ type: "signup", email })
+          ? await supabase.auth.resend({
+              type: "signup",
+              email,
+              options: { emailRedirectTo: `${window.location.origin}/b2b` },
+            })
           : await supabase.auth.resetPasswordForEmail(email, {
               redirectTo: `${window.location.origin}/b2b`,
             })
@@ -314,7 +318,11 @@ function OtpEntryForm({
       return;
     }
     setCooldown(OTP_RESEND_COOLDOWN_SECONDS);
-    setNotice(`Naya code ${email} par bhej diya gaya hai.`);
+    setNotice(
+      via === "fallback"
+        ? `Nayi email ${email} par bhej di gayi hai. Email khol kar andar wala link dabayein.`
+        : `Naya code ${email} par bhej diya gaya hai.`,
+    );
   }
 
   return (
@@ -362,11 +370,70 @@ function OtpEntryForm({
   );
 }
 
+/** Fallback email contains a LINK, not a code — say so plainly. */
+function LinkSentScreen({
+  email,
+  recovery,
+  onBack,
+}: {
+  email: string;
+  recovery: boolean;
+  onBack: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  async function resendLink() {
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    const { error: err } = recovery
+      ? await supabase.auth.resetPasswordForEmail(email, {
+          redirectTo: `${window.location.origin}/b2b`,
+        })
+      : await supabase.auth.resend({
+          type: "signup",
+          email,
+          options: { emailRedirectTo: `${window.location.origin}/b2b` },
+        });
+    setBusy(false);
+    if (err)
+      setError(friendlyB2BError(err, "Email dobara nahi bheji ja saki. Thodi dair baad try karein."));
+    else setNotice(`Naya link ${email} par bhej diya gaya hai.`);
+  }
+  return (
+    <div className="b2b-form">
+      <h2 className="b2b-center" style={{ margin: "0 0 4px" }}>Email check karein</h2>
+      <p className="b2b-hint b2b-center" style={{ marginTop: 0 }}>
+        Hum ne <strong>{email}</strong> par email bheji hai. Email khol kar andar wala{" "}
+        {recovery ? "password reset" : "verification"} link dabayein —{" "}
+        {recovery
+          ? "naya password set ho jayega."
+          : "account ban jayega aur “Pending Approval” mein chala jayega."}{" "}
+        Link ek dafa chalta hai aur thodi dair mein expire ho jata hai.
+      </p>
+      {error ? <Alert kind="error">{error}</Alert> : null}
+      {notice ? <Alert kind="success">{notice}</Alert> : null}
+      <button type="button" className="b2b-btn b2b-btn-gold b2b-btn-block" disabled={busy} onClick={() => void resendLink()}>
+        {busy ? "Bhej rahe hain…" : "Email link dobara bhejein"}
+      </button>
+      <div className="b2b-form-links">
+        <button type="button" className="b2b-text-link" onClick={onBack} disabled={busy}>
+          Wapas sign in par
+        </button>
+      </div>
+      <p className="b2b-hint b2b-center">Email na aaye to spam/junk folder bhi check karein.</p>
+    </div>
+  );
+}
+
 function LoginForm({ onSwitchToRegister }: { onSwitchToRegister: () => void }) {
   // login -> otp (recovery code, or signup code if email unconfirmed).
   // After a recovery code verifies, B2BPortal shows the
   // set-new-password screen (OTP_RECOVERY_FLAG), then the portal.
-  const [step, setStep] = useState<"login" | "otp-recovery" | "otp-signup">("login");
+  const [step, setStep] = useState<
+    "login" | "otp-recovery" | "otp-signup" | "link-recovery" | "link-signup"
+  >("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -415,10 +482,14 @@ function LoginForm({ onSwitchToRegister }: { onSwitchToRegister: () => void }) {
         });
         const { error: resendError } =
           via === "fallback"
-            ? await supabase.auth.resend({ type: "signup", email: email.trim() })
+            ? await supabase.auth.resend({
+                type: "signup",
+                email: email.trim(),
+                options: { emailRedirectTo: `${window.location.origin}/b2b` },
+              })
             : { error: via === "rate_limited" ? new Error("rate_limited") : null };
         if (!resendError) {
-          setStep("otp-signup");
+          setStep(via === "fallback" ? "link-signup" : "otp-signup");
           return;
         }
       }
@@ -455,12 +526,21 @@ function LoginForm({ onSwitchToRegister }: { onSwitchToRegister: () => void }) {
     if (resetError) {
       setError(friendlyB2BError(resetError, "Password reset email could not be sent. Please try again."));
     } else {
-      // OTP screen: code from the email, then set a new password.
-      // (The email link also still works via RecoveryForm.)
-      setStep("otp-recovery");
+      // Resend mode: OTP screen. Fallback email has a link instead
+      // of a code — show the link screen, do not promise a code.
+      setStep(via === "fallback" ? "link-recovery" : "otp-recovery");
     }
   }
 
+  if (step === "link-recovery" || step === "link-signup") {
+    return (
+      <LinkSentScreen
+        email={email.trim()}
+        recovery={step === "link-recovery"}
+        onBack={() => setStep("login")}
+      />
+    );
+  }
   if (step === "otp-recovery") {
     return (
       <OtpEntryForm
@@ -544,7 +624,7 @@ function RegisterForm({ onSwitchToLogin }: { onSwitchToLogin: () => void }) {
   // form -> otp: after signUp with email confirmation on, the 6-digit
   // code from the inbox is entered here; verifying creates the
   // session and the portal shows "Pending Approval".
-  const [step, setStep] = useState<"form" | "otp">("form");
+  const [step, setStep] = useState<"form" | "otp" | "link">("form");
   const [pendingMetadata, setPendingMetadata] = useState<Record<string, string> | null>(null);
   const [form, setForm] = useState({
     agency_name: "",
@@ -688,14 +768,20 @@ function RegisterForm({ onSwitchToLogin }: { onSwitchToLogin: () => void }) {
       return;
     }
 
-    // No session: email confirmation is on. A 6-digit OTP code was
-    // emailed; entering it verifies the email and signs the partner
-    // in to the "Pending Approval" screen.
+    // No session: email confirmation is on. This is the fallback
+    // path — the email contains a verification LINK, not a code.
+    // Show the link screen so the partner is not left waiting for
+    // a code that will never arrive.
     setPendingMetadata(metadata);
     setBusy(false);
-    setStep("otp");
+    setStep("link");
   }
 
+  if (step === "link") {
+    return (
+      <LinkSentScreen email={form.email.trim()} recovery={false} onBack={() => setStep("form")} />
+    );
+  }
   if (step === "otp") {
     return (
       <OtpEntryForm
@@ -2566,6 +2652,14 @@ export function B2BPortal({ appMode = false }: { appMode?: boolean }) {
   const [noProfile, setNoProfile] = useState(false);
   // Password-recovery session (M5): reset links land here with
   // type=recovery in the hash and/or a PASSWORD_RECOVERY auth event.
+  const [linkError] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    const hash = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+    const search = new URLSearchParams(window.location.search);
+    return Boolean(
+      hash.get("error_description") || search.get("error_description") || hash.get("error_code"),
+    );
+  });
   const [recoveryMode, setRecoveryMode] = useState(
     () =>
       typeof window !== "undefined" &&
@@ -2737,6 +2831,34 @@ export function B2BPortal({ appMode = false }: { appMode?: boolean }) {
               onClick={() => {
                 window.history.replaceState(null, "", window.location.pathname);
                 setRecoveryMode(false);
+              }}
+            >
+              Go to sign-in
+            </button>
+            <WhatsAppButton text="WhatsApp B2B Desk" />
+          </div>
+        </section>
+      </PortalScreen>
+    );
+  }
+
+  if (!user && linkError) {
+    return (
+      <PortalScreen appMode={appMode}>
+        <section className="b2b-status-screen">
+          <h1>This email link has expired</h1>
+          <p>
+            Email links work once and for a short time. Go to sign-in and request a fresh link —
+            for a forgotten password tap “Forgot password”, for verification sign in and we will
+            resend it.
+          </p>
+          <div className="b2b-status-actions">
+            <button
+              type="button"
+              className="b2b-btn b2b-btn-gold"
+              onClick={() => {
+                window.history.replaceState(null, "", window.location.pathname);
+                window.location.reload();
               }}
             >
               Go to sign-in

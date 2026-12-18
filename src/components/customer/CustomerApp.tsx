@@ -194,7 +194,11 @@ function OtpForm({
     const { error: err } =
       via === "fallback"
         ? type === "signup"
-          ? await supabase.auth.resend({ type: "signup", email })
+          ? await supabase.auth.resend({
+              type: "signup",
+              email,
+              options: { emailRedirectTo: `${window.location.origin}/app` },
+            })
           : await supabase.auth.resetPasswordForEmail(email, {
               redirectTo: `${window.location.origin}/app`,
             })
@@ -207,7 +211,11 @@ function OtpForm({
       return;
     }
     setCooldown(60);
-    setNotice(`A new code was sent to ${email}.`);
+    setNotice(
+      via === "fallback"
+        ? `A new email was sent to ${email}. Open it and tap the link inside to continue.`
+        : `A new code was sent to ${email}.`,
+    );
   }
   return (
     <form className="capp-card capp-form" onSubmit={verify}>
@@ -251,10 +259,24 @@ function OtpForm({
 }
 
 /* ---------------- Auth (login / register / recovery) ------------------- */
-function AuthPanel({ onDone }: { onDone: () => void }) {
+function AuthPanel({
+  onDone,
+  startAt = "register",
+  initialError = null,
+}: {
+  onDone: () => void;
+  startAt?: "register" | "login" | "set-password";
+  initialError?: string | null;
+}) {
   const [mode, setMode] = useState<
-    "login" | "register" | "otp-signup" | "otp-recovery" | "set-password"
-  >("login");
+    | "login"
+    | "register"
+    | "otp-signup"
+    | "otp-recovery"
+    | "link-signup"
+    | "link-recovery"
+    | "set-password"
+  >(startAt);
   const [form, setForm] = useState({
     full_name: "",
     whatsapp: "",
@@ -263,7 +285,7 @@ function AuthPanel({ onDone }: { onDone: () => void }) {
     password: "",
   });
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(initialError);
   const [notice, setNotice] = useState<string | null>(null);
   const set = (k: keyof typeof form) => (e: { target: { value: string } }) =>
     setForm((p) => ({ ...p, [k]: e.target.value }));
@@ -300,10 +322,14 @@ function AuthPanel({ onDone }: { onDone: () => void }) {
         });
         const { error: rErr } =
           via === "fallback"
-            ? await supabase.auth.resend({ type: "signup", email: form.email.trim() })
+            ? await supabase.auth.resend({
+                type: "signup",
+                email: form.email.trim(),
+                options: { emailRedirectTo: `${window.location.origin}/app` },
+              })
             : { error: via === "rate_limited" ? new Error("rate_limited") : null };
         if (!rErr) {
-          setMode("otp-signup");
+          setMode(via === "fallback" ? "link-signup" : "otp-signup");
           return;
         }
       }
@@ -386,7 +412,10 @@ function AuthPanel({ onDone }: { onDone: () => void }) {
       return;
     }
     setBusy(false);
-    setMode("otp-signup");
+    // Fallback email contains a verification LINK, not a code —
+    // show the link screen so the customer is not left waiting
+    // for a code that will never arrive.
+    setMode("link-signup");
   }
 
   async function forgot() {
@@ -411,7 +440,7 @@ function AuthPanel({ onDone }: { onDone: () => void }) {
     setBusy(false);
     if (err)
       setError(friendlyCustomerError(err, "We could not send the reset email. Please try again."));
-    else setMode("otp-recovery");
+    else setMode(via === "fallback" ? "link-recovery" : "otp-recovery");
   }
 
   async function setPassword(e: FormEvent) {
@@ -423,11 +452,63 @@ function AuthPanel({ onDone }: { onDone: () => void }) {
     if (err)
       setError(friendlyCustomerError(err, "Password could not be changed. Please try again."));
     else {
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
       setNotice("Your password has been changed.");
       onDone();
     }
   }
 
+  if (mode === "link-signup" || mode === "link-recovery") {
+    const recovery = mode === "link-recovery";
+    return (
+      <div className="capp-card capp-form">
+        <h2>Check your email</h2>
+        <p className="capp-muted">
+          We sent an email to <strong>{form.email.trim()}</strong>. Open it and tap the{" "}
+          {recovery ? "password reset" : "verification"} link inside to{" "}
+          {recovery ? "set a new password" : "finish creating your account"}. The link works once
+          and expires after a short time.
+        </p>
+        {error ? <Alert kind="error">{error}</Alert> : null}
+        {notice ? <Alert kind="success">{notice}</Alert> : null}
+        <button
+          type="button"
+          className="capp-btn-outline"
+          disabled={busy}
+          onClick={() => {
+            void (async () => {
+              setBusy(true);
+              setError(null);
+              setNotice(null);
+              const { error: err } = recovery
+                ? await supabase.auth.resetPasswordForEmail(form.email.trim(), {
+                    redirectTo: `${window.location.origin}/app`,
+                  })
+                : await supabase.auth.resend({
+                    type: "signup",
+                    email: form.email.trim(),
+                    options: { emailRedirectTo: `${window.location.origin}/app` },
+                  });
+              setBusy(false);
+              if (err)
+                setError(
+                  friendlyCustomerError(err, "We could not resend the email. Please wait and try again."),
+                );
+              else setNotice(`A new link was sent to ${form.email.trim()}.`);
+            })();
+          }}
+        >
+          {busy ? "Sending…" : "Resend email link"}
+        </button>
+        <div className="capp-links">
+          <button type="button" onClick={() => setMode("login")} disabled={busy}>
+            Back to sign in
+          </button>
+        </div>
+        <p className="capp-hint">No email yet? Check your spam or junk folder.</p>
+      </div>
+    );
+  }
   if (mode === "otp-signup")
     return (
       <OtpForm
@@ -1102,6 +1183,24 @@ export function CustomerApp() {
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showGuide, setShowGuide] = useState(false);
+  // Email-link arrivals: recovery links land here with type=recovery
+  // in the hash (Supabase creates a recovery session and fires
+  // PASSWORD_RECOVERY); expired/used links land with error params.
+  const [recoveryMode, setRecoveryMode] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      (window.location.hash.includes("type=recovery") ||
+        new URLSearchParams(window.location.search).get("type") === "recovery"),
+  );
+  const [linkError] = useState<string | null>(() => {
+    if (typeof window === "undefined") return null;
+    const hash = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+    const search = new URLSearchParams(window.location.search);
+    const desc = hash.get("error_description") || search.get("error_description");
+    const code = hash.get("error_code") || search.get("error_code") || hash.get("error");
+    if (!desc && !code) return null;
+    return "That email link has expired or was already used. Please sign in, or request a new link below.";
+  });
 
   const loadAccount = useCallback(async (u: User) => {
     try {
@@ -1138,7 +1237,8 @@ export function CustomerApp() {
     });
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_e, session) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "PASSWORD_RECOVERY") setRecoveryMode(true);
       const u = session?.user ?? null;
       setUser(u);
       setAuthLoading(false);
@@ -1217,7 +1317,46 @@ export function CustomerApp() {
           </div>
         ) : null}
 
-        {!authLoading && !isPartner && tab === "home" ? (
+        {!authLoading && recoveryMode && user ? (
+          <AuthPanel
+            startAt="set-password"
+            onDone={() => {
+              setRecoveryMode(false);
+              setNotice("Your password has been changed.");
+              void loadAccount(user);
+            }}
+          />
+        ) : null}
+
+        {!authLoading && recoveryMode && !user ? (
+          <div className="capp-card capp-form">
+            <h2>This password reset link has expired</h2>
+            <p className="capp-muted">
+              Reset links work once and for a short time. Sign in below and tap “Forgot password?”
+              to get a fresh link.
+            </p>
+            <button
+              className="capp-btn-primary"
+              onClick={() => {
+                window.history.replaceState(null, "", window.location.pathname);
+                setRecoveryMode(false);
+              }}
+            >
+              Go to sign in
+            </button>
+          </div>
+        ) : null}
+
+        {!authLoading && !recoveryMode && !isPartner && !user ? (
+          <AuthPanel
+            initialError={linkError}
+            onDone={() => {
+              if (user) void loadAccount(user);
+            }}
+          />
+        ) : null}
+
+        {!authLoading && !recoveryMode && !isPartner && user && tab === "home" ? (
           <div className="capp-form">
             <Steps current={0} />
             <button
@@ -1302,7 +1441,7 @@ export function CustomerApp() {
           </div>
         ) : null}
 
-        {!authLoading && !isPartner && tab === "new" ? (
+        {!authLoading && !recoveryMode && !isPartner && user && tab === "new" ? (
           signedInCustomer ? (
             <DemandForm
               onSubmitted={(r) => {
@@ -1323,7 +1462,7 @@ export function CustomerApp() {
           )
         ) : null}
 
-        {!authLoading && !isPartner && tab === "requests" ? (
+        {!authLoading && !recoveryMode && !isPartner && user && tab === "requests" ? (
           !signedInCustomer ? (
             <AuthPanel
               onDone={() => {
@@ -1375,7 +1514,7 @@ export function CustomerApp() {
           )
         ) : null}
 
-        {!authLoading && !isPartner && tab === "profile" ? (
+        {!authLoading && !recoveryMode && !isPartner && user && tab === "profile" ? (
           signedInCustomer && profile ? (
             <div className="capp-card capp-form">
               <h2>My Profile</h2>
