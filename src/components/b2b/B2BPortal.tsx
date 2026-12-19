@@ -27,6 +27,7 @@ import {
   Tags,
 } from "lucide-react";
 import { toast } from "sonner";
+import { WORLD_COUNTRIES } from "@/lib/countries";
 import { supabase } from "@/integrations/supabase/client";
 import { clearRecoveryPending } from "@/lib/recovery-pending";
 import { requestAuthEmail } from "@/lib/auth-email";
@@ -103,6 +104,8 @@ import type {
 /* column, vertically centred). Portal sections are plain stacked     */
 /* containers; force block layout until styles.css is de-duplicated.   */
 /* ------------------------------------------------------------------ */
+const PK_CITIES = ["Lahore","Karachi","Islamabad","Rawalpindi","Faisalabad","Multan","Peshawar","Quetta","Sialkot","Gujranwala","Bahawalpur","Sahiwal","Pakpattan","Dera Ghazi Khan","Other city"];
+const AIRPORTS = ["Lahore (LHE)","Karachi (KHI)","Islamabad (ISB)","Multan (MUX)","Faisalabad (LYP)","Peshawar (PEW)","Jeddah (JED)","Madinah (MED)","Dubai (DXB)","Sharjah (SHJ)","Doha (DOH)","Istanbul (IST)","London (LHR)","Kuala Lumpur (KUL)","Bangkok (BKK)","Other airport"];
 const B2B_SECTION_STYLE = { display: "block" } as const;
 
 /* ------------------------------------------------------------------ */
@@ -845,15 +848,7 @@ function RegisterForm({ onSwitchToLogin }: { onSwitchToLogin: () => void }) {
           />
         </Field>
         <Field label="City *" htmlFor="b2b-reg-city">
-          <input
-            id="b2b-reg-city"
-          maxLength={100}
-            className="b2b-input"
-            required
-            value={form.city}
-            onChange={set("city")}
-            placeholder="e.g. Dera Ghazi Khan"
-          />
+          <select id="b2b-reg-city" className="b2b-select" required value={form.city} onChange={set("city")}><option value="">Select city</option>{PK_CITIES.map((o) => <option key={o} value={o}>{o}</option>)}</select>
         </Field>
         <Field label="WhatsApp number *" htmlFor="b2b-reg-whatsapp">
           <input
@@ -2436,26 +2431,10 @@ function NewRequirementForm({
       {serviceType === "air_ticket" ? (
         <div className="b2b-form-grid">
           <Field label="From (city / airport) *" htmlFor="b2b-req-from">
-            <input
-              id="b2b-req-from"
-              className="b2b-input"
-              required
-              maxLength={120}
-              value={form.route_from}
-              onChange={set("route_from")}
-              placeholder="e.g. Lahore (LHE)"
-            />
+            <select id="b2b-req-from" className="b2b-select" required value={form.route_from} onChange={set("route_from")}><option value="">Select departure airport</option>{AIRPORTS.map((o) => <option key={o} value={o}>{o}</option>)}</select>
           </Field>
           <Field label="To (city / airport) *" htmlFor="b2b-req-to">
-            <input
-              id="b2b-req-to"
-              className="b2b-input"
-              required
-              maxLength={120}
-              value={form.route_to}
-              onChange={set("route_to")}
-              placeholder="e.g. Dubai (DXB)"
-            />
+            <select id="b2b-req-to" className="b2b-select" required value={form.route_to} onChange={set("route_to")}><option value="">Select destination airport</option>{AIRPORTS.map((o) => <option key={o} value={o}>{o}</option>)}</select>
           </Field>
           <Field label="Departure date *" htmlFor="b2b-req-travel">
             <input
@@ -2498,25 +2477,10 @@ function NewRequirementForm({
       {serviceType === "visit_visa" ? (
         <div className="b2b-form-grid">
           <Field label="Destination country *" htmlFor="b2b-req-country">
-            <input
-              id="b2b-req-country"
-              className="b2b-input"
-              required
-              maxLength={120}
-              value={form.destination_country}
-              onChange={set("destination_country")}
-              placeholder="e.g. Malaysia"
-            />
+            <select id="b2b-req-country" className="b2b-select" required value={form.destination_country} onChange={set("destination_country")}><option value="">Select country</option>{WORLD_COUNTRIES.map((c) => c.name).map((o) => <option key={o} value={o}>{o}</option>)}</select>
           </Field>
           <Field label="Visa type" htmlFor="b2b-req-visatype">
-            <input
-              id="b2b-req-visatype"
-              className="b2b-input"
-              maxLength={200}
-              value={form.visa_type}
-              onChange={set("visa_type")}
-              placeholder="e.g. Tourist, eVisa, sticker, multiple entry…"
-            />
+            <select id="b2b-req-visatype" className="b2b-select" value={form.visa_type} onChange={set("visa_type")}><option value="">Select visa type</option>{["Tourist / Visit Visa","eVisa","Sticker visa","Multiple entry","Work Visa","Business Visa","Family visit"].map((o) => <option key={o} value={o}>{o}</option>)}</select>
           </Field>
           <Field label="Planned travel date" htmlFor="b2b-req-travel">
             <input
@@ -2535,25 +2499,10 @@ function NewRequirementForm({
       {serviceType === "umrah" ? (
         <div className="b2b-form-grid">
           <Field label="Departure city *" htmlFor="b2b-req-from">
-            <input
-              id="b2b-req-from"
-              className="b2b-input"
-              required
-              maxLength={120}
-              value={form.route_from}
-              onChange={set("route_from")}
-              placeholder="e.g. Lahore"
-            />
+            <select id="b2b-req-from" className="b2b-select" required value={form.route_from} onChange={set("route_from")}><option value="">Select departure city</option>{PK_CITIES.map((o) => <option key={o} value={o}>{o}</option>)}</select>
           </Field>
           <Field label="Package preference" htmlFor="b2b-req-package">
-            <input
-              id="b2b-req-package"
-              className="b2b-input"
-              maxLength={200}
-              value={form.package_preference}
-              onChange={set("package_preference")}
-              placeholder="e.g. Economy sharing, 4-star near Haram, 21 days…"
-            />
+            <select id="b2b-req-package" className="b2b-select" value={form.package_preference} onChange={set("package_preference")}><option value="">Select package preference</option>{["Economy sharing","4-star near Haram","5-star near Haram","14 days","15 days","20/21 days","28 days","Ramadan package"].map((o) => <option key={o} value={o}>{o}</option>)}</select>
           </Field>
           <Field label="Departure date" htmlFor="b2b-req-travel">
             <input
@@ -2582,25 +2531,10 @@ function NewRequirementForm({
       {serviceType === "gamca" ? (
         <div className="b2b-form-grid">
           <Field label="Destination country *" htmlFor="b2b-req-country">
-            <input
-              id="b2b-req-country"
-              className="b2b-input"
-              required
-              maxLength={120}
-              value={form.destination_country}
-              onChange={set("destination_country")}
-              placeholder="e.g. Saudi Arabia"
-            />
+            <select id="b2b-req-country" className="b2b-select" required value={form.destination_country} onChange={set("destination_country")}><option value="">Select country</option>{WORLD_COUNTRIES.map((c) => c.name).map((o) => <option key={o} value={o}>{o}</option>)}</select>
           </Field>
           <Field label="Preferred city for medical" htmlFor="b2b-req-city">
-            <input
-              id="b2b-req-city"
-              className="b2b-input"
-              maxLength={200}
-              value={form.preferred_city}
-              onChange={set("preferred_city")}
-              placeholder="e.g. Lahore"
-            />
+            <select id="b2b-req-city" className="b2b-select" value={form.preferred_city} onChange={set("preferred_city")}><option value="">Select city</option>{PK_CITIES.map((o) => <option key={o} value={o}>{o}</option>)}</select>
           </Field>
           <Field label="Preferred date" htmlFor="b2b-req-travel">
             <input
