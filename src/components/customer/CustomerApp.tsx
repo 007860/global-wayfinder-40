@@ -63,6 +63,7 @@ import {
   type ServiceType,
 } from "@/lib/customer";
 import { advanceForTravellers, ziyaratTotalSar } from "@/lib/customer-spec";
+import { WORLD_COUNTRIES } from "@/lib/countries";
 import { useAppSettings, type AppSettings } from "@/lib/app-settings";
 import "./customer-unified.css";
 import "./customer-demand.css";
@@ -1250,25 +1251,34 @@ function DemandForm({
           <div className="capp-card capp-form capp-demand-card">
             <label className="capp-field">
               <span>{SERVICE_FIELDS[service].destinationLabel}</span>
-              <input
-                className="capp-input"
-                maxLength={200}
-                value={destination}
-                onChange={(e) => setDestination(e.target.value)}
-                placeholder={SERVICE_FIELDS[service].destinationPlaceholder}
-              />
+              {SERVICE_FIELDS[service].destinationOptions || ["visit_visa","gamca","jobs_abroad"].includes(service) ? (
+                <select className="capp-input" value={destination} onChange={(e) => setDestination(e.target.value)}>
+                  <option value="">{SERVICE_FIELDS[service].destinationPlaceholder}</option>
+                  {(SERVICE_FIELDS[service].destinationOptions ?? WORLD_COUNTRIES.map((c) => c.name)).map((o) => (
+                    <option key={o} value={o}>{o}</option>
+                  ))}
+                </select>
+              ) : (
+                <input className="capp-input" maxLength={200} value={destination} onChange={(e) => setDestination(e.target.value)} placeholder={SERVICE_FIELDS[service].destinationPlaceholder} list={service === "air_ticket" ? "capp-routes" : undefined} />
+              )}
+              {service === "air_ticket" ? (
+                <datalist id="capp-routes">
+                  {["Lahore to Jeddah","Lahore to Dubai","Lahore to London","Lahore to Istanbul","Islamabad to Jeddah","Karachi to Dubai","Lahore to Kuala Lumpur"].map((o) => <option key={o} value={o} />)}
+                </datalist>
+              ) : null}
             </label>
             <div className="capp-demand-fields">
               {SERVICE_FIELDS[service].fields.map((f) => (
                 <label className="capp-field" key={f.key}>
                   <span>{f.label}</span>
-                  <input
-                    className="capp-input"
-                    maxLength={200}
-                    value={details[f.key] ?? ""}
-                    onChange={(e) => setDetails((p) => ({ ...p, [f.key]: e.target.value }))}
-                    placeholder={f.placeholder}
-                  />
+                  {f.options ? (
+                    <select className="capp-input" value={details[f.key] ?? ""} onChange={(e) => setDetails((p) => ({ ...p, [f.key]: e.target.value }))}>
+                      <option value="">Select {f.label.toLowerCase()}</option>
+                      {f.options.map((o) => <option key={o} value={o}>{o}</option>)}
+                    </select>
+                  ) : (
+                    <input className="capp-input" maxLength={200} value={details[f.key] ?? ""} onChange={(e) => setDetails((p) => ({ ...p, [f.key]: e.target.value }))} placeholder={f.placeholder} />
+                  )}
                 </label>
               ))}
             </div>
@@ -1295,15 +1305,15 @@ function DemandForm({
             </div>
             <label className="capp-field">
               <span>Your budget (Rs, optional)</span>
-              <input
-                className="capp-input"
-                type="number"
-                min={0}
-                inputMode="numeric"
-                value={budget}
-                onChange={(e) => setBudget(e.target.value)}
-                placeholder="e.g. 350000"
-              />
+              <select className="capp-input" value={budget} onChange={(e) => setBudget(e.target.value)}>
+                <option value="">Select budget range (optional)</option>
+                <option value="200000">Up to Rs 200,000</option>
+                <option value="350000">Rs 200,000 - 350,000</option>
+                <option value="500000">Rs 350,000 - 500,000</option>
+                <option value="750000">Rs 500,000 - 750,000</option>
+                <option value="1000000">Rs 750,000 - 1,000,000</option>
+                <option value="1500000">Above Rs 1,000,000</option>
+              </select>
             </label>
             <label className="capp-field capp-demand-notes">
               <span>Notes for our team</span>

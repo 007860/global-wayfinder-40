@@ -180,18 +180,20 @@ export const SERVICE_FIELDS: Record<
   {
     destinationLabel: string;
     destinationPlaceholder: string;
-    fields: { key: string; label: string; placeholder: string }[];
+    fields: { key: string; label: string; placeholder: string; options?: string[] }[];
+    destinationOptions?: string[];
   }
 > = {
   umrah: {
     destinationLabel: "Package preference",
-    destinationPlaceholder: "e.g. 15 days, family package",
+    destinationPlaceholder: "Select package", destinationOptions: ["14 days","15 days","20/21 days","28 days","Family package","Ramadan package","Custom days"],
     fields: [
-      { key: "room_sharing", label: "Room sharing", placeholder: "e.g. Double / Triple / Quad" },
+      { key: "room_sharing", label: "Room sharing", placeholder: "e.g. Double / Triple / Quad", options: ["Double","Triple","Quad","Sharing","Private room"] },
       {
         key: "hotel_distance",
         label: "Hotel distance preference",
         placeholder: "e.g. Near Haram / shuttle service",
+      options: ["Near Haram","Walking distance","Shuttle service","Any distance"],
       },
     ],
   },
@@ -203,11 +205,13 @@ export const SERVICE_FIELDS: Record<
         key: "visa_type",
         label: "Visa type",
         placeholder: "e.g. Tourist / Business / Family visit",
+      options: ["Tourist / Visit Visa","Work Visa","Student Visa","Business Visa","Family Reunion"],
       },
       {
         key: "travel_history",
         label: "Previous travel (optional)",
         placeholder: "e.g. Travelled to UAE in 2024",
+      options: ["No previous travel","Travelled to UAE","Travelled to Saudi Arabia","Travelled to Europe / UK / USA","Other travel history"],
       },
     ],
   },
@@ -215,16 +219,16 @@ export const SERVICE_FIELDS: Record<
     destinationLabel: "Route",
     destinationPlaceholder: "e.g. Lahore to London",
     fields: [
-      { key: "cabin_class", label: "Class", placeholder: "e.g. Economy / Business" },
-      { key: "trip_type", label: "Trip type", placeholder: "e.g. Return / One way" },
+      { key: "cabin_class", label: "Class", placeholder: "e.g. Economy / Business", options: ["Economy","Premium Economy","Business","First Class"] },
+      { key: "trip_type", label: "Trip type", placeholder: "e.g. Return / One way", options: ["Return","One way","Multi-city"] },
     ],
   },
   gamca: {
     destinationLabel: "Country",
     destinationPlaceholder: "e.g. Saudi Arabia",
     fields: [
-      { key: "appointment_city", label: "Appointment city", placeholder: "e.g. Lahore" },
-      { key: "job_trade", label: "Job / trade (optional)", placeholder: "e.g. Driver" },
+      { key: "appointment_city", label: "Appointment city", placeholder: "e.g. Lahore", options: ["Lahore","Karachi","Islamabad","Multan","Faisalabad","Peshawar","Other city"] },
+      { key: "job_trade", label: "Job / trade (optional)", placeholder: "e.g. Driver", options: ["Driver","Electrician","Plumber","Welder","Technician","Labour","Other trade"] },
     ],
   },
   jobs_abroad: {
@@ -235,28 +239,30 @@ export const SERVICE_FIELDS: Record<
         key: "trade",
         label: "Trade / profession",
         placeholder: "e.g. Electrician, 5 years experience",
+      options: ["Driver","Electrician","Plumber","Welder","Technician","Labour","Other trade"],
       },
-      { key: "experience", label: "Experience", placeholder: "e.g. 5 years in Pakistan" },
+      { key: "experience", label: "Experience", placeholder: "e.g. 5 years in Pakistan", options: ["No experience","1-2 years","3-5 years","5+ years"] },
     ],
   },
   study_germany: {
     destinationLabel: "Field of study",
-    destinationPlaceholder: "e.g. Computer Science",
+    destinationPlaceholder: "Select field", destinationOptions: ["Computer Science","Engineering","Business","Medicine","Data Science","Other field"],
     fields: [
-      { key: "education", label: "Your education", placeholder: "e.g. Intermediate / Bachelor" },
-      { key: "intake", label: "Intake", placeholder: "e.g. Winter 2027" },
+      { key: "education", label: "Your education", placeholder: "e.g. Intermediate / Bachelor", options: ["Matric","Intermediate","Bachelor","Master","Other"] },
+      { key: "intake", label: "Intake", placeholder: "e.g. Winter 2027", options: ["Winter 2026","Summer 2027","Winter 2027","Summer 2028","Not sure yet"] },
       {
         key: "language_level",
         label: "German / English level",
         placeholder: "e.g. IELTS 6.5, German A1",
+      options: ["IELTS 5.5","IELTS 6.0","IELTS 6.5","IELTS 7.0+","German A1","German A2","German B1+","Not taken yet"],
       },
     ],
   },
   tour: {
     destinationLabel: "Destination",
-    destinationPlaceholder: "e.g. Turkey, 7 days",
+    destinationPlaceholder: "Select destination", destinationOptions: ["Turkey","Dubai","Malaysia","Thailand","Azerbaijan","Hunza / Northern Pakistan","Other destination"],
     fields: [
-      { key: "tour_type", label: "Tour type", placeholder: "e.g. Family / Honeymoon / Group" },
+      { key: "tour_type", label: "Tour type", placeholder: "e.g. Family / Honeymoon / Group", options: ["Family","Honeymoon","Group","Corporate","Friends"] },
     ],
   },
   other: {
