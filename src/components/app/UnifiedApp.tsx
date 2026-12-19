@@ -10,7 +10,19 @@
 // B2BAdmin opens automatically, whenever the session appears (returning
 // visit, or signing in through either role screen).
 import { Suspense, lazy, useEffect, useState } from "react";
-import { Building2, ChevronRight, Luggage } from "lucide-react";
+import {
+  ArrowRight,
+  Briefcase,
+  Building2,
+  ChevronRight,
+  Globe2,
+  GraduationCap,
+  Luggage,
+  MoonStar,
+  Plane,
+  Stamp,
+  Stethoscope,
+} from "lucide-react";
 import { CustomerApp } from "@/components/customer/CustomerApp";
 import { MAKKAH_HD_IMAGE } from "@/lib/makkah-image";
 import { SPLASH_MAKKAH_IMAGE } from "@/lib/splash-image";
@@ -33,13 +45,13 @@ const B2BAdmin = lazy(() =>
 );
 
 const SERVICES = [
-  "Umrah",
-  "Visit Visa",
-  "Air Ticket",
-  "GAMCA",
-  "Jobs Abroad",
-  "Study in Germany",
-  "Tours",
+  { name: "Umrah", detail: "Packages & Hotels", Icon: MoonStar },
+  { name: "Visit Visa", detail: "Visa Assistance", Icon: Stamp },
+  { name: "Air Ticket", detail: "Best Fares, All Airlines", Icon: Plane },
+  { name: "GAMCA", detail: "Medical Appointment", Icon: Stethoscope },
+  { name: "Jobs Abroad", detail: "Work Opportunities", Icon: Briefcase },
+  { name: "Study in Germany", detail: "Admissions & Guidance", Icon: GraduationCap },
+  { name: "Tours", detail: "Explore the World", Icon: Globe2 },
 ] as const;
 
 type Screen = "splash" | "welcome" | "who" | "customer" | "agent" | "admin";
@@ -290,10 +302,7 @@ export function UnifiedApp() {
   }
 
   return (
-    <div
-      className="uapp-screen uapp-welcome-screen"
-      style={{ backgroundImage: `url(${SPLASH_MAKKAH_IMAGE})` }}
-    >
+    <div className="uapp-screen uapp-welcome-screen">
       <main className="uapp-welcome">
         <div className="uapp-logo-card">
           <img
@@ -303,23 +312,38 @@ export function UnifiedApp() {
             height={526}
           />
         </div>
+        <p className="uapp-welcome-tagline">Your Journey, Our Guidance</p>
         <ul className="uapp-chips" aria-label="Our services">
-          {SERVICES.map((service) => (
-            <li key={service} className="uapp-chip">
-              {service}
+          {SERVICES.map(({ name, detail, Icon }) => (
+            <li key={name} className="uapp-chip">
+              <span className="uapp-chip-icon" aria-hidden="true">
+                <Icon size={17} strokeWidth={2.2} />
+              </span>
+              <span className="uapp-chip-text">
+                <strong>{name}</strong>
+                <small>{detail}</small>
+              </span>
+              <ChevronRight size={15} aria-hidden="true" />
             </li>
           ))}
         </ul>
+        <div
+          className="uapp-welcome-photo"
+          style={{ backgroundImage: `url(${SPLASH_MAKKAH_IMAGE})` }}
+          aria-hidden="true"
+        />
         <button
           type="button"
           className="uapp-start"
           onClick={() => setScreen("who")}
         >
-          Start
+          <span>Start</span>
+          <span className="uapp-start-arrow" aria-hidden="true">
+            <ArrowRight size={19} strokeWidth={2.4} />
+          </span>
         </button>
         <p className="uapp-rights">
-          © 2026 Al-Bahr Horizon Travels &amp; Consultants (Pvt.) Ltd. All
-          rights reserved.
+          Umrah · Visa · Flights · Jobs · Study · Tours
         </p>
       </main>
     </div>
