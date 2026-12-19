@@ -302,7 +302,7 @@ export function UnifiedApp() {
   }
 
   return (
-    <div className="uapp-screen uapp-welcome-screen">
+    <div className="uapp-screen uapp-welcome-screen" style={{ backgroundImage: `url(${SPLASH_MAKKAH_IMAGE})` }}>
       <main className="uapp-welcome">
         <div className="uapp-logo-card">
           <img
@@ -327,11 +327,6 @@ export function UnifiedApp() {
             </li>
           ))}
         </ul>
-        <div
-          className="uapp-welcome-photo"
-          style={{ backgroundImage: `url(${SPLASH_MAKKAH_IMAGE})` }}
-          aria-hidden="true"
-        />
         <button
           type="button"
           className="uapp-start"
