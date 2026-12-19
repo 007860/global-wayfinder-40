@@ -15,6 +15,7 @@ export type ServiceType =
   | "jobs_abroad"
   | "study_germany"
   | "tour"
+  | "hotel_booking"
   | "other";
 export type RequestStatus =
   | "received"
@@ -166,6 +167,13 @@ export const SERVICES: ServiceInfo[] = [
     nextStep: "See tours",
   },
   {
+    value: "hotel_booking",
+    label: "Hotel Booking",
+    hint: "Hotels in Makkah, Madinah and worldwide",
+    photoClass: "capp-photo-tour",
+    nextStep: "Choose city",
+  },
+  {
     value: "other",
     label: "Other",
     hint: "Tell us what you need",
@@ -195,6 +203,8 @@ export const SERVICE_FIELDS: Record<
         placeholder: "e.g. Near Haram / shuttle service",
       options: ["Near Haram","Walking distance","Shuttle service","Any distance"],
       },
+      { key: "departure_city", label: "Departure city", placeholder: "Select city", options: ["Lahore","Karachi","Islamabad","Multan","Faisalabad","Other city"] },
+      { key: "meal_plan", label: "Meal plan", placeholder: "Select meal plan", options: ["Room Only","Breakfast Included","Half Board","Full Board"] },
     ],
   },
   visit_visa: {
@@ -213,6 +223,7 @@ export const SERVICE_FIELDS: Record<
         placeholder: "e.g. Travelled to UAE in 2024",
       options: ["No previous travel","Travelled to UAE","Travelled to Saudi Arabia","Travelled to Europe / UK / USA","Other travel history"],
       },
+      { key: "document_status", label: "Document readiness", placeholder: "Select status", options: ["All documents ready","Bank statement pending","Job letter pending","Just starting"] },
     ],
   },
   air_ticket: {
@@ -221,6 +232,7 @@ export const SERVICE_FIELDS: Record<
     fields: [
       { key: "cabin_class", label: "Class", placeholder: "e.g. Economy / Business", options: ["Economy","Premium Economy","Business","First Class"] },
       { key: "trip_type", label: "Trip type", placeholder: "e.g. Return / One way", options: ["Return","One way","Multi-city"] },
+      { key: "baggage", label: "Baggage allowance", placeholder: "Select baggage", options: ["Standard Allowance","Extra Baggage Needed"] },
     ],
   },
   gamca: {
@@ -229,6 +241,7 @@ export const SERVICE_FIELDS: Record<
     fields: [
       { key: "appointment_city", label: "Appointment city", placeholder: "e.g. Lahore", options: ["Lahore","Karachi","Islamabad","Multan","Faisalabad","Peshawar","Other city"] },
       { key: "job_trade", label: "Job / trade (optional)", placeholder: "e.g. Driver", options: ["Driver","Electrician","Plumber","Welder","Technician","Labour","Other trade"] },
+      { key: "medical_type", label: "Medical type", placeholder: "Select type", options: ["New Employment Visa Medical","Visa Renewal Medical","Family Residency Medical"] },
     ],
   },
   jobs_abroad: {
@@ -242,6 +255,8 @@ export const SERVICE_FIELDS: Record<
       options: ["Driver","Electrician","Plumber","Welder","Technician","Labour","Other trade"],
       },
       { key: "experience", label: "Experience", placeholder: "e.g. 5 years in Pakistan", options: ["No experience","1-2 years","3-5 years","5+ years"] },
+      { key: "age_range", label: "Age range", placeholder: "Select age", options: ["18-25","26-35","36-45","46+"] },
+      { key: "qualification", label: "Qualification", placeholder: "Select qualification", options: ["Matric","Intermediate","Diploma","Bachelor","Other"] },
     ],
   },
   study_germany: {
@@ -263,6 +278,19 @@ export const SERVICE_FIELDS: Record<
     destinationPlaceholder: "Select destination", destinationOptions: ["Turkey","Dubai","Malaysia","Thailand","Azerbaijan","Hunza / Northern Pakistan","Other destination"],
     fields: [
       { key: "tour_type", label: "Tour type", placeholder: "e.g. Family / Honeymoon / Group", options: ["Family","Honeymoon","Group","Corporate","Friends"] },
+      { key: "rooms", label: "Number of rooms", placeholder: "Select rooms", options: ["1","2","3","4","5+"] },
+      { key: "star_rating", label: "Hotel star rating", placeholder: "Select rating", options: ["Any","3 Star","4 Star","5 Star"] },
+    ],
+  },
+  hotel_booking: {
+    destinationLabel: "Destination city",
+    destinationPlaceholder: "Select city",
+    destinationOptions: ["Makkah","Madinah","Dubai","Istanbul","Kuala Lumpur","Bangkok","London","Other city"],
+    fields: [
+      { key: "rooms", label: "Number of rooms", placeholder: "Select rooms", options: ["1","2","3","4","5+"] },
+      { key: "guests_per_room", label: "Guests per room", placeholder: "Select guests", options: ["1","2","3","4"] },
+      { key: "star_rating", label: "Star rating", placeholder: "Select rating", options: ["Any","3 Star","4 Star","5 Star"] },
+      { key: "meal_plan", label: "Meal plan", placeholder: "Select meal plan", options: ["Room Only","Breakfast Included","Half Board","Full Board"] },
     ],
   },
   other: {
@@ -639,6 +667,7 @@ export const DOC_TYPES: Record<ServiceType, DocType[]> = {
   jobs_abroad: ["passport", "cnic", "photo"],
   study_germany: ["passport", "cnic", "photo", "other"],
   tour: ["passport", "cnic", "photo"],
+  hotel_booking: ["passport", "cnic"],
   other: ["passport", "cnic", "photo", "other"],
 };
 /** A child traveller gives B-Form instead of CNIC. */

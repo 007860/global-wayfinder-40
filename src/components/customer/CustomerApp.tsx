@@ -87,6 +87,7 @@ const SERVICE_ICONS: Record<ServiceType, typeof Plane> = {
   jobs_abroad: BriefcaseBusiness,
   study_germany: GraduationCap,
   tour: Map,
+  hotel_booking: Map,
   other: Sparkles,
 };
 
@@ -106,6 +107,7 @@ const SERVICE_FRONT: Record<ServiceType, string> = {
     "University admission and student-visa guidance for Germany — eligibility is checked before any fee is discussed.",
   tour:
     "Group, family and corporate holiday tours with hotels, transport and sightseeing planned in one quote.",
+  hotel_booking: "Choose city, dates, rooms and star rating. We quote the full hotel cost in this app before any payment.",
   other: "Tell us what you need and our team will guide you inside this app.",
 };
 
