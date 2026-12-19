@@ -2149,31 +2149,30 @@ html.uapp-mode,html.uapp-mode body{height:100dvh;overflow:hidden;overscroll-beha
 /* Welcome screen — poster phone-screen layout (owner order 19 Dec 2026):
    white screen, original logo top, tagline, two-column service cards,
    Kaaba photo strip, gold Start pill with arrow, services line. */
-.uapp-welcome-screen{background:#fff;color:#0b2545}
-.uapp-welcome-screen::before{display:none}
+.uapp-welcome-screen{background-color:#fff;background-size:cover;background-position:center 78%;color:#0b2545}
+.uapp-welcome-screen::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,255,255,.97) 0%,rgba(255,255,255,.92) 30%,rgba(255,255,255,.62) 55%,rgba(255,255,255,.28) 78%,rgba(255,255,255,.12) 100%)}
 .uapp-welcome{justify-content:flex-start;gap:10px;padding:calc(26px + env(safe-area-inset-top)) 20px calc(14px + env(safe-area-inset-bottom))}
 .uapp-welcome .uapp-logo-card{width:min(230px,62vw)}
 .uapp-welcome .uapp-logo-card img{filter:none}
 .uapp-welcome-tagline{margin:2px 0 0;font-size:13px;font-weight:700;color:#0b2545;letter-spacing:.02em}
 .uapp-welcome-tagline::after{content:"";display:block;width:54px;height:2px;margin:7px auto 0;background:linear-gradient(90deg,transparent,#c79a2e,transparent)}
 .uapp-welcome .uapp-chips{display:grid;grid-template-columns:1fr 1fr;gap:9px;padding:0;background:none;border:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
-.uapp-welcome .uapp-chip{display:flex;align-items:center;gap:8px;text-align:left;background:#fff;border:1px solid #e8e2d2;border-radius:12px;padding:9px 10px;color:#0b2545;box-shadow:0 4px 14px rgba(11,37,69,.08)}
+.uapp-welcome .uapp-chip{display:flex;align-items:center;gap:8px;text-align:left;background:rgba(255,255,255,.78);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border:1px solid rgba(232,226,210,.85);border-radius:12px;padding:9px 10px;color:#0b2545;box-shadow:0 4px 14px rgba(11,37,69,.08)}
 .uapp-welcome .uapp-chip:last-child{grid-column:1;width:100%}
 .uapp-chip-icon{flex:none;width:30px;height:30px;border-radius:8px;background:#0b2545;color:#e8c15a;display:grid;place-items:center}
 .uapp-chip-text{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.15}
 .uapp-chip-text strong{font-size:12.5px;font-weight:800;white-space:nowrap}
 .uapp-chip-text small{font-size:9px;font-weight:600;color:#7a8494;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .uapp-welcome .uapp-chip>svg{flex:none;color:#9aa3b2}
-.uapp-welcome-photo{width:calc(100% + 40px);flex:1;min-height:54px;margin:2px -20px 0;background-size:cover;background-position:center 68%}
-.uapp-welcome .uapp-start{position:relative;border-radius:999px;min-height:54px;padding:14px 64px;font-size:17px;background:linear-gradient(145deg,#f0cd6b,#c79a2e)}
+.uapp-welcome{flex:1}
+.uapp-welcome .uapp-start{margin-top:auto;position:relative;border-radius:999px;min-height:54px;padding:14px 64px;font-size:17px;background:linear-gradient(145deg,#f0cd6b,#c79a2e)}
 .uapp-start-arrow{position:absolute;right:5px;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;background:#0b2545;color:#fff;display:grid;place-items:center}
-.uapp-welcome .uapp-rights{color:#7a8494;text-shadow:none;font-size:10px;letter-spacing:.04em}
+.uapp-welcome .uapp-rights{color:#fff;font-weight:600;text-shadow:none;font-size:10px;letter-spacing:.04em}
 @media (max-height:700px){
  .uapp-welcome{padding-top:calc(14px + env(safe-area-inset-top));gap:7px}
  .uapp-welcome .uapp-logo-card{width:min(170px,48vw)}
  .uapp-welcome .uapp-chip{padding:7px 8px}
  .uapp-chip-icon{width:26px;height:26px}
- .uapp-welcome-photo{min-height:34px}
- .uapp-welcome .uapp-start{min-height:48px;padding:11px 58px}
+  .uapp-welcome .uapp-start{min-height:48px;padding:11px 58px}
  .uapp-start-arrow{width:38px;height:38px}
 }
