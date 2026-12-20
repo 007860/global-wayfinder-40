@@ -46,7 +46,7 @@ const B2BAdmin = lazy(() =>
 
 const SERVICES = [
   { name: "Umrah", detail: "Packages & Hotels", Icon: MoonStar },
-  { name: "Visit Visa", detail: "Visa Assistance", Icon: Stamp },
+  { name: "Visit Visa", detail: "Saudi eVisa Assistance", Icon: Stamp },
   { name: "Air Ticket", detail: "Best Fares, All Airlines", Icon: Plane },
   { name: "GAMCA", detail: "Medical Appointment", Icon: Stethoscope },
   { name: "Jobs Abroad", detail: "Work Opportunities", Icon: Briefcase },
@@ -315,7 +315,7 @@ export function UnifiedApp() {
         <p className="uapp-welcome-tagline">Your Journey, Our Guidance</p>
         <ul className="uapp-chips" aria-label="Our services">
           {SERVICES.map(({ name, detail, Icon }) => (
-            <li key={name} className="uapp-chip">
+            <li key={name}><button type="button" className="uapp-chip" onClick={() => setScreen("who")} aria-label={`${name} — start`}>
               <span className="uapp-chip-icon" aria-hidden="true">
                 <Icon size={17} strokeWidth={2.2} />
               </span>
@@ -324,7 +324,7 @@ export function UnifiedApp() {
                 <small>{detail}</small>
               </span>
               <ChevronRight size={15} aria-hidden="true" />
-            </li>
+            </button></li>
           ))}
         </ul>
         <button
@@ -339,6 +339,7 @@ export function UnifiedApp() {
         </button>
         <p className="uapp-rights">
           Umrah · Visa · Flights · Jobs · Study · Tours
+          <br />© 2026 Al-Bahr Horizon Travels &amp; Consultants (Pvt.) Ltd. All rights reserved.
         </p>
       </main>
     </div>

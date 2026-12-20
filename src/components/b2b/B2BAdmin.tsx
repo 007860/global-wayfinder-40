@@ -2486,8 +2486,8 @@ export function B2BAdmin({ appMode = false }: { appMode?: boolean }) {
   const admin = isB2BAdmin(agent);
 
   useEffect(() => {
-    if (admin) void loadData();
-  }, [admin, loadData]);
+    if (admin && mfaReady) void loadData();
+  }, [admin, mfaReady, loadData]);
 
   // Requests the admin has not seen yet (tab badge; web-push reminders
   // stop once these are marked seen below).
@@ -2495,7 +2495,7 @@ export function B2BAdmin({ appMode = false }: { appMode?: boolean }) {
 
   // In-app realtime alert the moment an agent submits a requirement.
   useEffect(() => {
-    if (!admin) return;
+    if (!admin || !mfaReady) return;
     const channel = supabase
       .channel("b2b-admin-requests")
       .on(
@@ -2511,7 +2511,7 @@ export function B2BAdmin({ appMode = false }: { appMode?: boolean }) {
               .maybeSingle();
             const agency =
               (data as { agency_name?: string } | null)?.agency_name ||
-              "Ek B2B agent";
+              "A B2B agent";
             toast.info(`New request from ${agency}`, {
               description: next.title,
             });
@@ -2524,7 +2524,7 @@ export function B2BAdmin({ appMode = false }: { appMode?: boolean }) {
     return () => {
       void supabase.removeChannel(channel);
     };
-  }, [admin, loadData]);
+  }, [admin, mfaReady, loadData]);
 
   // Opening the Requests tab marks everything seen (stops reminders).
   useEffect(() => {

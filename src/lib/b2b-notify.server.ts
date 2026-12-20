@@ -269,7 +269,7 @@ async function loadRequest(
 }
 
 function agencyLabel(request: RequestRow): string {
-  return request.agent?.agency_name?.trim() || "Ek B2B agent";
+  return request.agent?.agency_name?.trim() || "A B2B agent";
 }
 
 function requestLabel(request: RequestRow): string {
