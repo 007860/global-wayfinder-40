@@ -37,9 +37,7 @@
   font-size: 11px;
   font-weight: 700;
   color: #7a8aa0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 .capp-shell .capp-demand-progress li span {
   height: 5px;
@@ -78,9 +76,7 @@
   font-size: 13px;
   font-weight: 700;
   color: #7a5b00;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 .capp-shell .capp-demand-note {
   flex: none;
@@ -92,12 +88,16 @@
 
 /* ---- Step 1: service picker + Ziyarat ----
    9 services: Umrah wide on top, then four pairs (incl. Hotel/Other).
-   Rows share the leftover height equally, so the grid always fits
-   without scrolling and no card text is pushed over another card. */
+   Owner screenshot 20 Dec: hint text was ellipsis-truncated and the
+   photo was a thin unreadable strip. Cards are now horizontal: a
+   clear photo thumb at full card height on the left, label + FULL
+   hint (wraps, never ellipsis) on the right. "Other" keeps its icon
+   centred in the same thumb box. Rows share leftover height. */
 .capp-shell .capp-demand-services {
   flex: 1;
   min-height: 0;
-  grid-template-rows: 1.25fr 1fr 1fr 1fr 1fr;
+  gap: 7px;
+  grid-template-rows: 1.15fr 1fr 1fr 1fr 1fr;
 }
 .capp-shell .capp-demand-services .capp-service:first-child {
   grid-column: span 2;
@@ -106,36 +106,68 @@
   position: relative;
   min-height: 0;
   height: 100%;
+  flex-direction: row;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
 }
 .capp-shell .capp-demand-services .capp-service-photo-img,
 .capp-shell .capp-demand-services .capp-service-iconhead {
-  flex: 1;
-  min-height: 14px;
+  flex: none;
+  width: 42px;
   height: auto;
+  min-height: 0;
+  align-self: stretch;
+}
+.capp-shell .capp-demand-services .capp-service:first-child .capp-service-photo-img {
+  width: 96px;
+}
+.capp-shell .capp-demand-services .capp-service-iconhead {
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 .capp-shell .capp-demand-services .capp-service-body {
-  flex: none;
+  flex: 1;
   min-width: 0;
-  padding: 5px 10px 6px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  padding: 5px 8px;
   line-height: 1.2;
 }
-.capp-shell .capp-demand-services .capp-service-body > span:first-child,
+.capp-shell .capp-demand-services .capp-service-body > span:first-child {
+  font-size: 13px;
+  letter-spacing: -0.2px;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
 .capp-shell .capp-demand-services .capp-service-body small {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  font-size: 11px;
+  line-height: 1.3;
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: anywhere;
+}
+/* Picker cards: label + full hint is the clear choice; the Next line
+   stays on Home cards so this screen fits without cutting text. */
+.capp-shell .capp-demand-services .capp-service-next {
+  display: none;
 }
 .capp-shell .capp-demand-services .capp-service.selected::after {
-  content: "✓";
+  content: "\2713";
   position: absolute;
-  top: 6px;
-  right: 6px;
-  width: 22px;
-  height: 22px;
+  top: 5px;
+  right: 5px;
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
   background: #e8c15a;
   color: #231a02;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 800;
   display: flex;
   align-items: center;
@@ -144,10 +176,14 @@
 }
 .capp-shell .capp-demand-ziyarat {
   flex: none;
-  padding: 10px 12px;
+  padding: 9px 12px;
 }
 .capp-shell .capp-demand-ziyarat .capp-ziyarat-title {
-  font-size: 15px;
+  font-size: 14.5px;
+}
+.capp-shell .capp-demand-ziyarat .capp-ziyarat-sub {
+  font-size: 12px;
+  line-height: 1.35;
 }
 .capp-shell .capp-demand-ziyarat .capp-ziyarat-total {
   margin: 0;
@@ -167,9 +203,7 @@
   font-size: 12.5px;
 }
 .capp-shell .capp-demand-card .capp-field > span {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 .capp-shell .capp-demand-card .capp-input {
   min-height: 42px;
@@ -290,12 +324,13 @@
   flex: none;
 }
 
-/* ---- Short phones: shrink chrome, never cut the step content ----
-   Below 820px the picker hint line goes (label + photo stay clear),
-   so no card text is ever clipped by its row. */
+/* ---- Short phones: shrink chrome/type, never hide or cut text ---- */
 @media (max-height: 820px) {
+  .capp-shell .capp-demand-services .capp-service-body > span:first-child {
+    font-size: 12.5px;
+  }
   .capp-shell .capp-demand-services .capp-service-body small {
-    display: none;
+    font-size: 10.5px;
   }
 }
 @media (max-height: 700px) {
@@ -305,11 +340,18 @@
   .capp-shell .capp-demand-screen {
     gap: 6px;
   }
-  .capp-shell .capp-demand-services .capp-service-body small {
-    display: none;
+  .capp-shell .capp-demand-services {
+    gap: 5px;
+  }
+  .capp-shell .capp-demand-services .capp-service-photo-img,
+  .capp-shell .capp-demand-services .capp-service-iconhead {
+    width: 36px;
+  }
+  .capp-shell .capp-demand-services .capp-service:first-child .capp-service-photo-img {
+    width: 78px;
   }
   .capp-shell .capp-demand-ziyarat .capp-ziyarat-sub {
-    display: none;
+    font-size: 11.5px;
   }
   .capp-shell .capp-demand-card .capp-input {
     min-height: 40px;
