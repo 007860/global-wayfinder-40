@@ -7,3 +7,12 @@ project_id = "gpwwjosckbesylfrqnvg"
 # compare, fail-closed) and returns only the email_otp digits.
 [functions.auth-otp]
 verify_jwt = false
+
+# b2b-notify-data is called server-to-server by the Vercel route
+# (src/lib/b2b-notify.server.ts), which has no user JWT. JWT
+# verification is off; the function itself gates on the shared
+# B2B_NOTIFY_EDGE_SECRET secret (x-b2b-notify-secret header,
+# constant-time compare, fail-closed) and exposes only named
+# notification DB actions.
+[functions.b2b-notify-data]
+verify_jwt = false
