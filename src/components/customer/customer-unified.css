@@ -467,3 +467,11 @@
 .capp-shell .capp-service-row-copy{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .capp-shell .capp-service-row-copy strong{font-size:15.5px;overflow-wrap:anywhere}
 .capp-shell .capp-service-row-copy small{color:#68798f;font-size:12.5px;line-height:1.4;overflow-wrap:anywhere}
+
+/* Owner screenshot 20 Dec: bottom nav labels were cramped/wrapping
+   into each other (New Request / My Requests). One line per label,
+   smaller type, clear gaps between the five items. */
+.capp-shell .capp-bottombar{gap:2px;padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
+.capp-shell .capp-bottombar button{min-height:54px;padding:4px 1px;font-size:10px;letter-spacing:-0.2px;gap:2px}
+.capp-shell .capp-bottombar button svg{width:20px;height:20px}
+.capp-shell .capp-bottombar button span{white-space:nowrap;line-height:1.2;text-align:center}
