@@ -437,7 +437,7 @@ export function AdvanceStep({
     travellers.length > 0 && docs
       ? documentsVerifiedCount(request.service_type, travellers, docs)
       : null;
-  const advanceLocked = !paid && verified === 0 && docGate !== null && !docGate.allVerified;
+  const advanceLocked = !paid && !(docGate?.allVerified ?? false);
 
   async function copyReference() {
     try {
@@ -499,14 +499,14 @@ export function AdvanceStep({
     URL.revokeObjectURL(url);
   }
 
-  if (advanceLocked && docGate) {
+  if (advanceLocked) {
     return (
       <section className="capp-card capp-form" aria-label="Advance payment">
         <span className="capp-eyebrow">Step 4 of 7 · Advance</span>
         <h2 className="capp-h2">Advance opens after document verification</h2>
         <p className="capp-muted">
           For your safety, we do not take the advance until our team verifies every document.
-          Verified so far: {docGate.verified} of {docGate.required}. Please complete the
+          {docGate ? `Verified so far: ${docGate.verified} of ${docGate.required}.` : "Checking your documents…"} Please complete the
           Documents step — the payment form opens here automatically after verification.
         </p>
         <p className="capp-hint">

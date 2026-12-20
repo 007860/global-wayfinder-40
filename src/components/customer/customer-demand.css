@@ -91,15 +91,15 @@
 }
 
 /* ---- Step 1: service picker + Ziyarat ----
-   8 services: Umrah wide on top, three pairs, Other wide at the end.
+   9 services: Umrah wide on top, then four pairs (incl. Hotel/Other).
    Rows share the leftover height equally, so the grid always fits
    without scrolling and no card text is pushed over another card. */
 .capp-shell .capp-demand-services {
   flex: 1;
   min-height: 0;
-  grid-template-rows: 1.3fr 1fr 1fr 1fr 0.85fr;
+  grid-template-rows: 1.25fr 1fr 1fr 1fr 1fr;
 }
-.capp-shell .capp-demand-services .capp-service:last-child {
+.capp-shell .capp-demand-services .capp-service:first-child {
   grid-column: span 2;
 }
 .capp-shell .capp-demand-services .capp-service {

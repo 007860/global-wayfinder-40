@@ -515,14 +515,14 @@ export function FlightDayMode({
               {leaveHome ? (
                 <div className="capp-line">
                   <span>
-                    <Clock size={15} /> Leave home by
+                    <Clock size={15} /> Leave home by{trip?.leave_home_at ? "" : " (suggested)"}
                   </span>
                   <strong>{fmtTime(leaveHome)}</strong>
                 </div>
               ) : null}
               {reachAirport ? (
                 <div className="capp-line">
-                  <span>Reach airport by</span>
+                  <span>Reach airport by (suggested)</span>
                   <strong>{fmtTime(reachAirport)}</strong>
                 </div>
               ) : null}

@@ -1026,15 +1026,6 @@ function AuthPanel({
           {isRegister ? "Already have an account? Sign in" : "New here? Create account"}
         </button>
       </div>
-      {!isRegister ? (
-        <div className="capp-auth-note">
-          <strong>Al-Bahr team?</strong>
-          <span>
-            Sign in with your company email. The app will recognize your admin account and open
-            Admin Home automatically.
-          </span>
-        </div>
-      ) : null}
       <p className="capp-hint">
         <ShieldCheck size={14} /> Email verification keeps your requests private. We never ask for
         your password on WhatsApp or by phone.
@@ -1094,6 +1085,18 @@ function DemandForm({
 
   /** Step 2 -> 3, with the date/budget checks shown on this screen. */
   function continueFromTrip() {
+    if (!destination.trim()) {
+      setError(`Please select ${SERVICE_FIELDS[service].destinationLabel.toLowerCase()}.`);
+      return;
+    }
+    if (!travelDate) {
+      setError("Please select your travel date.");
+      return;
+    }
+    if (travelDate < new Date().toISOString().slice(0, 10)) {
+      setError("Travel date cannot be in the past.");
+      return;
+    }
     if (travelDate && returnDate && returnDate < travelDate) {
       setError("Return date cannot be before the travel date.");
       return;
@@ -1201,7 +1204,13 @@ function DemandForm({
                 service={svc}
                 compact
                 selected={service === svc.value}
-                onClick={() => setService(svc.value)}
+                onClick={() => {
+                  if (svc.value !== service) {
+                    setDestination("");
+                    setDetails({});
+                  }
+                  setService(svc.value);
+                }}
               />
             ))}
           </div>
@@ -1290,6 +1299,7 @@ function DemandForm({
                 <input
                   className="capp-input"
                   type="date"
+                  min={new Date().toISOString().slice(0, 10)}
                   value={travelDate}
                   onChange={(e) => setTravelDate(e.target.value)}
                 />
@@ -1759,7 +1769,7 @@ function QuoteView({
             >
               Accept Quote
             </button>
-            <button className="capp-btn-ghost" disabled={busy} onClick={decline}>
+            <button className="capp-btn-ghost" disabled={busy} onClick={() => { if (window.confirm("Decline this quote? You can send a new request any time.")) void decline(); }}>
               Decline this quote
             </button>
           </>
@@ -2066,6 +2076,12 @@ function RequestDetail({
                 <RemindersSection request={request} />
                 <FlightDayMode
                   request={request}
+                  onOpenDocuments={() => {
+                    onScreenChange("ready");
+                    window.requestAnimationFrame(() =>
+                      window.scrollTo({ top: 0, behavior: "smooth" }),
+                    );
+                  }}
                   onHelp={(category) => {
                     setHelpCategory(category);
                     onScreenChange("overview");
@@ -2332,7 +2348,7 @@ export function CustomerApp({ onBack }: { onBack?: () => void } = {}) {
     setServicePage(
       detail?.startsWith("service-") ? (detail.slice(8) as ServiceType) : null,
     );
-    if (["home", "new", "requests", "profile"].includes(nextTab)) {
+    if (["home", "new", "requests", "alerts", "how", "profile"].includes(nextTab)) {
       setTab(nextTab as Tab);
     }
     setSelected(
@@ -2376,7 +2392,7 @@ export function CustomerApp({ onBack }: { onBack?: () => void } = {}) {
           ) : null}
           <img src="/logo.png" alt="Al-Bahr Horizon Travels" className="capp-logo" />
           {signedInCustomer ? (
-            <button type="button" className="capp-bell" aria-label="Alerts" onClick={() => go("requests")}>
+            <button type="button" className="capp-bell" aria-label="Alerts" onClick={() => go("alerts")}>
               🔔
             </button>
           ) : (
@@ -2799,8 +2815,8 @@ export function CustomerApp({ onBack }: { onBack?: () => void } = {}) {
                 <button
                   className="capp-btn-outline"
                   onClick={() => {
-                    setShowGuide(true);
                     go("home");
+                    setShowGuide(true);
                   }}
                 >
                   <MoonStar size={16} /> Umrah Guide

@@ -100,6 +100,8 @@ export function VisaBalanceVaultStep({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [form, setForm] = useState({
     amount: "",
     method: "bank",
@@ -109,18 +111,28 @@ export function VisaBalanceVaultStep({
   });
 
   const load = useCallback(async () => {
-    const [v, c, l, r, f] = await Promise.all([
-      fetchVaultDocuments(request.id),
-      fetchPaymentClaims(request.id),
-      fetchLedger(request.id),
-      fetchReceipts(request.id),
-      fetchRefunds(request.id),
-    ]).catch(() => [[], [], [], [], []] as const);
-    setVault(v as VaultDocument[]);
-    setClaims(c as PaymentClaim[]);
-    setLedger(l as LedgerEntry[]);
-    setReceipts(r as CustomerReceipt[]);
-    setRefunds(f as CustomerRefund[]);
+    setLoading(true);
+    try {
+      const [v, c, l, r, f] = await Promise.all([
+        fetchVaultDocuments(request.id),
+        fetchPaymentClaims(request.id),
+        fetchLedger(request.id),
+        fetchReceipts(request.id),
+        fetchRefunds(request.id),
+      ]);
+      setVault(v as VaultDocument[]);
+      setClaims(c as PaymentClaim[]);
+      setLedger(l as LedgerEntry[]);
+      setReceipts(r as CustomerReceipt[]);
+      setRefunds(f as CustomerRefund[]);
+      setLoadError(false);
+    } catch {
+      // Never present empty data as "full balance due": keep amounts
+      // and the claim form hidden until the ledger actually loads.
+      setLoadError(true);
+    } finally {
+      setLoading(false);
+    }
   }, [request.id]);
   useEffect(() => {
     void load();
@@ -222,6 +234,24 @@ export function VisaBalanceVaultStep({
     );
   }
 
+  if (loading || loadError) {
+    return (
+      <section className="capp-card capp-form" aria-label="Visa, balance and documents">
+        <h2 className="capp-h2">{loading ? "Loading your documents…" : "Could not load"}</h2>
+        <p className="capp-muted">
+          {loading
+            ? "Please wait a moment."
+            : "Your payment and document details could not be loaded. Nothing is due until this loads — please try again."}
+        </p>
+        {loadError ? (
+          <button type="button" className="capp-btn-primary" onClick={() => void load()}>
+            Try Again
+          </button>
+        ) : null}
+      </section>
+    );
+  }
+
   return (
     <section className="capp-card capp-form" aria-label="Visa, balance and documents">
       {screen === "visa" || screen === "all" ? (
@@ -255,15 +285,17 @@ export function VisaBalanceVaultStep({
             <span className="capp-chip capp-chip-green">Issued</span>
           </div>
           <p className="capp-note">
-            For your safety, personal numbers are hidden in this proof. The full visa opens in your
-            documents after the balance is verified.
+            <strong>Preview only — not valid for travel.</strong> Personal numbers are hidden in
+            this proof. The Saudi Umrah visa is an eVisa, not a passport sticker. The full visa
+            PDF opens in your documents after the balance is verified — carry it with your
+            passport when you travel.
           </p>
           {travellers.map((t) => {
             const proof = masked.find((d) => d.traveller_id === t.id);
             return (
               <div className="capp-doc-row" key={`masked-${t.id}`}>
                 <span>
-                  <ShieldCheck size={16} /> {t.full_name} — masked visa preview
+                  <ShieldCheck size={16} /> {t.full_name.replace(/\S+/g, (w) => w.slice(0, 2) + "•••")} — masked visa preview
                 </span>
                 <span className={`capp-chip ${proof ? "capp-chip-green" : "capp-chip-gold"}`}>
                   {proof ? "Issued" : "Waiting"}
