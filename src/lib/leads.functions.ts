@@ -76,6 +76,12 @@ function withinRateLimit(key: string, limit: number, windowMs: number): boolean 
 }
 
 const LEAD_EMAIL = "al.bahr.medical.appointments@gmail.com";
+// Office inbox for Resend lead notifications (audit 20 Dec 2026: the
+// Gmail-connector keys are not set in Vercel, so lead email was being
+// skipped; RESEND_API_KEY already exists for auth OTP mail).
+const OFFICE_EMAIL = "albahrtravelconsultants@gmail.com";
+const RESEND_API_URL = "https://api.resend.com/emails";
+const RESEND_FROM = "Al Bahr Horizon Travels <no-reply@albahrtravels.com>";
 const GMAIL_GATEWAY = "https://connector-gateway.lovable.dev/google_mail/gmail/v1";
 
 function escapeHtml(s: string) {
@@ -150,7 +156,7 @@ function buildLeadFile(lead: Lead) {
   return lines.join("\r\n");
 }
 
-async function sendLeadEmail(lead: Lead) {
+async function sendLeadEmailViaGmail(lead: Lead) {
   const lovableKey = process.env.LOVABLE_API_KEY;
   const gmailKey = process.env.GOOGLE_MAIL_API_KEY;
   if (!lovableKey || !gmailKey) {
@@ -248,6 +254,98 @@ async function sendLeadEmail(lead: Lead) {
   } catch (e) {
     console.error("[leads] Gmail exception", e);
     return { sent: false, reason: "exception" as const };
+  }
+}
+
+/**
+ * Primary lead notification: Resend, using the RESEND_API_KEY already
+ * configured for auth OTP mail. Fail-soft by design — any failure is
+ * logged (status only, never lead PII) and reported as sent:false so
+ * the caller still returns the database-save result; a lead is never
+ * lost because email failed. Falls back to the old Gmail connector
+ * path when Resend is not configured or the send fails.
+ */
+async function sendLeadEmail(lead: Lead) {
+  const resendKey = process.env.RESEND_API_KEY;
+  if (resendKey) {
+    const svc = serviceLabel(lead.service_key || "");
+    const subject = `New ${svc} Lead — ${lead.target_country}`.replace(/[\r\n]+/g, " ").trim();
+    const fileName = `lead_${lead.last_name}_${Date.now()}.txt`
+      .replace(/[\r\n"\\]+/g, "_")
+      .replace(/\s+/g, "_");
+    const text = buildLeadFile(lead);
+    try {
+      const res = await fetch(RESEND_API_URL, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${resendKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          from: RESEND_FROM,
+          to: [OFFICE_EMAIL],
+          ...(lead.email ? { reply_to: lead.email } : {}),
+          subject,
+          text,
+          attachments: [{ filename: fileName, content: base64(text) }],
+        }),
+        signal: AbortSignal.timeout(10000),
+      });
+      if (res.ok) return { sent: true, via: "resend" as const };
+      console.error("[leads] Resend send failed", { status: res.status });
+    } catch {
+      console.error("[leads] Resend send unreachable");
+    }
+    // Fall through to Gmail connector if it happens to be configured.
+  } else {
+    console.warn("[leads] RESEND_API_KEY not configured — trying Gmail connector");
+  }
+  const gmail = await sendLeadEmailViaGmail(lead);
+  return { ...gmail, via: "gmail" as const };
+}
+
+/** Office notification for WhatsApp-inquiry leads (fail-soft). */
+async function sendInquiryEmail(data: {
+  name: string; phone: string; city: string; service: string;
+  destination: string; agency: string; b2b: boolean;
+}): Promise<boolean> {
+  const resendKey = process.env.RESEND_API_KEY;
+  if (!resendKey) return false;
+  const lines = [
+    data.b2b ? "New B2B partnership inquiry (website)" : "New free visa consultation inquiry (website)",
+    "",
+    `Name        : ${data.name}`,
+    `WhatsApp    : ${data.phone}`,
+    `City        : ${dash(data.city)}`,
+    `Destination : ${dash(data.destination)}`,
+    `Service     : ${dash(data.service)}`,
+    ...(data.agency ? [`Agency      : ${data.agency}`] : []),
+    "",
+    "The visitor was also sent to WhatsApp to message the team directly.",
+  ];
+  try {
+    const res = await fetch(RESEND_API_URL, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${resendKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from: RESEND_FROM,
+        to: [OFFICE_EMAIL],
+        subject: (data.b2b
+          ? "New B2B partnership inquiry — website"
+          : `New visa consultation inquiry — ${dash(data.destination)}`
+        ).replace(/[\r\n]+/g, " "),
+        text: lines.join("\n"),
+      }),
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!res.ok) console.error("[leads] inquiry Resend send failed", { status: res.status });
+    return res.ok;
+  } catch {
+    console.error("[leads] inquiry Resend send unreachable");
+    return false;
   }
 }
 
@@ -379,12 +477,15 @@ export const submitInquiryLead = createServerFn({ method: "POST" })
       console.error("[leads] inquiry forward skipped: turnstile failed");
       return { ok: false, forwarded: false };
     }
+    // Office email via Resend is the primary copy of this lead
+    // (fail-soft); the Make webhook below is an optional extra.
+    const emailed = await sendInquiryEmail(data);
     const webhookUrl = process.env.MAKE_WEBHOOK_URL;
     if (!webhookUrl || !webhookUrl.startsWith("https://")) {
-      // Forwarding is off — say so honestly; the client's WhatsApp
-      // message is then the only copy of the lead.
-      console.error("[leads] inquiry forward skipped: MAKE_WEBHOOK_URL not configured");
-      return { ok: false, forwarded: false };
+      if (!emailed) {
+        console.error("[leads] inquiry not delivered: no Resend key and MAKE_WEBHOOK_URL not configured");
+      }
+      return { ok: emailed, forwarded: emailed, emailed };
     }
     try {
       const res = await fetch(webhookUrl, {
@@ -403,9 +504,9 @@ export const submitInquiryLead = createServerFn({ method: "POST" })
         signal: AbortSignal.timeout(5000),
       });
       if (!res.ok) console.error("[leads] Make webhook forward failed", res.status);
-      return { ok: res.ok, forwarded: res.ok };
+      return { ok: emailed || res.ok, forwarded: emailed || res.ok, emailed };
     } catch (e) {
       console.error("[leads] Make webhook forward failed", e);
-      return { ok: false, forwarded: false };
+      return { ok: emailed, forwarded: emailed, emailed };
     }
   });

@@ -26,10 +26,19 @@
 // user's Supabase JWT (immediate modes only, scoped: approved agents may
 // trigger their own new_request, only admins may trigger quote).
 //
-// Required Vercel env vars: SUPABASE_URL (or VITE_SUPABASE_URL),
-// SUPABASE_SERVICE_ROLE_KEY, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY,
-// VAPID_SUBJECT, B2B_CRON_SECRET. Missing-env details are logged
-// server-side only; clients get a generic 500.
+// Required Vercel env vars: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY,
+// VAPID_SUBJECT, B2B_CRON_SECRET, plus ONE database path:
+//  - preferred: B2B_NOTIFY_EDGE_SECRET — DB work runs in the
+//    `b2b-notify-data` Supabase Edge Function (platform-injected
+//    service role inside Lovable Cloud), because Lovable does not
+//    expose the service-role key and the Vercel copy is invalid
+//    (401 "Invalid API key", audit 20 Dec 2026). Same pattern as
+//    auth-otp. Deploy the function and set the same secret in
+//    Lovable Cloud function secrets FIRST, then set it in Vercel.
+//  - fallback (edge secret unset): SUPABASE_URL +
+//    SUPABASE_SERVICE_ROLE_KEY direct queries, as before.
+// Missing-env details are logged server-side only; clients get a
+// generic 500.
 
 import { createClient } from "@supabase/supabase-js";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -76,7 +85,7 @@ const MAX_AUTH_FAILURES_PER_IP = 20;
 const MAX_BODY_BYTES = 4096;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-type Db = SupabaseClient<any, "public", any>;
+type SupabaseDb = SupabaseClient<any, "public", any>;
 
 interface PushPayload {
   title: string;
@@ -127,6 +136,326 @@ const REQUEST_SELECT =
   "admin_last_notified_at, agent_last_notified_at, admin_reminder_count, " +
   "agent_reminder_count, agent:b2b_agents!inner(id, user_id, agency_name, role, status)";
 
+type NotifySide = "admin" | "agent";
+
+/**
+ * Narrow database surface for notifications. Two implementations:
+ * direct service-role queries (fallback) and the b2b-notify-data
+ * Edge Function (preferred — no service-role key in Vercel). The
+ * edge function exposes ONLY these named actions, gated by
+ * B2B_NOTIFY_EDGE_SECRET; it is not a generic DB proxy.
+ */
+interface NotifyDb {
+  verifyUser(token: string): Promise<string | null>;
+  callerByUser(userId: string): Promise<AgentRow | null>;
+  loadRequest(requestId: string): Promise<RequestRow | null>;
+  adminSubscriptions(): Promise<SubscriptionRow[]>;
+  userSubscriptions(userId: string): Promise<SubscriptionRow[]>;
+  pruneSubscription(id: string): Promise<boolean>;
+  claimSlot(request: RequestRow, side: NotifySide): Promise<string | null>;
+  finishSlot(
+    request: RequestRow,
+    side: NotifySide,
+    claimedAt: string,
+    reminder: boolean,
+    sent: number,
+  ): Promise<void>;
+  agentRecentAdminPushes(request: RequestRow): Promise<number | null>;
+  reminderCandidates(side: NotifySide): Promise<RequestRow[]>;
+}
+
+function lastNotifiedColumn(side: NotifySide): string {
+  return side === "admin" ? "admin_last_notified_at" : "agent_last_notified_at";
+}
+
+function lastNotifiedValue(request: RequestRow, side: NotifySide): string | null {
+  return side === "admin"
+    ? request.admin_last_notified_at
+    : request.agent_last_notified_at;
+}
+
+class DirectNotifyDb implements NotifyDb {
+  constructor(private db: SupabaseDb) {}
+
+  async verifyUser(token: string): Promise<string | null> {
+    const { data, error } = await this.db.auth.getUser(token);
+    if (error || !data.user) return null;
+    return data.user.id;
+  }
+
+  async callerByUser(userId: string): Promise<AgentRow | null> {
+    const { data, error } = await this.db
+      .from("b2b_agents")
+      .select("id, user_id, agency_name, role, status")
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (error) {
+      logError("caller lookup failed", error);
+      throw new Error("db_error");
+    }
+    return (data as AgentRow | null) ?? null;
+  }
+
+  async loadRequest(requestId: string): Promise<RequestRow | null> {
+    const { data, error } = await this.db
+      .from("b2b_requests")
+      .select(REQUEST_SELECT)
+      .eq("id", requestId)
+      .maybeSingle();
+    if (error) {
+      logError("load request failed", error);
+      throw new Error("db_error");
+    }
+    return (data as RequestRow | null) ?? null;
+  }
+
+  async adminSubscriptions(): Promise<SubscriptionRow[]> {
+    const { data: admins, error: adminsError } = await this.db
+      .from("b2b_agents")
+      .select("user_id")
+      .eq("role", "admin")
+      .eq("status", "approved");
+    if (adminsError) {
+      logError("load admins failed", adminsError);
+      throw new Error("db_error");
+    }
+    const userIds = ((admins ?? []) as { user_id: string }[]).map((r) => r.user_id);
+    if (userIds.length === 0) return [];
+    const { data, error } = await this.db
+      .from("push_subscriptions")
+      .select("id, user_id, endpoint, p256dh, auth")
+      .in("user_id", userIds);
+    if (error) {
+      logError("load admin subscriptions failed", error);
+      throw new Error("db_error");
+    }
+    return (data ?? []) as SubscriptionRow[];
+  }
+
+  async userSubscriptions(userId: string): Promise<SubscriptionRow[]> {
+    const { data, error } = await this.db
+      .from("push_subscriptions")
+      .select("id, user_id, endpoint, p256dh, auth")
+      .eq("user_id", userId);
+    if (error) {
+      logError("load user subscriptions failed", error);
+      throw new Error("db_error");
+    }
+    return (data ?? []) as SubscriptionRow[];
+  }
+
+  async pruneSubscription(id: string): Promise<boolean> {
+    const { error } = await this.db.from("push_subscriptions").delete().eq("id", id);
+    if (error) {
+      logError("prune subscription failed", error);
+      return false;
+    }
+    return true;
+  }
+
+  async claimSlot(request: RequestRow, side: NotifySide): Promise<string | null> {
+    const column = lastNotifiedColumn(side);
+    const claimedAt = new Date().toISOString();
+    const cutoff = new Date(Date.now() - IMMEDIATE_COOLDOWN_MS).toISOString();
+    const first = await this.db
+      .from("b2b_requests")
+      .update({ [column]: claimedAt })
+      .eq("id", request.id)
+      .is(column, null)
+      .select("id");
+    if (first.error) {
+      logError(`claim ${side} notify slot failed`, first.error);
+      throw new Error("db_error");
+    }
+    if (first.data && first.data.length > 0) return claimedAt;
+    const second = await this.db
+      .from("b2b_requests")
+      .update({ [column]: claimedAt })
+      .eq("id", request.id)
+      .lt(column, cutoff)
+      .select("id");
+    if (second.error) {
+      logError(`claim ${side} notify slot failed`, second.error);
+      throw new Error("db_error");
+    }
+    return second.data && second.data.length > 0 ? claimedAt : null;
+  }
+
+  async finishSlot(
+    request: RequestRow,
+    side: NotifySide,
+    claimedAt: string,
+    reminder: boolean,
+    sent: number,
+  ): Promise<void> {
+    const column = lastNotifiedColumn(side);
+    if (sent <= 0) {
+      const { error } = await this.db
+        .from("b2b_requests")
+        .update({ [column]: lastNotifiedValue(request, side) })
+        .eq("id", request.id)
+        .eq(column, claimedAt);
+      if (error) logError(`release ${side} notify slot failed`, error);
+      return;
+    }
+    if (!reminder) return;
+    const countColumn = side === "admin" ? "admin_reminder_count" : "agent_reminder_count";
+    const nextCount =
+      (side === "admin" ? request.admin_reminder_count : request.agent_reminder_count) + 1;
+    const { error } = await this.db
+      .from("b2b_requests")
+      .update({ [countColumn]: nextCount })
+      .eq("id", request.id)
+      .eq(column, claimedAt);
+    if (error) logError(`stamp ${side} reminder count failed`, error);
+  }
+
+  async agentRecentAdminPushes(request: RequestRow): Promise<number | null> {
+    const windowStart = new Date(Date.now() - AGENT_IMMEDIATE_WINDOW_MS).toISOString();
+    const { count, error } = await this.db
+      .from("b2b_requests")
+      .select("id", { count: "exact", head: true })
+      .eq("agent_id", request.agent_id)
+      .neq("id", request.id)
+      .gte("admin_last_notified_at", windowStart);
+    if (error) {
+      logError("per-agent notify cap check failed", error);
+      return null;
+    }
+    return count ?? 0;
+  }
+
+  async reminderCandidates(side: NotifySide): Promise<RequestRow[]> {
+    const windowStart = new Date(Date.now() - REMINDER_WINDOW_MS).toISOString();
+    const query =
+      side === "admin"
+        ? this.db
+            .from("b2b_requests")
+            .select(REQUEST_SELECT)
+            .is("admin_seen_at", null)
+            .in("status", ["pending", "quoted", "confirmed"])
+            .eq("agent.status", "approved")
+            .gte("created_at", windowStart)
+            .lt("admin_reminder_count", REMINDER_CAP)
+            .order("created_at", { ascending: false })
+            .limit(REMINDER_QUERY_LIMIT)
+        : this.db
+            .from("b2b_requests")
+            .select(REQUEST_SELECT)
+            .not("quoted_at", "is", null)
+            .in("status", ["quoted", "confirmed"])
+            .eq("agent.status", "approved")
+            .gte("quoted_at", windowStart)
+            .lt("agent_reminder_count", REMINDER_CAP)
+            .order("quoted_at", { ascending: false })
+            .limit(REMINDER_QUERY_LIMIT);
+    const { data, error } = await query;
+    if (error) {
+      logError(`${side} reminders query failed`, error);
+      return [];
+    }
+    return (data ?? []) as unknown as RequestRow[];
+  }
+}
+
+// Lovable Cloud project gpwwjosckbesylfrqnvg, function b2b-notify-data
+// (supabase/functions/b2b-notify-data). Server-to-server only; the
+// shared secret never reaches a browser and no CORS is served.
+const B2B_NOTIFY_EDGE_URL =
+  "https://gpwwjosckbesylfrqnvg.supabase.co/functions/v1/b2b-notify-data";
+
+class EdgeNotifyDb implements NotifyDb {
+  constructor(private secret: string) {}
+
+  private async call<T>(action: string, payload: Record<string, unknown>): Promise<T> {
+    let res: Response;
+    try {
+      res = await fetch(B2B_NOTIFY_EDGE_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-b2b-notify-secret": this.secret,
+        },
+        body: JSON.stringify({ action, ...payload }),
+        signal: AbortSignal.timeout(15000),
+      });
+    } catch {
+      logError(`edge ${action} unreachable`, "");
+      throw new Error("db_error");
+    }
+    if (!res.ok) {
+      // Status only — never log payloads (tokens/subscriptions).
+      logError(`edge ${action} failed`, { status: res.status });
+      throw new Error("db_error");
+    }
+    const body = (await res.json()) as { ok?: boolean; result?: T };
+    if (!body.ok) throw new Error("db_error");
+    return body.result as T;
+  }
+
+  verifyUser(token: string): Promise<string | null> {
+    return this.call<string | null>("verify_user", { token });
+  }
+  callerByUser(userId: string): Promise<AgentRow | null> {
+    return this.call<AgentRow | null>("caller_by_user", { userId });
+  }
+  loadRequest(requestId: string): Promise<RequestRow | null> {
+    return this.call<RequestRow | null>("load_request", { requestId });
+  }
+  adminSubscriptions(): Promise<SubscriptionRow[]> {
+    return this.call<SubscriptionRow[]>("admin_subscriptions", {});
+  }
+  userSubscriptions(userId: string): Promise<SubscriptionRow[]> {
+    return this.call<SubscriptionRow[]>("user_subscriptions", { userId });
+  }
+  pruneSubscription(id: string): Promise<boolean> {
+    return this.call<boolean>("prune_subscription", { id });
+  }
+  claimSlot(request: RequestRow, side: NotifySide): Promise<string | null> {
+    return this.call<string | null>("claim_slot", { requestId: request.id, side });
+  }
+  async finishSlot(
+    request: RequestRow,
+    side: NotifySide,
+    claimedAt: string,
+    reminder: boolean,
+    sent: number,
+  ): Promise<void> {
+    try {
+      await this.call<boolean>("finish_slot", {
+        requestId: request.id,
+        side,
+        claimedAt,
+        reminder,
+        sent,
+        previous: lastNotifiedValue(request, side),
+        nextCount:
+          (side === "admin" ? request.admin_reminder_count : request.agent_reminder_count) + 1,
+      });
+    } catch {
+      logError(`finish ${side} notify slot failed`, "");
+    }
+  }
+  async agentRecentAdminPushes(request: RequestRow): Promise<number | null> {
+    try {
+      return await this.call<number>("agent_recent_admin_pushes", {
+        agentId: request.agent_id,
+        excludeId: request.id,
+      });
+    } catch {
+      return null; // fail closed for immediate sends, as before
+    }
+  }
+  async reminderCandidates(side: NotifySide): Promise<RequestRow[]> {
+    try {
+      return await this.call<RequestRow[]>("reminder_candidates", { side });
+    } catch {
+      return [];
+    }
+  }
+}
+
+
 function json(
   body: Record<string, unknown>,
   status = 200,
@@ -158,10 +487,16 @@ function getEnv(): { missing: string[]; values: Record<string, string> } {
       process.env.VAPID_SUBJECT ||
       "mailto:albahrtravelconsultants@gmail.com",
     B2B_CRON_SECRET: process.env.B2B_CRON_SECRET || "",
+    B2B_NOTIFY_EDGE_SECRET: process.env.B2B_NOTIFY_EDGE_SECRET || "",
   };
-  const missing = Object.entries(values)
-    .filter(([, value]) => !value)
-    .map(([name]) => name);
+  const missing = ["VAPID_PUBLIC_KEY", "VAPID_PRIVATE_KEY", "VAPID_SUBJECT", "B2B_CRON_SECRET"]
+    .filter((name) => !values[name]);
+  // One DB path must exist: edge function (preferred) or direct
+  // service-role queries (fallback).
+  if (!values.B2B_NOTIFY_EDGE_SECRET) {
+    if (!values.SUPABASE_URL) missing.push("SUPABASE_URL");
+    if (!values.SUPABASE_SERVICE_ROLE_KEY) missing.push("SUPABASE_SERVICE_ROLE_KEY");
+  }
   return { missing, values };
 }
 
@@ -173,7 +508,7 @@ function secretMatches(provided: string | null, expected: string): boolean {
 }
 
 async function sendToSubscriptions(
-  db: Db,
+  db: NotifyDb,
   subscriptions: SubscriptionRow[],
   payload: PushPayload,
 ): Promise<{ sent: number; pruned: number; failed: number }> {
@@ -196,12 +531,7 @@ async function sendToSubscriptions(
         const statusCode = (err as { statusCode?: number })?.statusCode;
         if (statusCode === 404 || statusCode === 410) {
           // Device unsubscribed / subscription expired — remove it.
-          const { error } = await db
-            .from("push_subscriptions")
-            .delete()
-            .eq("id", sub.id);
-          if (error) logError("prune subscription failed", error);
-          else pruned += 1;
+          if (await db.pruneSubscription(sub.id)) pruned += 1;
         } else {
           failed += 1;
           logError(`push send failed (status ${statusCode ?? "unknown"})`, err);
@@ -212,60 +542,22 @@ async function sendToSubscriptions(
   return { sent, pruned, failed };
 }
 
-async function adminSubscriptions(db: Db): Promise<SubscriptionRow[]> {
-  const { data: admins, error: adminsError } = await db
-    .from("b2b_agents")
-    .select("user_id")
-    .eq("role", "admin")
-    .eq("status", "approved");
-  if (adminsError) {
-    logError("load admins failed", adminsError);
-    throw new Error("db_error");
-  }
-  const userIds = ((admins ?? []) as { user_id: string }[]).map(
-    (row) => row.user_id,
-  );
-  if (userIds.length === 0) return [];
-  const { data, error } = await db
-    .from("push_subscriptions")
-    .select("id, user_id, endpoint, p256dh, auth")
-    .in("user_id", userIds);
-  if (error) {
-    logError("load admin subscriptions failed", error);
-    throw new Error("db_error");
-  }
-  return (data ?? []) as SubscriptionRow[];
+async function adminSubscriptions(db: NotifyDb): Promise<SubscriptionRow[]> {
+  return db.adminSubscriptions();
 }
 
 async function userSubscriptions(
-  db: Db,
+  db: NotifyDb,
   userId: string,
 ): Promise<SubscriptionRow[]> {
-  const { data, error } = await db
-    .from("push_subscriptions")
-    .select("id, user_id, endpoint, p256dh, auth")
-    .eq("user_id", userId);
-  if (error) {
-    logError("load user subscriptions failed", error);
-    throw new Error("db_error");
-  }
-  return (data ?? []) as SubscriptionRow[];
+  return db.userSubscriptions(userId);
 }
 
 async function loadRequest(
-  db: Db,
+  db: NotifyDb,
   requestId: string,
 ): Promise<RequestRow | null> {
-  const { data, error } = await db
-    .from("b2b_requests")
-    .select(REQUEST_SELECT)
-    .eq("id", requestId)
-    .maybeSingle();
-  if (error) {
-    logError("load request failed", error);
-    throw new Error("db_error");
-  }
-  return (data as RequestRow | null) ?? null;
+  return db.loadRequest(requestId);
 }
 
 function agencyLabel(request: RequestRow): string {
@@ -291,18 +583,6 @@ function ageMs(iso: string | null): number | null {
   return Number.isNaN(ms) ? null : ms;
 }
 
-type NotifySide = "admin" | "agent";
-
-function lastNotifiedColumn(side: NotifySide): string {
-  return side === "admin" ? "admin_last_notified_at" : "agent_last_notified_at";
-}
-
-function lastNotifiedValue(request: RequestRow, side: NotifySide): string | null {
-  return side === "admin"
-    ? request.admin_last_notified_at
-    : request.agent_last_notified_at;
-}
-
 /**
  * Atomically claim the right to push for this request/side (B7): set
  * last_notified = now only if it is still null or older than the
@@ -311,38 +591,11 @@ function lastNotifiedValue(request: RequestRow, side: NotifySide): string | null
  * null when throttled. Throws on DB error (caller returns generic 500).
  */
 async function claimNotifySlot(
-  db: Db,
+  db: NotifyDb,
   request: RequestRow,
   side: NotifySide,
 ): Promise<string | null> {
-  const column = lastNotifiedColumn(side);
-  const claimedAt = new Date().toISOString();
-  const cutoff = new Date(Date.now() - IMMEDIATE_COOLDOWN_MS).toISOString();
-  // Two conditional updates (null first, then stale) instead of an .or()
-  // filter — each is atomic, and a fresh claim is never < cutoff, so the
-  // second update cannot steal a slot the first one just took.
-  const first = await db
-    .from("b2b_requests")
-    .update({ [column]: claimedAt })
-    .eq("id", request.id)
-    .is(column, null)
-    .select("id");
-  if (first.error) {
-    logError(`claim ${side} notify slot failed`, first.error);
-    throw new Error("db_error");
-  }
-  if (first.data && first.data.length > 0) return claimedAt;
-  const second = await db
-    .from("b2b_requests")
-    .update({ [column]: claimedAt })
-    .eq("id", request.id)
-    .lt(column, cutoff)
-    .select("id");
-  if (second.error) {
-    logError(`claim ${side} notify slot failed`, second.error);
-    throw new Error("db_error");
-  }
-  return second.data && second.data.length > 0 ? claimedAt : null;
+  return db.claimSlot(request, side);
 }
 
 /**
@@ -353,36 +606,14 @@ async function claimNotifySlot(
  * resets it in the admin save path.
  */
 async function finishNotifySlot(
-  db: Db,
+  db: NotifyDb,
   request: RequestRow,
   side: NotifySide,
   claimedAt: string,
   reminder: boolean,
   sent: number,
 ): Promise<void> {
-  const column = lastNotifiedColumn(side);
-  if (sent <= 0) {
-    const { error } = await db
-      .from("b2b_requests")
-      .update({ [column]: lastNotifiedValue(request, side) })
-      .eq("id", request.id)
-      .eq(column, claimedAt);
-    if (error) logError(`release ${side} notify slot failed`, error);
-    return;
-  }
-  if (!reminder) return;
-  const countColumn =
-    side === "admin" ? "admin_reminder_count" : "agent_reminder_count";
-  const nextCount =
-    (side === "admin"
-      ? request.admin_reminder_count
-      : request.agent_reminder_count) + 1;
-  const { error } = await db
-    .from("b2b_requests")
-    .update({ [countColumn]: nextCount })
-    .eq("id", request.id)
-    .eq(column, claimedAt);
-  if (error) logError(`stamp ${side} reminder count failed`, error);
+  return db.finishSlot(request, side, claimedAt, reminder, sent);
 }
 
 /**
@@ -392,27 +623,14 @@ async function finishNotifySlot(
  * the request), never open.
  */
 async function agentRecentAdminPushes(
-  db: Db,
+  db: NotifyDb,
   request: RequestRow,
 ): Promise<number | null> {
-  const windowStart = new Date(
-    Date.now() - AGENT_IMMEDIATE_WINDOW_MS,
-  ).toISOString();
-  const { count, error } = await db
-    .from("b2b_requests")
-    .select("id", { count: "exact", head: true })
-    .eq("agent_id", request.agent_id)
-    .neq("id", request.id)
-    .gte("admin_last_notified_at", windowStart);
-  if (error) {
-    logError("per-agent notify cap check failed", error);
-    return null;
-  }
-  return count ?? 0;
+  return db.agentRecentAdminPushes(request);
 }
 
 async function notifyAdminsNewRequest(
-  db: Db,
+  db: NotifyDb,
   request: RequestRow,
   reminder: boolean,
 ): Promise<Record<string, unknown>> {
@@ -457,7 +675,7 @@ async function notifyAdminsNewRequest(
 }
 
 async function notifyAgentQuote(
-  db: Db,
+  db: NotifyDb,
   request: RequestRow,
   reminder: boolean,
 ): Promise<Record<string, unknown>> {
@@ -507,26 +725,15 @@ async function notifyAgentQuote(
   return { ...result };
 }
 
-async function runReminders(db: Db): Promise<Record<string, unknown>> {
+async function runReminders(db: NotifyDb): Promise<Record<string, unknown>> {
   const now = Date.now();
-  const windowStart = new Date(now - REMINDER_WINDOW_MS).toISOString();
   let adminReminders = 0;
   let agentReminders = 0;
 
   // Newest relevant first with a high limit, so fresh requests are never
   // starved by a backlog of old ones (M6). Dead requests and
   // non-approved (e.g. suspended) agents are filtered out.
-  const { data: unseenByAdmin, error: adminQueryError } = await db
-    .from("b2b_requests")
-    .select(REQUEST_SELECT)
-    .is("admin_seen_at", null)
-    .in("status", ["pending", "quoted", "confirmed"])
-    .eq("agent.status", "approved")
-    .gte("created_at", windowStart)
-    .lt("admin_reminder_count", REMINDER_CAP)
-    .order("created_at", { ascending: false })
-    .limit(REMINDER_QUERY_LIMIT);
-  if (adminQueryError) logError("admin reminders query failed", adminQueryError);
+  const unseenByAdmin = await db.reminderCandidates("admin");
   const adminRemindersByAgent = new Map<string, number>();
   for (const request of (unseenByAdmin ?? []) as unknown as RequestRow[]) {
     const last = request.admin_last_notified_at
@@ -547,17 +754,7 @@ async function runReminders(db: Db): Promise<Record<string, unknown>> {
     }
   }
 
-  const { data: quotedUnseen, error: agentQueryError } = await db
-    .from("b2b_requests")
-    .select(REQUEST_SELECT)
-    .not("quoted_at", "is", null)
-    .in("status", ["quoted", "confirmed"])
-    .eq("agent.status", "approved")
-    .gte("quoted_at", windowStart)
-    .lt("agent_reminder_count", REMINDER_CAP)
-    .order("quoted_at", { ascending: false })
-    .limit(REMINDER_QUERY_LIMIT);
-  if (agentQueryError) logError("agent reminders query failed", agentQueryError);
+  const quotedUnseen = await db.reminderCandidates("agent");
   const agentRemindersByAgent = new Map<string, number>();
   for (const request of (quotedUnseen ?? []) as unknown as RequestRow[]) {
     if (!hasQuote(request)) continue;
@@ -671,9 +868,13 @@ export async function handleB2BNotify(request: Request): Promise<Response> {
       return json({ ok: false, error: "unknown_type" }, 400);
     }
 
-    const db = createClient(values.SUPABASE_URL, values.SUPABASE_SERVICE_ROLE_KEY, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    }) as Db;
+    const db: NotifyDb = values.B2B_NOTIFY_EDGE_SECRET
+      ? new EdgeNotifyDb(values.B2B_NOTIFY_EDGE_SECRET)
+      : new DirectNotifyDb(
+          createClient(values.SUPABASE_URL, values.SUPABASE_SERVICE_ROLE_KEY, {
+            auth: { persistSession: false, autoRefreshToken: false },
+          }) as SupabaseDb,
+        );
 
     const isCron = secretMatches(
       request.headers.get("x-cron-secret"),
@@ -688,24 +889,16 @@ export async function handleB2BNotify(request: Request): Promise<Response> {
         recordAuthFailure();
         return json({ ok: false, error: "unauthorized" }, 401);
       }
-      const {
-        data: { user },
-        error,
-      } = await db.auth.getUser(token);
-      if (error || !user) {
+      const userId = await db.verifyUser(token);
+      if (!userId) {
         recordAuthFailure();
         return json({ ok: false, error: "unauthorized" }, 401);
       }
-      const { data: agentRow, error: agentError } = await db
-        .from("b2b_agents")
-        .select("id, user_id, agency_name, role, status")
-        .eq("user_id", user.id)
-        .maybeSingle();
-      if (agentError) {
-        logError("caller lookup failed", agentError);
+      try {
+        caller = await db.callerByUser(userId);
+      } catch {
         return json({ ok: false, error: "server_error" }, 500);
       }
-      caller = (agentRow as AgentRow | null) ?? null;
       if (!caller) {
         recordAuthFailure();
         return json({ ok: false, error: "not_a_b2b_user" }, 403);
