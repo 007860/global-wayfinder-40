@@ -6,9 +6,9 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { PortalSections } from "@/components/PortalSections";
 import { SITE_URL, LOGO_URL, faqLd, jsonScript } from "@/lib/seo";
 
-const TITLE = "Umrah, Visas & Travel Agency in Lahore | AL BAHR HORIZON";
+const TITLE = "Umrah Packages Lahore | Travel Consultancy, Visas & Jobs Abroad | AL BAHR HORIZON";
 const DESC =
-  "Umrah packages, visit visas, GAMCA/Wafid medical appointments, jobs abroad and study in Germany from our Lahore office. WhatsApp +92 343 4762264.";
+  "Umrah packages from Lahore, visit visa rates, GAMCA/Wafid medical appointments, overseas jobs abroad and study in Germany — Lahore travel consultancy. WhatsApp +92 343 4762264.";
 
 const HOME_FAQS = [
   {
@@ -22,6 +22,10 @@ const HOME_FAQS = [
   {
     q: "How do I book or get a price?",
     a: "Message us on WhatsApp at +92 343 4762264. Every booking is confirmed with a written quotation on WhatsApp before any payment.",
+  },
+  {
+    q: "How do I choose the best Umrah consultancy in Lahore?",
+    a: "Compare the named Makkah and Madinah hotels, distance from the Haram, airline, nights and sharing, quad, triple and double prices in writing before paying. AL BAHR HORIZON shows these details on its Umrah packages and confirms every booking with a written quotation on WhatsApp. Hajj packages are not currently offered.",
   },
   {
     q: "Which cities in Pakistan do you serve?",
