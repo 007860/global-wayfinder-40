@@ -35,7 +35,7 @@ const cityList = (s: Summary) => (s.cities.length ? s.cities.join(" & ") : "Laho
 const fmt = (n: number) => `PKR ${n.toLocaleString("en-US")}`;
 
 function titleFor(s: Summary) {
-  return `Umrah Packages from ${cityList(s)}${s.month ? ` | ${s.month}` : ""} | AL BAHR HORIZON`;
+  return `Umrah Packages from ${cityList(s)} 2026-27${s.month ? ` | ${s.month}` : ""} | Prices & Hotels | AL BAHR HORIZON`;
 }
 function descFor(s: Summary) {
   const base = `${s.month ? `${s.month} ` : ""}Umrah groups from ${cityList(s)} with named Makkah & Madinah hotels, distance from Haram and PKR prices for sharing, quad, triple and double rooms.`;
@@ -66,6 +66,14 @@ function faqsFor(s: Summary) {
     {
       q: "How do I book an Umrah package?",
       a: "Choose a package and tap Book Now, or message us on WhatsApp at +92 343 4762264. Your booking is confirmed with a written quotation before any payment.",
+    },
+    {
+      q: "What are the cheapest economy Umrah packages from Lahore?",
+      a: "Economy sharing rooms with shuttle-service hotels are usually the lowest-priced option. Compare the hotel distance from the Haram, nights, airline and sharing price on each package, then confirm the final written quote on WhatsApp before paying.",
+    },
+    {
+      q: "Do you offer Ramadan Umrah packages?",
+      a: "Ramadan Umrah departures are announced when confirmed groups are available. Message us on WhatsApp for the latest Ramadan dates, hotels and prices; nothing is confirmed until you receive a written quotation.",
     },
     {
       q: "Are the departure dates on this page fixed?",

@@ -7,9 +7,9 @@ import { WHATSAPP_BASE, MEDICAL_EMAIL } from "@/lib/countries";
 import { SITE_URL, LOGO_URL, breadcrumbLd, faqLd, jsonScript } from "@/lib/seo";
 
 const URL = `${SITE_URL}/medical-appointments`;
-const TITLE = "GAMCA/Wafid Medical Appointment Lahore | AL BAHR HORIZON";
+const TITLE = "GAMCA Medical Token & Wafid Appointment Lahore | AL BAHR HORIZON";
 const DESC =
-  "Gulf medical (GAMCA / Wafid) appointment booking for Saudi Arabia, UAE, Qatar, Kuwait, Oman and Bahrain. Document checklist and WhatsApp help from our Lahore office.";
+  "GAMCA medical token, Wafid slip and Gulf medical appointment booking for Saudi Arabia, UAE, Qatar, Kuwait, Oman and Bahrain. Document checklist and WhatsApp help from our Lahore office.";
 
 const COUNTRIES = ["Saudi Arabia", "United Arab Emirates", "Qatar", "Kuwait", "Oman", "Bahrain"];
 const DOCS = [

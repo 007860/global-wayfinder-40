@@ -11,12 +11,12 @@ export const Route = createFileRoute("/jobs")({
   head: () => ({
     meta: [
       {
-        title: "Jobs Abroad for Pakistanis | Work Permits | AL BAHR HORIZON",
+        title: "Jobs Abroad for Pakistanis | Overseas Jobs & Work Visa | AL BAHR HORIZON",
       },
       {
         name: "description",
         content:
-          "Work abroad for Pakistanis — work permit process for Turkey, Poland and Albania from our Lahore office. Fees confirmed on WhatsApp before payment.",
+          "Overseas jobs for Pakistanis — Europe work visa and work permit process for Turkey, Poland and Albania from our Lahore office. Fees confirmed on WhatsApp before payment.",
       },
       {
         property: "og:title",
