@@ -3,7 +3,7 @@ import { VisitVisasPage, VISIT_VISA_FAQS } from "@/components/VisitVisasPage";
 import { SITE_URL, LOGO_URL, breadcrumbLd, faqLd, jsonScript } from "@/lib/seo";
 
 const URL = `${SITE_URL}/visit-visas`;
-const TITLE = "Visit Visa Prices for Pakistanis | AL BAHR HORIZON";
+const TITLE = "Visit Visa Rates in Pakistan 2026 | Prices in PKR | AL BAHR HORIZON";
 const DESC =
   "Visit visa rates in PKR — Malaysia, Thailand, Indonesia, Bahrain, Vietnam, Sri Lanka and more, from our Lahore office. WhatsApp +92 343 4762264.";
 
