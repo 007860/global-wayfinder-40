@@ -35,7 +35,7 @@ export function WhatsAppInquiry({ destination = '', b2b = false }: { destination
     const phone = String(data.get('WhatsApp number') || '');
     const city = String(data.get('City') || '');
     const service = String(data.get('Service') || '');
-    const text = `Assalam-o-Alaikum AL BAHR HORIZON TRAVELS AND CONSULTANTS,\n${b2b ? 'B2B Sub-Agent Signup' : 'Free Visa Consultation'}\n` + Array.from(data.entries()).filter(([k]) => k !== 'company_website').map(([k,v]) => `${k}: ${v}`).join('\n');
+    const text = `Assalam-o-Alaikum AL BAHR HORIZON TRAVELS AND CONSULTANTS,\n${b2b ? 'B2B Sub-Agent Signup' : 'Free Visa Consultation'}\n` + Array.from(data.entries()).filter(([k]) => k !== 'company_website' && k !== 'cf-turnstile-response').map(([k,v]) => `${k}: ${v}`).join('\n');
     const waUrl = `${WHATSAPP_BASE}?text=${encodeURIComponent(text)}`;
     // Open WhatsApp inside the click gesture so popup blockers allow it.
     const opened = window.open(waUrl, '_blank', 'noopener,noreferrer');
