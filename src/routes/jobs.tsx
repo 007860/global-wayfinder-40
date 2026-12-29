@@ -417,7 +417,7 @@ function ConfirmedDemands() {
           ))}
         </div>
         <p className="mt-6 text-center text-sm text-muted-foreground">
-          Call: 0325-7938125 · WhatsApp: 0343-4762264 · www.albahrtravels.com · 78
+          Call: 0325-7938125 | 0317-1797348 · WhatsApp: 0343-4762264 · www.albahrtravels.com · 78
           E Block, Architect Engineering Housing Society, Lahore, Pakistan
         </p>
       </div>
