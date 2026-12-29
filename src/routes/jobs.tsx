@@ -86,6 +86,7 @@ function JobsPage() {
           openings, salary and fees are confirmed on WhatsApp before any payment.
         </p>
       </section>
+      <ConfirmedDemands />
       <section className="px-5 pb-12 pt-8 text-foreground sm:px-8">
         <div className="mx-auto max-w-3xl rounded-md border border-[#ecdc9f] bg-[#fdf8e7] p-6 text-center shadow-sm">
           <p className="text-sm font-bold text-[#5c4a08]">
@@ -275,6 +276,150 @@ function JobsContent() {
             </Link>
           </div>
         </div>
+      </div>
+    </section>
+  );
+}
+
+const CONFIRMED_DEMANDS = [
+  {
+    flag: "🇹🇷",
+    country: "Turkey",
+    title: "Turkey Work Visa",
+    lines: [
+      "No Advance",
+      "Work Permit in 3 Days",
+      "Submission in 1 Week",
+      "Legal & Secure Process · Attractive Salary · Bright Career Opportunities",
+    ],
+  },
+  {
+    flag: "🇹🇷",
+    country: "Turkey",
+    title: "Turkey Jobs — Technicians & Welders",
+    lines: [
+      "Lathe Machine Technician — 28,000 TRY",
+      "Slitting Operator — 23,000–28,000 TRY",
+      "Offset Printing Machine Operator — 28,000 TRY",
+      "MIG / MAG Welder — 28,000 TRY",
+      "Argon Welder — 33,000 TRY",
+      "Accommodation + food by company · 6 days/week · 10–12 hours duty · Age 21–42",
+      "Send CV, experience certificate and work video on WhatsApp",
+    ],
+  },
+  {
+    flag: "🇸🇦",
+    country: "Saudi Arabia",
+    title: "Saudi Arabia — Shirkah Masdar Al Riyadh (CV Selection)",
+    lines: [
+      "Salesman — 1800 SAR + overtime/commission (Intermediate + 3 years FMCG experience)",
+      "Salesman Driver — 1800 SAR + overtime/commission (Intermediate + Pakistani LTV/HTV licence)",
+      "Salesman cum Driver — 1500+300 SAR + overtime/commission (LTV/HTV licence + 3 years FMCG experience)",
+      "Order Incharge — salary negotiable (Bachelor in Marketing)",
+    ],
+  },
+  {
+    flag: "🇰🇼",
+    country: "Kuwait",
+    title: "Kuwait — 9 Months Commercial Visa",
+    lines: [
+      "Masons — 140–170 KD",
+      "Painters — 140–170 KD",
+      "Assistants / Helpers — 120–140 KD",
+      "Accommodation, food, medical, transportation · 10 hours duty & overtime available",
+      "Requirements: experience, work video, Police Clearance Certificate, valid passport",
+      "Processing time: 20–30 days",
+    ],
+  },
+  {
+    flag: "🇸🇦",
+    country: "Saudi Arabia",
+    title: "Saudi Maintenance Company — Dyna Driver",
+    lines: [
+      "Salary 1600 SAR + overtime",
+      "Duty 10 hours · Age limit 35 years",
+      "Naqal Khafeef licence required",
+    ],
+  },
+  {
+    flag: "🇹🇷",
+    country: "Turkey",
+    title: "Turkey Work + Azad Visa",
+    lines: [
+      "Work Permit (with job): factory / industrial jobs, various sectors, attractive salary packages, legal work permit, residence card (TRC)",
+      "Azad Visa: multiple entry, tourism & business visit, family visit, flexible stay options",
+      "Processing time as per category · Apply now — subject to eligibility",
+    ],
+  },
+  {
+    flag: "🇨🇦",
+    country: "Canada",
+    title: "Canada Work Permit — LMIA Approved",
+    lines: [
+      "LMIA Approved · High Visa Ratio",
+      "Legal & trusted process · Professional guidance · Complete support",
+    ],
+  },
+];
+
+function ConfirmedDemands() {
+  return (
+    <section className="px-5 pb-12 pt-8 text-foreground sm:px-8">
+      <div className="mx-auto max-w-5xl">
+        <div className="mb-6 text-center">
+          <p className="text-[9px] font-bold tracking-[1.6px] text-gold">
+            CURRENT CONFIRMED DEMANDS · DECEMBER 2026
+          </p>
+          <h2 className="mt-2 font-display text-[29px] leading-tight text-foreground sm:text-[35px]">
+            Confirmed Job Demands — <span className="text-gold-gradient">Apply Now</span>
+          </h2>
+          <p className="mx-auto mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">
+            Turkey, Saudi Arabia, Kuwait and Canada demands below are confirmed. Salary and terms
+            are as shown on each demand — message us on WhatsApp to apply and confirm full details
+            before any payment.
+          </p>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          {CONFIRMED_DEMANDS.map((d) => (
+            <article
+              key={d.title}
+              className="flex flex-col rounded-md border border-border bg-card p-5 text-left shadow-sm transition-all hover:-translate-y-1 hover:border-primary"
+            >
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <span className="text-sm font-semibold tracking-wide text-foreground">
+                  {d.flag} {d.country.toUpperCase()}
+                </span>
+                <span className="rounded-md bg-accent px-2.5 py-1 text-[10px] font-bold tracking-widest text-gold-deep">
+                  CONFIRMED DEMAND
+                </span>
+              </div>
+              <h3 className="font-display text-[22px] leading-snug text-foreground">{d.title}</h3>
+              <div className="mt-3 space-y-1.5">
+                {d.lines.map((l) => (
+                  <p key={l} className="text-sm leading-relaxed text-foreground">
+                    • {l}
+                  </p>
+                ))}
+              </div>
+              <div className="mt-auto pt-4">
+                <a
+                  href={`https://wa.me/923434762264?text=${encodeURIComponent(
+                    `Assalam-o-Alaikum, I want to apply for "${d.title}" (${d.country}) from your website. Please share complete details.`,
+                  )}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn-book inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-md bg-[#25D366] px-4 py-2.5 text-sm font-bold text-[var(--midnight)]"
+                >
+                  Apply on WhatsApp
+                </a>
+              </div>
+            </article>
+          ))}
+        </div>
+        <p className="mt-6 text-center text-sm text-muted-foreground">
+          Call: 0325-7938125 | 0317-1797348 · WhatsApp: 0343-4762264 · www.albahrtravels.com · 78
+          E Block, Architect Engineering Housing Society, Lahore, Pakistan
+        </p>
       </div>
     </section>
   );
