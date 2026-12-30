@@ -76,7 +76,7 @@ export function CityLandingPage({ city: c }: { city: FocusCity }) {
               to="/umrah-packages"
               className="inline-flex min-h-12 items-center justify-center gap-2 rounded-md border border-border bg-card px-6 py-3 text-sm font-semibold text-foreground shadow-sm transition-colors hover:border-primary hover:bg-secondary"
             >
-              View December Umrah Packages <ArrowRight className="size-4" />
+              View Umrah Packages 2026-27 <ArrowRight className="size-4" />
             </Link>
           </div>
         </div>
@@ -142,12 +142,12 @@ export function CityLandingPage({ city: c }: { city: FocusCity }) {
         </div>
       </section>
 
-      {/* December Umrah note */}
+      {/* 2026-27 Umrah note */}
       <section className="border-y border-border bg-secondary" aria-labelledby="december-heading">
         <div className="mx-auto max-w-[1280px] px-5 py-12 sm:px-8 sm:py-[72px]">
-          <p className="mb-3 text-[9px] font-bold tracking-[1.6px] text-gold">DECEMBER 2026 UMRAH</p>
+          <p className="mb-3 text-[9px] font-bold tracking-[1.6px] text-gold">UMRAH 2026-27</p>
           <h2 id="december-heading" className="font-display text-[29px] leading-tight sm:text-[35px]">
-            December Umrah groups <span className="text-gold-gradient">for {c.city}</span>
+            Umrah groups 2026-27 <span className="text-gold-gradient">for {c.city}</span>
           </h2>
           <p className="mt-4 max-w-3xl text-foreground/90 leading-relaxed">{c.decemberNote}</p>
           <Link
@@ -155,7 +155,7 @@ export function CityLandingPage({ city: c }: { city: FocusCity }) {
             className="mt-8 inline-flex min-h-12 items-center justify-center gap-2 rounded-md bg-gold-gradient px-6 py-3 text-sm font-bold text-[var(--midnight)] shadow-gold transition-opacity hover:opacity-90"
           >
             <Plane className="size-5" />
-            See all December Umrah packages
+            See all Umrah packages
           </Link>
         </div>
       </section>
