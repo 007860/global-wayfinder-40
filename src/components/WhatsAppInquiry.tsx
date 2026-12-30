@@ -35,7 +35,7 @@ export function WhatsAppInquiry({ destination = '', b2b = false }: { destination
     const phone = String(data.get('WhatsApp number') || '');
     const city = String(data.get('City') || '');
     const service = String(data.get('Service') || '');
-    const text = `Assalam-o-Alaikum AL BAHR HORIZON TRAVELS AND CONSULTANTS,\n${b2b ? 'B2B Sub-Agent Signup' : 'Free Visa Consultation'}\n` + Array.from(data.entries()).filter(([k]) => k !== 'company_website' && k !== 'cf-turnstile-response').map(([k,v]) => `${k}: ${v}`).join('\n');
+    const text = `Assalam-o-Alaikum AL BAHR HORIZON TRAVELS AND CONSULTANTS,\n${b2b ? 'B2B Sub-Agent Signup' : 'Free Visa Consultation'}\n` + Array.from(data.entries()).filter(([k, v]) => k !== 'company_website' && k !== 'cf-turnstile-response' && !(k === 'Email' && !String(v).trim())).map(([k,v]) => `${k}: ${v}`).join('\n');
     const waUrl = `${WHATSAPP_BASE}?text=${encodeURIComponent(text)}`;
     // Open WhatsApp inside the click gesture so popup blockers allow it.
     const opened = window.open(waUrl, '_blank', 'noopener,noreferrer');
@@ -44,6 +44,7 @@ export function WhatsAppInquiry({ destination = '', b2b = false }: { destination
     // honestly (re-audit F4) instead of implying receipt either way.
     void submitInquiryLead({ data: {
       name, phone, city, service,
+      email: String(data.get('Email') || '').trim(),
       destination: String(data.get('Destination') || ''),
       agency: String(data.get('Agency') || ''),
       b2b,
@@ -71,6 +72,7 @@ export function WhatsAppInquiry({ destination = '', b2b = false }: { destination
       <label>WhatsApp number<input name="WhatsApp number" type="tel" placeholder="+92 3XX XXXXXXX" autoComplete="tel" pattern="[+0-9 \-]{7,20}" required /></label>
       <label>City<input name="City" placeholder="Your city" required minLength={2} autoComplete="address-level2" /></label>
     </div>
+    <label>Email (optional)<input name="Email" type="email" placeholder="you@example.com" autoComplete="email" maxLength={160} /></label>
     <div className="form-pair"><label>Destination<select name="Destination" defaultValue={destination} required><option value="" disabled>Select destination</option>{['Saudi Arabia','UAE','Turkey','UK','USA','Europe/Schengen','Malaysia','Thailand','Other'].map(d => <option key={d}>{d}</option>)}</select></label><label>Service<select name="Service" required defaultValue=""><option value="" disabled>Select service</option>{['Visit Visa','Umrah Package','Work/Study File Prep','Air Ticket',...(b2b ? ['B2B Partnership'] : [])].map(d => <option key={d}>{d}</option>)}</select></label></div>
     <TurnstileWidget action="whatsapp-inquiry" onToken={setTurnstileToken} resetSignal={turnstileReset} />
     {captchaError && <small role="alert">{captchaError}</small>}
