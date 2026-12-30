@@ -306,7 +306,7 @@ async function sendLeadEmail(lead: Lead) {
 
 /** Office notification for WhatsApp-inquiry leads (fail-soft). */
 async function sendInquiryEmail(data: {
-  name: string; phone: string; city: string; service: string;
+  name: string; phone: string; email: string; city: string; service: string;
   destination: string; agency: string; b2b: boolean;
 }): Promise<boolean> {
   const resendKey = process.env.RESEND_API_KEY;
@@ -316,6 +316,7 @@ async function sendInquiryEmail(data: {
     "",
     `Name        : ${data.name}`,
     `WhatsApp    : ${data.phone}`,
+    `Email       : ${dash(data.email)}`,
     `City        : ${dash(data.city)}`,
     `Destination : ${dash(data.destination)}`,
     `Service     : ${dash(data.service)}`,
@@ -333,6 +334,8 @@ async function sendInquiryEmail(data: {
       body: JSON.stringify({
         from: RESEND_FROM,
         to: [OFFICE_EMAIL],
+        // Reply goes to the client, not no-reply@ (30 Dec 2026 fix).
+        ...(data.email ? { reply_to: data.email } : {}),
         subject: (data.b2b
           ? "New B2B partnership inquiry — website"
           : `New visa consultation inquiry — ${dash(data.destination)}`
@@ -445,6 +448,9 @@ export const submitLead = createServerFn({ method: "POST" })
 const InquirySchema = z.object({
   name: z.string().trim().min(1).max(120),
   phone: z.string().trim().min(5).max(40),
+  // Optional; when given it becomes the office email's Reply-To so
+  // replying reaches the client instead of bouncing off no-reply@.
+  email: z.string().trim().email().max(160).or(z.literal("")).optional().default(""),
   city: z.string().trim().max(120).optional().default(""),
   service: z.string().trim().max(120).optional().default(""),
   destination: z.string().trim().max(120).optional().default(""),
@@ -496,6 +502,7 @@ export const submitInquiryLead = createServerFn({ method: "POST" })
           city: data.city,
           service: data.service,
           phone: data.phone,
+          email: data.email,
           destination: data.destination,
           agency: data.agency,
           b2b: data.b2b,
