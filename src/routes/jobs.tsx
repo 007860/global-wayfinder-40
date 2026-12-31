@@ -11,31 +11,31 @@ export const Route = createFileRoute("/jobs")({
   head: () => ({
     meta: [
       {
-        title: "Jobs Abroad for Pakistanis | Overseas Jobs & Work Visa | AL BAHR HORIZON",
+        title: "Jobs Abroad for Pakistanis 2027 | Turkey, Saudi, Kuwait & Canada Work Visa | AL BAHR HORIZON",
       },
       {
         name: "description",
         content:
-          "Overseas jobs for Pakistanis — Europe work visa and work permit process for Turkey, Poland and Albania from our Lahore office. Fees confirmed on WhatsApp before payment.",
+          "Overseas jobs for Pakistanis 2027 — current confirmed demands for Turkey, Saudi Arabia, Kuwait and Canada, plus Europe work-permit process for Poland and Albania, from our Lahore office. Salary and fees confirmed on WhatsApp before payment.",
       },
       {
         property: "og:title",
-        content: "Jobs Abroad for Pakistanis — Work Permits in Turkey, Poland & Albania",
+        content: "Jobs Abroad for Pakistanis 2027 — Turkey, Saudi Arabia, Kuwait & Canada Work Visa",
       },
       {
         property: "og:description",
         content:
-          "Legal work permit process for Pakistani workers in Turkey, Poland and Albania — arranged from Lahore. Current openings, salary and fees are confirmed on WhatsApp before any payment.",
+          "Current confirmed job demands for Pakistani workers in Turkey, Saudi Arabia, Kuwait and Canada, plus Poland and Albania work-permit process — arranged from Lahore. Salary and fees are confirmed on WhatsApp before any payment.",
       },
       { property: "og:type", content: "website" },
       { property: "og:url", content: `${SITE_URL}/jobs` },
       { property: "og:image", content: LOGO_URL },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:title", content: "Jobs Abroad for Pakistanis — Work Permits in Turkey, Poland & Albania" },
+      { name: "twitter:title", content: "Jobs Abroad for Pakistanis 2027 — Turkey, Saudi Arabia, Kuwait & Canada Work Visa" },
       {
         name: "twitter:description",
         content:
-          "Legal work permit process for Pakistani workers in Turkey, Poland and Albania — arranged from Lahore. Current openings, salary and fees are confirmed on WhatsApp before any payment.",
+          "Current confirmed job demands for Pakistani workers in Turkey, Saudi Arabia, Kuwait and Canada, plus Poland and Albania work-permit process — arranged from Lahore. Salary and fees are confirmed on WhatsApp before any payment.",
       },
       { name: "twitter:image", content: LOGO_URL },
     ],
@@ -74,7 +74,7 @@ function JobsPage() {
       <BurgerMenu />
       <section className="border-b border-border bg-mesh px-5 py-12 text-center text-foreground sm:px-8 sm:py-16">
         <p className="text-[9px] font-bold tracking-[1.6px] text-gold">
-          OVERSEAS JOBS · WORK PERMITS · 2026
+          OVERSEAS JOBS · WORK PERMITS · 2026-27
         </p>
         <h1 className="mx-auto mt-3 max-w-4xl font-display text-[35px] font-medium leading-[1.16] sm:text-[44px]">
           Jobs Abroad for Pakistanis — <span className="text-gold-gradient">Work Permits</span> in
@@ -368,7 +368,7 @@ function ConfirmedDemands() {
       <div className="mx-auto max-w-5xl">
         <div className="mb-6 text-center">
           <p className="text-[9px] font-bold tracking-[1.6px] text-gold">
-            CURRENT CONFIRMED DEMANDS · DECEMBER 2026
+            CURRENT CONFIRMED DEMANDS · 2026-27
           </p>
           <h2 className="mt-2 font-display text-[29px] leading-tight text-foreground sm:text-[35px]">
             Confirmed Job Demands — <span className="text-gold-gradient">Apply Now</span>
