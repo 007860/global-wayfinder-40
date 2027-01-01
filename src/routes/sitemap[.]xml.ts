@@ -11,6 +11,7 @@ export const Route = createFileRoute("/sitemap.xml")({
         const entries: { path: string; changefreq: string; priority: string; lastmod?: string }[] = [
           { path: "/", changefreq: "weekly", priority: "1.0" },
           { path: "/umrah-packages", changefreq: "weekly", priority: "0.9" },
+          { path: "/umrah-packages/january-2027", changefreq: "weekly", priority: "0.9" },
           { path: "/umrah-from-lahore", changefreq: "weekly", priority: "0.8" },
           { path: "/umrah-from-islamabad", changefreq: "weekly", priority: "0.8" },
           { path: "/umrah-from-bahawalnagar", changefreq: "weekly", priority: "0.8" },
