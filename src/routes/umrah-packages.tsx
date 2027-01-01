@@ -141,6 +141,12 @@ function UmrahPage() {
           New dates are added regularly; message us on WhatsApp for the latest departures.
         </p>
         <p className="mt-4 max-w-3xl text-sm text-muted-foreground">
+          January departure:{" "}
+          <a href="/umrah-packages/january-2027" className="font-semibold text-gold hover:underline">
+            January 2027 Umrah Packages from Lahore (12 Jan–1 Feb, sharing from PKR 269,999)
+          </a>
+        </p>
+        <p className="mt-4 max-w-3xl text-sm text-muted-foreground">
           Travelling from another city?{" "}
           <Link to="/umrah-from-lahore" className="font-semibold text-gold hover:underline">Umrah from Lahore</Link>
           {" · "}
