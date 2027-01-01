@@ -147,12 +147,12 @@ export const COUNTRY_PAGES: Record<JobCountry, CountryPage> = {
   Turkey: {
     path: "/jobs/turkey",
     breadcrumb: "Turkey Jobs for Pakistani Workers",
-    kicker: "TURKEY WORK PERMITS · HIRING FROM PAKISTAN · 2026",
-    h1: "Turkey Jobs for Pakistani Workers — Work Permit Jobs 2026",
-    title: "Turkey Jobs for Pakistani Workers 2026 | Work Permit Process — AL BAHR HORIZON TRAVELS AND CONSULTANTS",
+    kicker: "TURKEY WORK PERMITS · HIRING FROM PAKISTAN · 2027",
+    h1: "Turkey Jobs for Pakistani Workers — Work Permit Jobs 2027",
+    title: "Turkey Jobs for Pakistani Workers 2027 | Work Permit Process — AL BAHR HORIZON TRAVELS AND CONSULTANTS",
     description:
       "Turkey work permit jobs for Pakistani workers — legal process for garments, packing and general worker roles, arranged from Lahore. Current openings, salary and fees confirmed on WhatsApp.",
-    ogTitle: "Turkey Jobs for Pakistani Workers — Legal Work Permits 2026",
+    ogTitle: "Turkey Jobs for Pakistani Workers — Legal Work Permits 2027",
     ogDescription:
       "Legal Turkey work permit process for Pakistanis — garments, packing and general worker roles. Current openings, salary and fees confirmed on WhatsApp.",
     intro:
@@ -207,12 +207,12 @@ export const COUNTRY_PAGES: Record<JobCountry, CountryPage> = {
   Poland: {
     path: "/jobs/poland",
     breadcrumb: "Poland Work Permit Jobs for Pakistanis",
-    kicker: "POLAND WORK PERMITS · LEGAL JOBS FOR PAKISTANIS · 2026",
-    h1: "Poland Work Permit Jobs for Pakistani Workers 2026",
-    title: "Poland Work Permit Jobs for Pakistanis 2026 | Legal Process — AL BAHR HORIZON TRAVELS AND CONSULTANTS",
+    kicker: "POLAND WORK PERMITS · LEGAL JOBS FOR PAKISTANIS · 2027",
+    h1: "Poland Work Permit Jobs for Pakistani Workers 2027",
+    title: "Poland Work Permit Jobs for Pakistanis 2027 | Legal Process — AL BAHR HORIZON TRAVELS AND CONSULTANTS",
     description:
       "Poland work permit jobs for Pakistani workers — agriculture, restaurant, warehouse packing, construction, plus engineers, IT and bankers. Legal process, arranged from Lahore. Current openings confirmed on WhatsApp.",
-    ogTitle: "Poland Work Permit Jobs for Pakistani Workers — Legal Process 2026",
+    ogTitle: "Poland Work Permit Jobs for Pakistani Workers — Legal Process 2027",
     ogDescription:
       "Agriculture, restaurant, warehouse packing and construction jobs in Poland, plus a professional track for engineers, IT and bankers. Legal work permit arranged from Lahore. Current openings confirmed on WhatsApp.",
     intro:
@@ -263,12 +263,12 @@ export const COUNTRY_PAGES: Record<JobCountry, CountryPage> = {
   Albania: {
     path: "/jobs/albania",
     breadcrumb: "Albania Jobs for Pakistani Workers",
-    kicker: "ALBANIA WORK PERMITS · LEGAL JOBS FOR PAKISTANIS · 2026",
-    h1: "Albania Jobs for Pakistani Workers — Work Permit Jobs 2026",
-    title: "Albania Jobs for Pakistani Workers 2026 | Work Permit — AL BAHR HORIZON TRAVELS AND CONSULTANTS",
+    kicker: "ALBANIA WORK PERMITS · LEGAL JOBS FOR PAKISTANIS · 2027",
+    h1: "Albania Jobs for Pakistani Workers — Work Permit Jobs 2027",
+    title: "Albania Jobs for Pakistani Workers 2027 | Work Permit — AL BAHR HORIZON TRAVELS AND CONSULTANTS",
     description:
       "Albania work permit jobs for Pakistanis: parlor and hair camp, cleaner, helper, restaurant, bar & coffee attendant, general worker — legal work permit arranged from Lahore. Current openings, salary and benefits confirmed on WhatsApp.",
-    ogTitle: "Albania Jobs for Pakistani Workers — Legal Work Permits 2026",
+    ogTitle: "Albania Jobs for Pakistani Workers — Legal Work Permits 2027",
     ogDescription:
       "Legal Albania work permit process for Pakistanis — parlor and hair camp, cleaner, helper, restaurant, bar and coffee attendant and general worker roles. Current openings, salary and benefits confirmed on WhatsApp.",
     intro:
