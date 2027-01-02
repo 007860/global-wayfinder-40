@@ -114,7 +114,7 @@ export function SiteFooter() {
       </div>
       <div className="footer-bottom">
         <span>
-          © 2026 AL BAHR HORIZON TRAVELS AND CONSULTANTS. All rights reserved.
+          © 2027 AL BAHR HORIZON TRAVELS AND CONSULTANTS. All rights reserved.
         </span>
         <span>SECP registered Private Limited Company · Pakistan</span>
       </div>
