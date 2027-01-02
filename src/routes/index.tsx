@@ -6,9 +6,9 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { PortalSections } from "@/components/PortalSections";
 import { SITE_URL, LOGO_URL, faqLd, jsonScript } from "@/lib/seo";
 
-const TITLE = "Umrah Packages Lahore | Travel Consultancy, Visas & Jobs Abroad | AL BAHR HORIZON";
+const TITLE = "Umrah Packages Lahore 2027 | Travel Consultancy, Visas & Jobs Abroad | AL BAHR HORIZON";
 const DESC =
-  "Umrah packages from Lahore, visit visa rates, GAMCA/Wafid medical appointments, overseas jobs abroad and study in Germany — Lahore travel consultancy. WhatsApp +92 343 4762264.";
+  "January & Ramadan 2027 Umrah packages from Lahore, visit visa rates, GAMCA/Wafid medical appointments, overseas jobs abroad and study in Germany — Lahore travel consultancy. WhatsApp +92 343 4762264.";
 
 const HOME_FAQS = [
   {
